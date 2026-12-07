@@ -349,6 +349,10 @@ Sub-agents use more of your plan's usage, so we save them for decisions and revi
     ratio, speed), scripted driving routes or logging, so a mod can't yet run automatic tests.
     Plan: benchmark by **screen recordings** of scripted-by-hand scenarios (Phase 5), and ask the
     developers (this decision) whether a drivetrain-tuning or logging API exists.
+  - CloSim (justsethhl.itch.io/closim, built on MoSim Builder) says its robots "are not supposed to
+    replicate their real-world equivalents": **not used** for physics checks.
+  - Best physics reference: the team's own **robot logs** (WPILog/AdvantageKit), then structured
+    MoSim recordings (fixed distances, repeated runs), not free play.
 - **D.** GitHub account / sharing: later.
 - **MoSim:** the Reefscape (2025) build is also a compiled Unity game (`Reefscape.dll`,
   `MoSimCore.dll`, `RobotFramework.dll`) with no license allowing decompiling. Used only as a
