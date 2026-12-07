@@ -1,7 +1,9 @@
 /* Kickoff page: a scrolling document with checklist steps. */
-body.doc-page { overflow: auto; height: auto; min-height: 100%; }
+/* app.css locks html/body (the simulator never scrolls), so the document area scrolls itself:
+   it fills the space under the top bar, full width, with the text centered inside it. */
+.doc-page .doc { flex: 1; min-height: 0; overflow-y: auto; }
 .brand-link { color: inherit; text-decoration: none; }
-.doc { max-width: 920px; margin: 0 auto; padding: 18px 24px 60px; line-height: 1.5; }
+.doc { padding: 18px max(24px, calc((100% - 920px) / 2)) 60px; line-height: 1.5; }
 .doc-intro { color: var(--muted); }
 .doc h1 { font-size: 24px; margin: 18px 0 8px; }
 .doc h2 { font-size: 18px; margin: 26px 0 8px; padding-top: 10px; border-top: 1px solid var(--border); }
