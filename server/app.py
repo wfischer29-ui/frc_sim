@@ -135,7 +135,8 @@ def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
     field = get_field(season)
     robot = _robot(body.get("robot") or {})
     try:
-        sampled = sample_path(body["path"])
+        corner_cut = load_parts()["defaults"]["motion"]["corner_cut_m"]
+        sampled = sample_path(body["path"], corner_cut=corner_cut)
     except (KeyError, TypeError, IndexError) as err:
         raise HTTPException(status_code=400, detail=f"Bad path: {err}") from err
     sampled["collisions"] = find_collisions(field, robot, sampled["samples"])

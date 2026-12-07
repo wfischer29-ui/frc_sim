@@ -282,3 +282,76 @@ number to compare designs.
 calculator didn't offer the inputs we need. Phase 3 was closed on the physics-expert's
 independent hand calculation alone. **More comparison is still wanted:** WPILib swerve sim,
 Choreo (Phase 5), MoSim benchmark, team robot logs.
+
+## Phase 5 review (motion profile)
+
+2026-12-06, physics-expert (independent; my own script, no `sim` imports). Default robot (FOC):
+m = 64.86 kg, v_top = 4.605 m/s, 162.3 N/wheel at 80 A (falls linearly above 3.86 m/s),
+launch = brake = 6.879 m/s² (weight transfer), a_grip = min(10.79, 10.54) = 10.54 m/s²,
+r_module = 0.386 m.
+
+Worked example (a), 5 m stop-to-stop: speed up 0→3.86 m/s at 6.879 m/s² (t = v/a = 0.561 s,
+d = v²/2a = 1.082 m); brake from 4.60 m/s (d = 4.60²/(2·6.879) = 1.541 m, 0.669 s); the middle
+2.38 m at about 4.5 m/s takes 0.53 s. Total about 1.76 s.
+
+| Case | Hand | Sim (2 cm) | Diff |
+| --- | --- | --- | --- |
+| (a) straight 5 m | 1.7598 s | 1.7596 s | −0.01% PASS |
+| (b) 90° Reach 3+3 m, fillet arc R = 0.15 m, v = √(10.54·0.15) = 1.258 m/s | 2.4503 s | 2.3302 s | **−4.9% FAIL** |
+| (b′) same, capped at a single point (what the code does) | 2.3305 s | 2.3302 s | −0.01% |
+| (c) 5 m, heading 180°: v ≤ 4.605/(1 + 0.628·0.386) = 3.706 m/s | 1.8879 s | 1.8879 s | 0.00% PASS |
+| (c′) same + rotational inertia (I ≈ 7.8 kg·m², ESTIMATE) | ≤ 1.994 s | 1.8879 s | up to −5.3% |
+| 180° Reach reversal, 3 m out and 2 m back | 2.4006 s | 2.4005 s | 0.00% PASS |
+
+With spacing 4/2/1/0.5 cm, (a)–(c) change < 0.03%. These pass: forward pass from v = 0 at a 180°
+corner (cap 0, no NaN); zero-length segments; friction circle never locks (room > 0 at v = 0);
+Δs ÷ average speed is exact for constant acceleration; braking at full current (the motor can
+brake at any speed).
+
+**1. HIGH: The corner cap acts at one sample, so the corner costs almost no time.** A real
+0.15 m fillet is a 0.236 m arc driven at 1.258 m/s with all grip sideways (0.187 s). Fix: put the
+fillet arc (setback c, R = c/tan(θ/2)) into the sampled path so the curve cap and friction
+circle act along it. Effect: about +0.12 s per 90° corner (+5% on (b)).
+
+**2. MEDIUM: No angular acceleration limit; quick heading changes depend on spacing.** A turn in
+place (two waypoints in the same spot): 2.207 → 2.277 s from 4 → 0.5 cm (+3.2%). A heading jump:
+2.462 → 2.532 s. 180° then takes about π·r/v_top = 0.26 s. Real: α ≈ 4·162·0.386/7.8 ≈ 31 rad/s²
+(ESTIMATE), so 2√(π/α) ≈ 0.63 s. Fix: give each heading interval at least its trapezoid rotation
+time (α, ω_max = v_top/r). Effect: +0.3–0.4 s per quick 180°.
+
+**3. MEDIUM: Spinning up takes no drive force.** Torque I·α with α = a·|dθ/ds| is ignored. Fix:
+a_eff = a·m/(m + I·|dθ/ds|/r). Effect: up to +5.6% on (c).
+
+**4. MEDIUM: The ±10 cm curvature window underestimates tight Bezier peaks.** True κ 6 → 5.55
+(−7.5%), 12 → 9.59 (−20%, speed cap 12% too high). Fix: exact Bezier curvature |B′×B″|/|B′|³.
+
+**5. LOW: A path one sample long takes 0 s.** A 1 cm path at 2 cm spacing gives 0 s (expected
+2√(d/a) = 0.076 s). Fix: when both ends are at 0, use t = 2√(Δs/a).
+
+**6. LOW: Braking multiplies by η.** When the wheels back-drive the gearbox, its friction helps
+braking: F = τG/(η·r). Effect: 1.760 → 1.726 s on (a) (−1.9%). Document it.
+
+**7. LOW: PHYSICS.md says r_module = 0.46 m; the code computes 0.386 m.** Fix the text.
+
+**8. LOW: Unlabeled estimates.** The lateral cap sits exactly at the tipping limit (no margin).
+The rotation cap uses the motor curve at robot speed, not at the fastest module's speed.
+Corner speed ∝ √(corner_cut), and 0.15 m is a guess. Label all three as estimates.
+
+Bottom line: straight lines, reversals and gradual turns match the hand calculation within
+0.03% and converge. Corners (1) and fast turns (2, 3) are optimistic by about 5% each. Fix 1
+before comparing routes.
+
+### Phase 5 review: what was changed (2026-12-06)
+
+| Finding | Fix | Result now |
+| --- | --- | --- |
+| 1 HIGH corner costs almost no time | Reach corners are rounded into real arcs in the sampled path (`round_corners`) | case (b) 2.4025 s vs hand 2.4503 s (−1.9%; the hand value used the old braking, see 6) |
+| 2 MEDIUM no turning-time limit | trapezoid turn time between heading keys; slower drive, or stop-and-turn within 5 cm | turn in place mid-path: 2.112 s at 4, 2, 1 and 0.5 cm spacing |
+| 3 MEDIUM spinning up uses no drive force | a = F ÷ (m + I·dθ/ds ÷ r) | case (c) 1.961 s (reviewer's range 1.888–1.994 s) |
+| 4 MEDIUM curvature over ±10 cm | exact Bezier curvature; arcs 1 ÷ R | κ = 2, 6, 12 exact (test) |
+| 5 LOW one-sample path = 0 s | 2√(Δs ÷ a) for a step at rest at both ends | 1 cm path > 0.05 s (test) |
+| 6 LOW braking × efficiency | braking force ÷ efficiency | case (a) 1.7256 s vs reviewer's 1.726 s |
+| 7 LOW r_module text | PHYSICS.md now says 0.386 m | |
+| 8 LOW unlabeled guesses | labeled ESTIMATE in PHYSICS.md | |
+
+Open: an independent recheck of case (b) with the new braking.

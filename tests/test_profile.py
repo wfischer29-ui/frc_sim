@@ -8,7 +8,9 @@ import pytest
 
 from sim.drivetrain import compute_limits
 from sim.path import sample_path
-from sim.profile import build_model, curvatures, simulate_path, solve_profile, speed_caps
+from sim.parts import load_parts
+from sim.path import segment_points
+from sim.profile import build_model, curvatures, simulate_path, solve_profile, turn_time
 
 FIELD = json.loads((Path(__file__).resolve().parent.parent / "seasons/2026/field.json").read_text())
 NO_SAG = {"motor_mode": "trapezoidal", "drive_ratio": 6.03}  # match the Phase 3 hand calculation
@@ -22,8 +24,11 @@ def seg(kind="straight", mode="max", control=None):
     return {"type": kind, "speed_mode": mode, "control": control}
 
 
+CORNER_CUT = load_parts()["defaults"]["motion"]["corner_cut_m"]
+
+
 def run(path, settings=None, field=None, zones=None, spacing=0.02):
-    sampled = sample_path(path, spacing)
+    sampled = sample_path(path, spacing, corner_cut=CORNER_CUT)
     result = simulate_path(sampled, path, settings or {}, field, zones)
     return result, sampled["samples"]
 
@@ -73,27 +78,72 @@ def test_stop_vs_reach():
     assert r_stop["time_s"] > r_reach["time_s"]
 
 
-def test_sharp_corner_speed_by_hand():
-    # 90 degree corner, corner cut 0.15 m -> radius 0.15 / tan(45 deg) = 0.15 m; v = sqrt(a_grip * 0.15).
+def test_rounded_corner_by_hand():
+    # 90 degree Reach corner, corner cut 0.15 m -> an arc of radius 0.15 / tan(45 deg) = 0.15 m,
+    # driven at sqrt(a_grip * 0.15) = 1.258 m/s. The physics-expert's independent hand
+    # calculation of the whole 3 m + 3 m path (FOC default robot): 2.4503 s
+    # (docs/VALIDATION.md, Phase 5 review, case b; it used braking with efficiency, as before
+    # the braking fix, so allow 2%).
     path = {"waypoints": [wp(1, 1), wp(4, 1, stop=False), wp(4, 4)], "segments": [seg(), seg()]}
     result, samples = run(path)
-    corner = min(samples, key=lambda s: abs(s["s"] - 3.0))
     model = build_model({})
-    assert corner["v"] == pytest.approx(math.sqrt(model.a_grip * 0.15), rel=0.02)
-    assert corner["limit"] == "sharp corner"
+    on_arc = [s for s in samples if s["k"] > 0]
+    assert on_arc and max(s["k"] for s in on_arc) == pytest.approx(1 / 0.15, rel=0.01)
+    assert max(s["v"] for s in on_arc) == pytest.approx(math.sqrt(model.a_grip * 0.15), rel=0.02)
+    assert result["time_s"] == pytest.approx(2.4503, rel=0.02)
+
+
+def test_exact_bezier_curvature():
+    # 2 m Bezier with its control point at (1, c): sharpest curvature is c (at the middle).
+    for c in (2.0, 6.0, 12.0):
+        pts = segment_points({"x": 0, "y": 0}, {"x": 2, "y": 0}, {"type": "curve", "control": [1, c]})
+        assert max(p[2] for p in pts) == pytest.approx(c, rel=1e-6)
+
+
+def test_five_meter_stop_to_stop_by_hand():
+    # physics-expert case (a): 1.7598 s with braking force x efficiency; braking is now helped by
+    # gearbox friction (force / efficiency), which the reviewer estimated at 1.726 s.
+    path = {"waypoints": [wp(1, 1), wp(6, 1)], "segments": [seg()]}
+    result, _ = run(path)
+    assert result["time_s"] == pytest.approx(1.726, rel=0.01)
+
+
+def test_turn_in_place_takes_turning_time():
+    # Heading 0 -> 180 within 1 cm: the robot has to pause and turn. A trapezoid turn of pi rad:
+    # turn_time is 2 sqrt(pi / alpha) or pi / w + w / alpha (hand formula in turn_time).
+    straight = {"waypoints": [wp(1, 1, heading=0), wp(3, 1)], "segments": [seg()]}
+    turn = {**straight, "heading_points": [{"id": "h", "segment": 0, "u": 0.005, "heading_deg": 180}]}
+    plain, _ = run(straight)
+    turning, _ = run(turn)
+    model = build_model({})
+    assert turning["time_s"] >= plain["time_s"] + 0.9 * turn_time(math.pi, model)
+
+
+def test_quick_turn_slows_a_short_drive():
+    path = {"waypoints": [wp(1, 1, heading=0), wp(1.4, 1, heading=180)], "segments": [seg()]}
+    result, _ = run(path)
+    assert result["time_s"] >= turn_time(math.pi, build_model({})) - 1e-6
+
+
+def test_one_sample_path_takes_time():
+    # 1 cm: speed up half way, brake half way: t = 2 sqrt(d / a) (reviewer: 0.076 s with a = 6.88).
+    path = {"waypoints": [wp(1, 1), wp(1.01, 1)], "segments": [seg()]}
+    result, _ = run(path)
+    assert result["time_s"] > 0.05
 
 
 def test_spinning_is_never_faster():
     straight = {"waypoints": [wp(1, 1, heading=0), wp(6, 1)], "segments": [seg()]}
     spinning = {"waypoints": [wp(1, 1, heading=0), wp(6, 1, heading=180)], "segments": [seg()]}
     # Hand check of the cap: turning 180 deg over 5 m = 0.628 rad/m; module 0.459 m from center
-    # (11.25 in each way); v <= v_top / (1 + 0.628 * 0.459).
+    # (10.75 in each way, 0.386 m); v <= v_top / (1 + 0.628 * 0.386) = 3.706 m/s.
     r1, _ = run(straight)
     r2, s2 = run(spinning)
     assert r2["time_s"] > r1["time_s"]
     model = build_model({})
     mid = s2[len(s2) // 2]
-    expected = model.top_speed / (1 + math.pi / 5 * math.hypot(11.25, 11.25) * 0.0254)
+    # module 0.386 m from the center: 27 / 2 - 2.75 = 10.75 in each way.
+    expected = model.top_speed / (1 + math.pi / 5 * math.hypot(10.75, 10.75) * 0.0254)
     assert mid["v"] == pytest.approx(expected, rel=0.01)
 
 

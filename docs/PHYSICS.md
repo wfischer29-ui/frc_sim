@@ -28,15 +28,17 @@ isn't realistic, so it gets its own factor until the battery model exists.
 
 | Step | What happens | Estimates used |
 | --- | --- | --- |
-| Speed cap at every 2 cm | lowest of: top speed × speed mode (Slow 50%, Normal 75%, Max 100%); curves √(grip ÷ curvature); sharp corners at Reach points (rounded with a 0.15 m corner cut); spinning (module speed = robot speed + turn rate × 0.46 m); BUMP safe speed; defense zone cap; 0 at the start, end and Stop points | corner cut 0.15 m; BUMP 2.0 m/s for a 10 in CG, lower for higher CG (both ESTIMATES in `parts/defaults.json`) |
-| Forward pass | speed up as hard as allowed: motor torque falls with speed, weight transfer, and grip shared with turning (√(a_forward² + a_sideways²) ≤ min(μg, tipping)) | |
-| Backward pass | the same going backwards, braking with full current-limited torque | |
-| Result | the lower of the two at each point; the switches are the green "stop speeding up" and red "start braking" bars on the path | |
-| Time | Δs ÷ average speed, summed; plus each defense zone's delay | |
+| Rounded corners | at a Reach point where the direction changes, the path is rounded into an arc that starts 0.15 m before the corner (radius = 0.15 m ÷ tan(turn ÷ 2); a 90° corner gets 0.15 m). The robot really drives the arc, so collisions and playback use it too. Almost-180° reversals stay sharp and need a stop. | corner cut 0.15 m (ESTIMATE; corner speed grows with √cut) |
+| Speed cap at every 2 cm | lowest of: top speed × speed mode (Slow 50%, Normal 75%, Max 100%); curves √(grip ÷ curvature), curvature exact (Bezier formula, arcs 1 ÷ R); spinning (module speed = robot speed + turn rate × 0.386 m, the center-to-wheel distance of a 27 × 27 in frame); BUMP safe speed; defense zone cap; 0 at the start, end and Stop points | BUMP 2.0 m/s for a 10 in CG, lower for a higher CG (ESTIMATE) |
+| Forward pass | speed up as hard as allowed: motor torque falls with speed, weight transfer, grip shared with turning (√(a_forward² + a_sideways²) ≤ min(μg, tipping)), and spinning up takes torque: a = F ÷ (m + I·(dheading/ds) ÷ r) | sideways limit set exactly at tipping, no safety margin (ESTIMATE); spinning cap uses the motor curve at robot speed, not the fastest wheel's (ESTIMATE) |
+| Backward pass | braking with full current-limited torque; gearbox friction helps slow down, so force = torque × ratio ÷ (efficiency × radius) | |
+| Turning time | a heading change takes at least a trapezoid turn: top turn rate v_top ÷ 0.386 m, turn acceleration 4 × wheel force × 0.386 m ÷ I. If the drive would be quicker, that stretch is driven slower; a heading change within 5 cm is a turn in place (stop, turn, go). | I = m·(L² + W²) ÷ 12 with the bumpers' size (ESTIMATE: uniform box) |
+| Time | Δs ÷ average speed, summed (a step at rest at both ends: 2√(Δs ÷ a)); plus each defense zone's delay | |
 
-Checks: `tests/test_profile.py` (trapezoid and triangle by hand, circle, 90° corner, Stop vs
-Reach, spinning, matches the Phase 3 sprint, spacing halved changes < 0.5%, speed modes, bump,
-defense zone, heavier never faster).
+Checks: `tests/test_profile.py` (trapezoid and triangle by hand, exact Bezier curvature, the
+reviewer's hand calculations for a 5 m sprint and a 90° corner, Stop vs Reach, spinning, turn in
+place, Phase 3 sprint, spacing halved changes < 0.5%, speed modes, bump, defense zone, heavier
+never faster). Review: `docs/VALIDATION.md`, Phase 5.
 
 **Not modeled yet (later phases):**
 - Battery sag (Phase 6). When it arrives, lower or remove *top speed efficiency*, or the voltage
