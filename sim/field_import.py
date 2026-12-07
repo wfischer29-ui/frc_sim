@@ -36,11 +36,14 @@ LOW_M = 0.20         # all surfaces below this: bump / ramp candidate (taller bl
 OVERHEAD_M = 0.10    # lowest surface above this: robots may pass underneath
 PERIMETER_INSET_M = 0.06  # perimeter parts this close to the field edge are the edge itself
 MIN_CELLS = 4        # smaller patches are noise (bolts, brackets)
+CLEARANCE_BAND_M = 0.10  # passages are grouped by clearance in steps this size
 TAPE_CELL_M = 0.02   # tape is 2-3 in wide: a finer grid
+TABLE_RE = r"scoring table(?![- ]side)"
+TAPE_MAX_M2 = 20.0   # a "tape" piece bigger than this is the carpet
 
 DEFAULT_RULES = {
     "perimeter": r"perimeter|guardrail|border|alliance wall|driver station|field wall",
-    "skip": r"carpet|scoring table(?!-side)|field management|fuel|cargo|cone|cube|note|coral|algae|ball|game piece|staged|gamed pieces|seaming",
+    "skip": r"carpet|drivetrain|robot|scoring table(?![- ]side)|field management|fuel|cargo|cone|cube|note|coral|algae|ball|game piece|staged|gamed pieces|seaming",
     "tape": r"tape",
 }
 
@@ -104,7 +107,7 @@ def load_groups(path, rules=None) -> dict:
         g = groups[key]
         g["tris"].append(tris)
         g["colors"][inst["color"]] += len(tris)
-        g["instances"].append({"name": inst["name"], "tris": tris, "color": inst["color"]})
+        g["instances"].append({"name": inst["name"], "tris": tris, "color": inst["color"], "group": key})
     for name, g in groups.items():
         g["tris"] = np.concatenate(g["tris"]) if g["tris"] else np.zeros((0, 3, 3))
         g["role"] = ("tape" if re.search(rules["tape"], name, re.I)
@@ -156,11 +159,23 @@ def field_transform(groups: dict, length: float, width: float) -> tuple:
     else:
         flip = False
         notes.append("WARNING: couldn't find red and blue colored parts; check which end is blue")
-    # The floor is the top of the carpet (or the lowest point if there's no carpet).
-    carpet = [g["tris"] for name, g in groups.items() if re.search("carpet", name, re.I) and len(g["tris"])]
-    floor = float(np.concatenate(carpet)[..., 2].max()) if carpet else float(lo[2])
-    notes.append(f"floor (top of the carpet) at z = {floor:.3f} m in the CAD" if carpet
-                 else "WARNING: no carpet found; floor = lowest point")
+    # The floor is the biggest flat, level surface in the model (the carpet), whatever it's called:
+    # area of level triangles, summed per millimeter of height.
+    heights, areas = [], []
+    for g in groups.values():
+        t = g["tris"]
+        if not len(t):
+            continue
+        normal = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        area = np.linalg.norm(normal, axis=1) / 2
+        level = (np.abs(normal[:, 2]) > 0.999 * np.linalg.norm(normal, axis=1)) & (area > 1e-4)
+        heights.append(np.round(t[level, 0, 2], 3))
+        areas.append(area[level])
+    heights, areas = np.concatenate(heights), np.concatenate(areas)
+    levels, inverse = np.unique(heights, return_inverse=True)
+    totals = np.bincount(inverse, weights=areas)
+    floor = float(levels[totals.argmax()])
+    notes.append(f"floor (largest level surface, {totals.max():.0f} m² of triangles) at z = {floor:.3f} m in the CAD")
 
     def transform(p):
         q = turn(p, flip)
@@ -187,6 +202,10 @@ def import_field(path, *, season: int, game: str, length: float, width: float, r
             # rectangles on a 2 cm grid. A bounding box would paint the whole area inside.
             for inst in g["instances"]:
                 pts = transform(_sample_triangles(inst["tris"], TAPE_CELL_M / 2))
+                area = np.linalg.norm(np.cross(inst["tris"][:, 1] - inst["tris"][:, 0], inst["tris"][:, 2] - inst["tris"][:, 0]), axis=1).sum() / 2
+                if not len(pts) or pts[:, 2].max() > FLAT_M or area > TAPE_MAX_M2:
+                    entry.setdefault("not_tape", []).append(inst["name"])  # carpet, table... in a tape assembly
+                    continue
                 color = inst["color"] or (1, 1, 1)
                 for x0, y0, x1, y1 in _tape_rectangles(pts, length, width):
                     element = {
@@ -221,8 +240,13 @@ def import_field(path, *, season: int, game: str, length: float, width: float, r
             "solid": has & (low < OVERHEAD_M) & (top >= LOW_M),
         }
         base = _clean_name(name)
-        for kind in ("solid", "overhead", "low"):
-            labels, count = ndimage.label(kinds[kind], structure=np.ones((3, 3)))
+        # Areas to drive under are split into clearance bands (10 cm), so a low beam doesn't set
+        # the clearance of a whole structure (2024 STAGE: sloped legs 0.45 m, core 0.71 m).
+        masks = [("solid", kinds["solid"]), ("low", kinds["low"])]
+        band = np.where(kinds["overhead"], np.floor(np.where(np.isfinite(low), low, 0) / CLEARANCE_BAND_M), -1)
+        masks += [("overhead", band == b) for b in np.unique(band[band >= 0])]
+        for kind, mask in masks:
+            labels, count = ndimage.label(mask, structure=np.ones((3, 3)))
             for region in range(1, count + 1):
                 cells = labels == region
                 n = int(cells.sum())
@@ -266,11 +290,13 @@ def import_field(path, *, season: int, game: str, length: float, width: float, r
         if e.get("alliance") is None:
             e.pop("alliance", None)
     for entry in report_groups:
-        entry["made"] = [m if isinstance(m, str) else m["id"] for m in entry["made"]]
+        entry["made"] = [m if isinstance(m, str) else m["id"] for m in entry["made"] if isinstance(m, str) or m["id"]]
 
-    table = [g for g in groups.values() if re.search("scoring table(?!-side)", next(k for k, v in groups.items() if v is g), re.I)]
+    # The scoring table may be its own assembly or a part inside another one (2024).
+    table = [inst["tris"] for g in groups.values() for inst in g["instances"]
+             if re.search(TABLE_RE, inst["name"], re.I) or re.search(TABLE_RE, inst.get("group", ""), re.I)]
     if table:
-        ty = transform(table[0]["tris"].reshape(-1, 3))[:, 1].mean()
+        ty = transform(np.concatenate(table).reshape(-1, 3))[:, 1].mean()
         notes.append(f"scoring table at y = {ty:.2f} m: " + ("OK (y = 0 side)" if ty < width / 2 else "WRONG SIDE: check the turn"))
 
     field = {
@@ -282,6 +308,18 @@ def import_field(path, *, season: int, game: str, length: float, width: float, r
         "elements": elements,
     }
     return field, {"notes": notes, "groups": report_groups}
+
+
+def _set_alliance(e: dict, how, length: float) -> None:
+    if how is None:
+        return
+    if how == "none":
+        e.pop("alliance", None)
+    elif how in ("red", "blue"):
+        e["alliance"] = how
+    elif how == "opposite":
+        mid = sum(p[0] for p in e["shape"]["polygon"]) / len(e["shape"]["polygon"])
+        e["alliance"] = "red" if mid < length / 2 else "blue"
 
 
 def _drop_enclosed(elements: list) -> list:
@@ -372,9 +410,12 @@ def _area(poly):
 #   {"assemblies": [ {"match": "<regex on the CAD assembly name>",
 #                     "drop": true}                              -> remove its elements
 #                  | {"match": ..., "merge": true,               -> one element per assembly
+#                     ("merge": "passage" merges only that type; clearance = the lowest)
+#                     "alliance": "opposite" | "red" | "blue" | "none" (default: the end it's at)
 #                     "type", "name", "height", "clearance", "profile", "note", "source",
 #                     "size": [x_len, y_len],                    -> rectangle of this size at the CAD center
-#                     "expect": {"x_len", "y_len", "height"}}    -> compare the CAD with the manual
+#                     "expect": {"x_len", "y_len", "height", "clearance", "from_wall"}}
+#                                                                -> compare the CAD with the manual
 #                  ],
 #    "add": [ full elements, e.g. zones from the manual ]}
 # Every element a rule touches becomes review: "checked"; the rest stay "auto".
@@ -394,29 +435,40 @@ def apply_review(field: dict, review: dict) -> list[str]:
             continue
         for source in sources:
             mine = [e for e in elements if e["source"] == source]
+            only = None
             if rule.get("drop"):
                 elements[:] = [e for e in elements if e["source"] != source]
                 continue
             if rule.get("merge"):
-                solid = [e for e in mine if e["type"] != "line"]
+                only = rule["merge"] if isinstance(rule["merge"], str) else None
+                solid = [e for e in mine if e["type"] != "line" and (only is None or e["type"] == only)]
                 if not solid:
                     continue
                 corners = [tuple(p) for e in solid for p in e["shape"]["polygon"]]
                 merged = {
-                    "id": "", "name": rule.get("name", solid[0]["name"]), "type": rule.get("type", "obstacle"),
+                    "id": "", "name": rule.get("name", solid[0]["name"]), "type": rule.get("type", only or "obstacle"),
                     "height": max(e["height"] for e in solid), "alliance": solid[0].get("alliance"),
                     "source": source, "review": "checked",
                     "shape": {"polygon": [list(p) for p in convex_hull(corners)]},
                 }
+                if merged["type"] == "passage":
+                    merged["clearance"] = min(e.get("clearance", merged["height"]) for e in solid)
                 elements[:] = [e for e in elements if e not in solid]
                 elements.append(merged)
-                mine = [merged]
+                mine = [merged] + [e for e in mine if e not in solid]
             for e in mine:
                 if e["type"] == "line":
                     continue
                 xs = [p[0] for p in e["shape"]["polygon"]]
                 ys = [p[1] for p in e["shape"]["polygon"]]
-                found = {"x_len": max(xs) - min(xs), "y_len": max(ys) - min(ys), "height": e["height"]}
+                if only and e["type"] != only:
+                    e["review"] = "checked"
+                    if "name" in rule:
+                        e["name"] = rule["name"]
+                    continue
+                found = {"x_len": max(xs) - min(xs), "y_len": max(ys) - min(ys), "height": e["height"],
+                         "clearance": e.get("clearance", 0.0),
+                         "from_wall": min(min(xs), field["size"]["length"] - max(xs))}
                 for key, want in rule.get("expect", {}).items():
                     ok = abs(found[key] - want) <= EXPECT_TOLERANCE_M
                     checks.append(f"{'OK  ' if ok else 'DIFF'} {e['name']} ({source.removeprefix('CAD: ')}): {key} CAD {found[key]:.3f} m, manual {want:.3f} m")
@@ -427,6 +479,7 @@ def apply_review(field: dict, review: dict) -> list[str]:
                 for key in ("type", "name", "height", "clearance", "profile", "note"):
                     if key in rule:
                         e[key] = rule[key]
+                _set_alliance(e, rule.get("alliance"), field["size"]["length"])
                 if "source" in rule:
                     e["source"] = f"{source}; {rule['source']}"
                 e["review"] = "checked"

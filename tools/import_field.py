@@ -33,6 +33,8 @@ def write_report(path: Path, field: dict, report: dict, checks: list[str]) -> No
     for g in report["groups"]:
         made = ", ".join(g["made"][:6]) + (f" (+{len(g['made']) - 6})" if len(g["made"]) > 6 else "")
         extra = f" (flat parts {g['flat_m2']} m², ignored)" if g.get("flat_m2") else ""
+        if g.get("not_tape"):
+            extra += f" (not tape, skipped: {', '.join(sorted(set(g['not_tape'])))})"
         lines.append(f"| {g['name']} | {g['role']} | {made or '-'}{extra} |")
     lines += ["", "## Check each element", "",
               "Every element says `review: auto`. Check it against the drawings and the manual, fix its",
