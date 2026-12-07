@@ -83,3 +83,11 @@ def test_analyze_path_through_the_hub():
 def test_gray_areas_endpoint():
     body = client.post("/api/gray-areas?heading=0", json={}).json()
     assert body["polygons"] and len(body["wall_bands"]) == 4
+
+
+def test_kickoff_page_and_runbook():
+    """The Kickoff page reads docs/KICKOFF.md through the API (one copy of the runbook)."""
+    runbook = client.get("/api/docs/kickoff")
+    assert runbook.status_code == 200 and "## 1. Download" in runbook.text
+    page = client.get("/kickoff.html")
+    assert page.status_code == 200 and "/js/kickoff.js" in page.text

@@ -192,3 +192,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .plan-summary .hit { color: #f3b0b0; font-size: 12px; }
 .plan-summary .time { font-size: 15px; font-weight: 600; color: var(--accent); }
 .plan-summary .ok { color: #8fdcb4; font-size: 12px; }
+
+/* Link that looks like a button (top bar "Kickoff") */
+.button-link {
+  color: var(--text); background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 5px 10px; text-decoration: none; font-size: 14px;
+}
+.button-link:hover { border-color: var(--accent); }

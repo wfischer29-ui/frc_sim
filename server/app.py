@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from sim import plans
@@ -151,6 +151,12 @@ def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
 def get_gray_areas(robot: dict = Body(default={}), season: str = "2026", heading: float = 0.0) -> dict:
     """Where the robot's center can't go when it faces `heading` degrees."""
     return gray_areas(get_field(season), _robot(robot), heading)
+
+
+@app.get("/api/docs/kickoff", response_class=PlainTextResponse)
+def kickoff_runbook() -> str:
+    """docs/KICKOFF.md as text: the Kickoff page renders it as a checklist (one copy of the runbook)."""
+    return (ROOT / "docs" / "KICKOFF.md").read_text()
 
 
 # The page itself. Keep this last: the static mount at "/" answers every path not matched above.

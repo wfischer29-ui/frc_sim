@@ -72,6 +72,8 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   surface per CAD assembly → obstacle / passage / bump drafts) using `sim/glb.py` (plain GLB reader).
   Review decisions live in `seasons/<year>/field_review.json` (re-applied on every import; never
   hand-edit an imported field.json). Runbook: `docs/KICKOFF.md`; procedure: the `field-import` skill. `blocked_map` compares two field files.
+- Kickoff page: `web/kickoff.html` + `web/js/kickoff.js` render `docs/KICKOFF.md` (GET `/api/docs/kickoff`)
+  as a checklist with stopwatches (localStorage `5924sim.kickoff.v1`).
 - Seasons 2023–2025 are imported from CAD (`tools/import_field.py`); 2026 is hand-built.
 - Field coordinates: origin at the blue alliance wall / scoring-table guardrail corner, +x toward
   red, +y away from the scoring table (FIRST AprilTag drawing convention).

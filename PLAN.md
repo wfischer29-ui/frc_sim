@@ -245,12 +245,15 @@ sessions.
 - Simple 2026 field from a hand-made field file; **2D ⇄ 3D toggle**.
 - **Done when:** you can toggle views and orbit in 3D, and a teammate can start it from the README.
 
-### Phase 2 — Real field from CAD ★ (2 sessions) — kickoff rehearsal — rehearsed on 2023, 2024, 2025 (2026-12-06); left: the site's Kickoff page, 2026 CAD differences
+### Phase 2 — Real field from CAD ★ (2 sessions) — ✅ done 2026-12-06
 - `import_field` from GLB (Onshape export; STEP would need an extra library). Checked on 2026:
   matches the hand-built field (>95% of blocked area, TRENCH clearance to 1 mm). Rehearsal game: 2023.
 - Walls, obstacles, bump, trench, climb structure detected and reviewed in the overlay.
 - Kickoff runbook written and put on the site's **Kickoff** page.
 - **Done when:** a full field import from scratch takes under an hour using only the runbook.
+  ✅ Rehearsed on 2023, 2024, 2025: 20–30 min from GLB to a reviewed field. Kickoff page at
+  `/kickoff.html` (checklist + stopwatches from docs/KICKOFF.md); `field-import` skill. 2026 hand
+  field checked against the CAD (TOWER arms corrected; NEUTRAL ZONE 283 vs 240 needs the Q&A).
 
 ### Phase 3 — Parts, defaults and robot specs window ★ (2 sessions) — ✅ done 2026-12-06
 - Parts files: Kraken X60/X44 (with and without FOC), SDS MK5n/MK4i/MK4n, WCP X2 family, with
