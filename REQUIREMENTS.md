@@ -26,7 +26,7 @@ simulates a swerve robot driving across the FRC game field.
   so a user can begin without knowing every number.
 - Swerve modules: SDS MK5n (5924's planned 2027 module, the default), SDS MK4i, SDS MK4n,
   WCP Swerve X2 family, and custom.
-- Gear ratio: chosen from the selected module's real ratios.
+- Gear ratio: chosen from the selected module's real ratios. 5924 will likely run MK5n **R2 (6.03:1)**, the default.
 - Motors: Kraken ecosystem by default (Kraken X60 drive). The steer motor comes from the module
   variant, which can be X44 or X60 for some modules. 5924's MK5n uses a **Kraken X44** to steer (default).
 - Robot height / center of gravity: choose a profile (short like 1690 Orbit 2024, medium like

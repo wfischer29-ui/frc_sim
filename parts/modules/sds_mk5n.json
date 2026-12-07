@@ -36,6 +36,7 @@
   "default_drive_ratio": 6.03,
   "wheel_inset_in": null,
   "notes": [
+    "Default R2 6.03:1: 5924 will likely run R2 (team, 2026-12-06).",
     "Drive ratios R1/R2/R3 and steering ratio 287:11 from team-provided screenshots of search summaries (2026-12-06). R1 and R2 also match two earlier independent reports (team code, Spectrum 3847).",
     "Wheel: 'Tread, Spike Grip, 4\"OD x 2.25\"W (MK5)' (team-provided product screenshot).",
     "5924 steers with Kraken X44 (confirmed by the team, 2026-12-06).",
