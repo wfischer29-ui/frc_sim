@@ -42,7 +42,7 @@ def test_parts_endpoint_lists_modules_and_motors():
 
 def test_limits_endpoint_with_defaults():
     result = client.post("/api/robot/limits", json={}).json()
-    assert result["limiting_factor"] in {"motor", "traction", "tipping"}
+    assert result["limiting_factor"] in {"motor", "traction", "front_grip", "tipping"}
     assert result["rule_warnings"] == []  # the defaults are legal in 2026
 
 

@@ -2,11 +2,18 @@
 
 const M_TO_FT = 3.28084;
 const G = 9.80665;
-const LIMIT_LABELS = { motor: 'Motors', traction: 'Wheel grip', tipping: 'Tipping' };
+const LIMIT_LABELS = { motor: 'Motors', traction: 'Wheel grip', tipping: 'Tipping', combined: 'Real max' };
+const LIMITING_TEXT = {
+  motor: 'limited by the motors',
+  traction: 'limited by wheel grip',
+  front_grip: 'front wheels slip as weight shifts back',
+  tipping: 'limited by tipping',
+};
 const LIMIT_HELP = {
   motor: 'Motor torque (with the current limit) through the gearing',
   traction: 'Wheels slip above μ × g',
   tipping: 'Robot tips when acceleration × CG height > g × half the wheelbase',
+  combined: 'All of the above together, including weight shifting onto the back wheels',
 };
 
 export function renderLimits(el, result) {
@@ -18,11 +25,12 @@ export function renderLimits(el, result) {
     statRow([
       stat('Top speed', `${(top * M_TO_FT).toFixed(1)} ft/s`, `${top.toFixed(2)} m/s · theoretical ${(theory * M_TO_FT).toFixed(1)} ft/s`),
       stat('Max acceleration', `${(accel / G).toFixed(2)} g`,
-        `${(accel * M_TO_FT).toFixed(1)} ft/s² · limited by ${LIMIT_LABELS[result.limiting_factor].toLowerCase()}`),
+        `${(accel * M_TO_FT).toFixed(1)} ft/s² · ${LIMITING_TEXT[result.limiting_factor]}`),
     ]),
     statRow([
       stat('Robot mass', `${(result.mass_kg / 0.45359237).toFixed(1)} lb`, 'with bumpers and battery'),
-      stat('Time to top speed', `≈ ${result.time_to_top_speed_s.toFixed(2)} s`, 'rough estimate until Phase 5'),
+      stat('5 m sprint', `${result.sprint_5m_s.toFixed(2)} s`,
+        `95% of top speed after ${result.time_to_95pct_s?.toFixed(2) ?? '—'} s · best case, no battery sag yet`),
     ]),
     accelBars(result),
     warnings(result),
@@ -58,13 +66,13 @@ function accelBars(result) {
   box.className = 'bars';
   const title = document.createElement('div');
   title.className = 'bars-title';
-  title.textContent = 'Acceleration limits (lowest one wins)';
+  title.textContent = 'Acceleration limits: each one alone, then the real max';
   box.append(title);
-  const limits = result.accel_limits_m_s2;
+  const limits = { ...result.accel_limits_m_s2, combined: result.max_accel_m_s2 };
   const max = Math.max(...Object.values(limits));
   for (const [key, value] of Object.entries(limits)) {
     const row = document.createElement('div');
-    row.className = 'bar-row' + (key === result.limiting_factor ? ' limiting' : '');
+    row.className = 'bar-row' + (key === 'combined' ? ' limiting' : '');
     row.title = LIMIT_HELP[key];
     row.innerHTML = '<span class="bar-name"></span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"></span>';
     row.querySelector('.bar-name').textContent = LIMIT_LABELS[key];

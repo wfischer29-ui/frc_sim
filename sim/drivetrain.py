@@ -103,8 +103,20 @@ def compute_limits(settings: dict | None = None) -> dict:
     tip_accel_width = G * half_trackwidth / cg_height
     tip_accel = min(tip_accel_length, tip_accel_width)
 
+    # Each idealized limit on its own (what the bars show) ...
     candidates = {"motor": motor_accel, "traction": traction_accel, "tipping": tip_accel}
-    limiting = min(candidates, key=candidates.get)
+    # ... and the real combined limit: accelerating shifts weight onto the back wheels, so the
+    # front wheels lose grip long before "mu * g". Checked driving forward and sideways;
+    # a swerve robot drives both ways, so the lower one is the robot's max.
+    forward = axle_limited_accel(mass, half_wheelbase, cg_height, robot["wheel_cof"], wheel_force)
+    sideways = axle_limited_accel(mass, half_trackwidth, cg_height, robot["wheel_cof"], wheel_force)
+    combined = min(forward, sideways, key=lambda r: r["accel"])
+
+    sprint = sprint_profile(
+        distance=5.0, mass=mass, half_base=half_wheelbase, cg_height=cg_height, mu=robot["wheel_cof"],
+        motor=motor, current_limit=robot["stator_current_limit_a"], ratio=ratio, eta=eta,
+        wheel_radius=wheel_radius, speed_efficiency=robot["speed_efficiency"],
+    )
 
     return {
         "robot": robot,
@@ -113,14 +125,90 @@ def compute_limits(settings: dict | None = None) -> dict:
         "theoretical_top_speed_m_s": theoretical_top_speed,
         "top_speed_m_s": top_speed,
         "motor_torque_nm": torque,
+        "wheel_force_n": wheel_force,
         "accel_limits_m_s2": candidates,
         "tip_accel_m_s2": {"front_back": tip_accel_length, "side_to_side": tip_accel_width},
-        "max_accel_m_s2": candidates[limiting],
-        "limiting_factor": limiting,
-        # Simple estimate (constant acceleration, then cruise) until the Phase 5 profile exists.
-        "time_to_top_speed_s": top_speed / candidates[limiting],
+        "accel_forward_m_s2": forward["accel"],
+        "accel_sideways_m_s2": sideways["accel"],
+        "max_accel_m_s2": combined["accel"],
+        "limiting_factor": combined["limit"],
+        "sprint_5m_s": sprint["time_s"],
+        "time_to_95pct_s": sprint["time_to_95pct_s"],
         "unverified": _unverified(module, ratio),
     }
+
+
+def axle_limited_accel(mass, half_base, cg_height, mu, wheel_force_cap):
+    """Most acceleration with weight transfer between the front and back wheel pairs.
+
+    Accelerating by a moves m*a*h/L of weight from the front pair to the back pair (L is the
+    distance between their contact points). Each wheel pushes at most the smaller of its motor
+    force and mu x its share of the weight. Find the largest a where the wheels can still make
+    m*a, by bisection (the push available minus m*a only goes down as a goes up).
+    Returns the acceleration and what limits each pair ("motor" or "grip"), or "tipping".
+    """
+    weight = mass * G
+    wheelbase = 2 * half_base
+    tip = G * half_base / cg_height
+
+    def pair_forces(a):
+        shift = mass * a * cg_height / wheelbase
+        front_normal = max(0.0, weight / 2 - shift)
+        back_normal = weight / 2 + shift
+        front = 2 * min(wheel_force_cap, mu * front_normal / 2)
+        back = 2 * min(wheel_force_cap, mu * back_normal / 2)
+        return front, back
+
+    def surplus(a):
+        front, back = pair_forces(a)
+        return front + back - mass * a
+
+    if surplus(tip) >= 0:
+        return {"accel": tip, "limit": "tipping"}
+    low, high = 0.0, tip
+    for _ in range(60):
+        mid = (low + high) / 2
+        if surplus(mid) >= 0:
+            low = mid
+        else:
+            high = mid
+    a = low
+    shift = mass * a * cg_height / wheelbase
+    front_grip = mu * max(0.0, weight / 2 - shift) / 2 < wheel_force_cap
+    back_grip = mu * (weight / 2 + shift) / 2 < wheel_force_cap
+    if front_grip and back_grip:
+        limit = "traction"
+    elif front_grip:
+        limit = "front_grip"  # front wheels slip as weight shifts back; back wheels at motor limit
+    else:
+        limit = "motor"
+    return {"accel": a, "limit": limit}
+
+
+def sprint_profile(distance, mass, half_base, cg_height, mu, motor, current_limit, ratio, eta,
+                   wheel_radius, speed_efficiency, dt=0.0005):
+    """Straight-line sprint from a stop, with torque falling as speed rises.
+
+    The motor curve is scaled so its free speed matches the realistic top speed (the
+    speed_efficiency estimate). Battery sag is not modeled yet (Phase 6), so this is a
+    best case. Returns the time to cover `distance` and to reach 95% of top speed.
+    """
+    free_speed = motor.free_speed_rad_s * speed_efficiency
+    top_speed = free_speed / ratio * wheel_radius
+    cap = motor.torque_cap(current_limit)
+    t = x = v = 0.0
+    t95 = None
+    while x < distance and t < 30:
+        omega = v / wheel_radius * ratio
+        torque = min(cap, max(0.0, motor.stall_torque_nm * (1 - omega / free_speed)))
+        force = torque * ratio * eta / wheel_radius
+        a = axle_limited_accel(mass, half_base, cg_height, mu, force)["accel"]
+        v += a * dt
+        x += v * dt
+        t += dt
+        if t95 is None and v >= 0.95 * top_speed:
+            t95 = t
+    return {"time_s": t, "time_to_95pct_s": t95}
 
 
 def check_rules(robot: dict, season: str, limits_file: dict | None) -> list[dict]:

@@ -46,10 +46,23 @@ def test_motor_limited_acceleration_by_hand():
 
 
 def test_traction_limit_is_mu_g():
-    r = limits(stator_current_limit_a=400, robot_weight_lb=40)  # very strong motors, light robot
+    # Very strong motors, light robot, very low CG: every wheel is grip-limited.
+    r = limits(stator_current_limit_a=400, robot_weight_lb=40, cg_height_in=0.5)
     assert r["accel_limits_m_s2"]["traction"] == pytest.approx(1.1 * G)
     assert r["limiting_factor"] == "traction"
-    assert r["max_accel_m_s2"] == pytest.approx(1.1 * G)
+    assert r["max_accel_m_s2"] == pytest.approx(1.1 * G, rel=1e-6)
+
+
+def test_weight_transfer_by_hand():
+    # Front pair grip-limited, back pair motor-limited:
+    #   m a = 2 F + mu (m g / 2 - m a h / L)  ->  a = (2 F + mu m g / 2) / (m (1 + mu h / L))
+    # with L = 28 - 2 * 2.75 = 22.5 in between contact points, h = 10 in.
+    r = limits()
+    m, F, mu, h, L = r["mass_kg"], r["wheel_force_n"], 1.1, 10.0, 22.5
+    expected = (2 * F + mu * m * G / 2) / (m * (1 + mu * h / L))
+    assert r["limiting_factor"] == "front_grip"
+    assert r["max_accel_m_s2"] == pytest.approx(expected, rel=1e-6)
+    assert r["max_accel_m_s2"] < min(r["accel_limits_m_s2"].values())
 
 
 def test_tipping_limit_by_hand():
@@ -57,6 +70,7 @@ def test_tipping_limit_by_hand():
     r = limits(cg_height_in=30.0)
     assert r["accel_limits_m_s2"]["tipping"] == pytest.approx(G * 11.25 / 30.0)
     assert r["limiting_factor"] == "tipping"
+    assert r["max_accel_m_s2"] == pytest.approx(G * 11.25 / 30.0)
 
 
 def test_narrow_robot_tips_sideways_first():
@@ -74,12 +88,39 @@ def test_heavier_robot_never_accelerates_faster():
     assert heavy["accel_limits_m_s2"]["motor"] < light["accel_limits_m_s2"]["motor"]
 
 
-def test_foc_trades_speed_for_torque():
+def test_foc_trades_free_speed_for_stall_torque():
+    # FOC: lower free speed, higher stall torque. Torque per amp is the same motor property
+    # (7.09/364 vs 9.37/481 N·m/A, within 0.1%), so under a current limit FOC adds ~no torque.
     trap, foc = limits(), limits(motor_mode="foc")
     assert foc["theoretical_top_speed_m_s"] < trap["theoretical_top_speed_m_s"]
-    assert foc["motor_torque_nm"] > trap["motor_torque_nm"]  # same current, more torque per amp
+    assert foc["motor_torque_nm"] == pytest.approx(trap["motor_torque_nm"], rel=1e-3)
+    assert limits(motor_mode="foc", stator_current_limit_a=1000)["motor_torque_nm"] == pytest.approx(9.37)
 
 
 def test_bad_inputs_are_rejected_with_a_message():
     with pytest.raises(ValueError, match="weight"):
         limits(robot_weight_lb=-200)
+
+
+def test_default_robot_matches_independent_hand_calculation():
+    """Numbers from the physics-expert's hand calculation (docs/VALIDATION.md, Phase 3)."""
+    r = compute_limits({"drive_ratio": 6.03})
+    assert r["mass_kg"] == pytest.approx(64.86, abs=0.01)
+    assert r["theoretical_top_speed_m_s"] == pytest.approx(5.293, abs=0.001)
+    assert r["top_speed_m_s"] == pytest.approx(4.764, abs=0.001)
+    assert r["accel_limits_m_s2"]["motor"] == pytest.approx(10.01, abs=0.01)
+    assert r["accel_limits_m_s2"]["traction"] == pytest.approx(10.79, abs=0.01)
+    assert r["accel_limits_m_s2"]["tipping"] == pytest.approx(10.54, abs=0.01)
+    assert r["max_accel_m_s2"] == pytest.approx(6.88, abs=0.02)  # with weight transfer
+
+
+def test_sprint_without_weight_transfer_matches_hand_integration():
+    # The physics-expert integrated a 5 m sprint with torque falling with speed and no weight
+    # transfer: 1.298 s. A near-zero CG height turns weight transfer off here.
+    r = compute_limits({"drive_ratio": 6.03, "cg_height_in": 0.01})
+    assert r["sprint_5m_s"] == pytest.approx(1.298, abs=0.01)
+
+
+def test_weight_transfer_slows_the_sprint():
+    with_transfer = compute_limits({"drive_ratio": 6.03})["sprint_5m_s"]
+    assert 1.35 < with_transfer < 1.55  # physics-expert's estimate: 1.40-1.50 s
