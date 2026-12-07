@@ -141,3 +141,20 @@ def test_gray_areas_stay_on_the_field():
     g = gray_areas(_field(block), ROBOT, 30)
     for x, y in g["polygons"][0]["polygon"]:
         assert 0 <= x <= 10 and 0 <= y <= 5
+
+
+def test_default_robot_drives_under_the_2026_trench():
+    """Team request (2026-12-06): the TRENCH must not count as a wall for the default robot.
+    Only the solid TRENCH posts block it; the arms overhead let it through."""
+    import json
+    from pathlib import Path
+
+    from sim.drivetrain import resolve_robot
+
+    field = json.loads((Path(__file__).resolve().parent.parent / "seasons/2026/field.json").read_text())
+    names = {p["name"] for p in gray_areas(field, resolve_robot({}), 0)["polygons"]}
+    assert not any("TRENCH arm" in n for n in names)
+    assert any("TRENCH post" in n for n in names)
+    # Driving straight under the scoring-table TRENCH (y = 0.64 m, between the wall and the post).
+    path = {"waypoints": [wp(2.0, 0.64, 0), wp(7.0, 0.64)], "segments": [straight()]}
+    assert find_collisions(field, resolve_robot({}), sample_path(path)["samples"]) == []
