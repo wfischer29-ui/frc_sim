@@ -1,0 +1,1060 @@
+// Plan editor: the drawing tools. Keeps the plan (paths and defense zones), draws it on the
+// field's overlay layer, handles the mouse and keyboard, undo/redo, and auto-saves the plan
+// to the server (plans/<name>.json). Plan format: see sim/path.py.
+//
+// The browser draws the shapes itself so dragging feels instant; the server is the source
+// of truth for samples, headings along the path and collisions (/api/path/analyze), and for
+// the gray areas (/api/gray-areas).
+
+import * as THREE from 'three';
+import { units } from './units.js';
+
+const IN = 0.0254;
+const Z = 0.02; // overlay height above the carpet (it is drawn on top of everything anyway)
+export const SPEED_MODES = {
+  slow: { color: 0x4fa3ff, label: 'Slow' },
+  normal: { color: 0x3ecf8e, label: 'Normal' },
+  max: { color: 0xff7a45, label: 'Max' },
+};
+const SPEED_ORDER = ['slow', 'normal', 'max'];
+const DEFAULT_SPEED = 'max';
+const CURVE_DRAW_STEPS = 48;
+const PICK_PX = 10; // click tolerance in screen pixels
+const LAYER = { gray: 1, zone: 2, collision: 3, path: 4, handle: 5, robot: 6, ghost: 7 };
+const NAME_PATTERN = /^[A-Za-z0-9 _-]{1,60}$/;
+const LAST_PLAN_KEY = '5924sim.plan';
+
+export const TOOLS = {
+  select: 'Select: drag points, curve handles and zone corners. Delete removes the selected item.',
+  straight: 'Point to point: click to add points. Click the last point again, press Enter or double-click to finish.',
+  curve: 'Curved: click to add points; each new segment bends. Drag the diamond handle to shape the curve.',
+  stopreach: 'Stop / Reach: click a point to switch it. Square = Stop (comes to rest), ring = Reach (rolls through).',
+  zone: 'Zone: click the corners of a defense zone. Click the first corner or press Enter to close it.',
+  orientation: 'Orientation: move along a path to see the robot there. Click-drag on the path to set which way it faces (Shift snaps to 15°).',
+  speed: 'Speed: click a segment to switch its speed mode: Slow → Normal → Max.',
+};
+
+let nextId = 1;
+const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(nextId++).toString(36)}`;
+
+export class PlanEditor {
+  constructor(fieldView, { getSeason, onStatus, onAnalysis, onPlanList, onSaveState, onChange }) {
+    this.view = fieldView;
+    this.getSeason = getSeason;
+    this.onStatus = onStatus ?? (() => {});
+    this.onAnalysis = onAnalysis ?? (() => {});
+    this.onPlanList = onPlanList ?? (() => {});
+    this.onSaveState = onSaveState ?? (() => {});
+    this.onChange = onChange ?? (() => {});
+
+    this.plan = null;
+    this.tool = 'select';
+    this.selection = null;
+    this.drawing = null;
+    this.drag = null;
+    this.hoverPoint = null;
+    this.ghost = null;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.analysis = [];
+    this.robot = null;
+    this.grayOn = false;
+    this.gray = null;
+
+    this.group = new THREE.Group();
+    this.grayGroup = new THREE.Group();
+    this.view.overlay.add(this.grayGroup, this.group);
+
+    this.saveTimer = null;
+    this.analyzeTimer = null;
+    this.analyzeRequest = 0;
+    this.grayTimer = null;
+    this.grayRequest = 0;
+    this.lastFinish = 0;
+
+    window.addEventListener('keydown', (e) => this.handleKey(e));
+  }
+
+  // ---------- Plans: load, save, list ----------
+
+  async start() {
+    const list = await this.fetchList();
+    const wanted = localStorage.getItem(LAST_PLAN_KEY);
+    const name = list.find((p) => p.name === wanted)?.name ?? list[0]?.name;
+    if (name) await this.open(name);
+    else await this.create('My plan');
+  }
+
+  async fetchList() {
+    const list = await (await fetch('/api/plans')).json();
+    this.onPlanList(list, this.plan?.name);
+    return list;
+  }
+
+  async open(name) {
+    const response = await fetch(`/api/plans/${encodeURIComponent(name)}`);
+    if (!response.ok) throw new Error((await response.json()).detail);
+    this.setPlan(await response.json());
+  }
+
+  setPlan(plan) {
+    this.plan = { paths: [], zones: [], ...plan };
+    localStorage.setItem(LAST_PLAN_KEY, plan.name);
+    this.undoStack = [];
+    this.redoStack = [];
+    this.selection = null;
+    this.drawing = null;
+    this.analysis = [];
+    this.redraw();
+    this.scheduleAnalyze(0);
+    this.fetchList();
+    this.onSaveState('Saved');
+  }
+
+  emptyPlan(name) {
+    return { format_version: 1, name, season: this.getSeason(), paths: [], zones: [] };
+  }
+
+  async create(name) {
+    const plan = this.emptyPlan(name);
+    await this.put(plan);
+    this.setPlan(plan);
+  }
+
+  async put(plan) {
+    const response = await fetch(`/api/plans/${encodeURIComponent(plan.name)}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plan),
+    });
+    if (!response.ok) throw new Error((await response.json()).detail);
+  }
+
+  scheduleSave() {
+    clearTimeout(this.saveTimer);
+    this.onSaveState('Saving…');
+    const plan = this.plan;
+    this.saveTimer = setTimeout(async () => {
+      try {
+        await this.put(plan);
+        this.onSaveState('Saved');
+      } catch (err) {
+        this.onSaveState(`Not saved: ${err.message}`);
+      }
+    }, 400);
+  }
+
+  async uniqueName(base) {
+    const names = new Set((await (await fetch('/api/plans')).json()).map((p) => p.name));
+    let name = base.replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 54).trim() || 'Plan';
+    if (!names.has(name)) return name;
+    for (let i = 2; ; i++) if (!names.has(`${name} ${i}`)) return `${name} ${i}`;
+  }
+
+  async newPlan() {
+    const name = window.prompt('Name for the new plan:', await this.uniqueName('Plan'));
+    if (name == null) return;
+    if (!NAME_PATTERN.test(name)) return this.onStatus('Plan names can use letters, numbers, spaces, - and _ (up to 60).');
+    await this.create(name);
+  }
+
+  async renamePlan() {
+    const old = this.plan.name;
+    const name = window.prompt('New name for this plan:', old);
+    if (name == null || name === old) return;
+    if (!NAME_PATTERN.test(name)) return this.onStatus('Plan names can use letters, numbers, spaces, - and _ (up to 60).');
+    const exists = (await (await fetch('/api/plans')).json()).some((p) => p.name === name);
+    if (exists) return this.onStatus(`There is already a plan named "${name}".`);
+    clearTimeout(this.saveTimer);
+    this.plan.name = name;
+    await this.put(this.plan);
+    await fetch(`/api/plans/${encodeURIComponent(old)}`, { method: 'DELETE' });
+    localStorage.setItem(LAST_PLAN_KEY, name);
+    this.fetchList();
+  }
+
+  async deletePlan() {
+    if (!window.confirm(`Delete the plan "${this.plan.name}"? This can't be undone (export it first to keep a copy).`)) return;
+    clearTimeout(this.saveTimer);
+    await fetch(`/api/plans/${encodeURIComponent(this.plan.name)}`, { method: 'DELETE' });
+    this.plan = null;
+    localStorage.removeItem(LAST_PLAN_KEY);
+    await this.start();
+  }
+
+  exportPlan() {
+    const blob = new Blob([JSON.stringify(this.plan, null, 1)], { type: 'application/json' });
+    const link = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(blob), download: `${this.plan.name}.json`,
+    });
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  async importPlan(file) {
+    try {
+      const plan = JSON.parse(await file.text());
+      plan.name = await this.uniqueName(plan.name ?? file.name.replace(/\.json$/i, ''));
+      await this.put(plan);
+      this.setPlan(plan);
+      this.onStatus(`Imported "${plan.name}".`);
+    } catch (err) {
+      this.onStatus(`Could not import that file: ${err.message}`);
+    }
+  }
+
+  // ---------- Undo / redo ----------
+
+  snapshot() {
+    return JSON.stringify({ paths: this.plan.paths, zones: this.plan.zones });
+  }
+
+  beginChange() {
+    this.undoStack.push(this.snapshot());
+    if (this.undoStack.length > 200) this.undoStack.shift();
+    this.redoStack = [];
+  }
+
+  changed() {
+    this.redraw();
+    this.scheduleSave();
+    this.scheduleAnalyze();
+    this.onChange();
+  }
+
+  commit(mutate) {
+    this.beginChange();
+    mutate();
+    this.changed();
+  }
+
+  undo() { this.restore(this.undoStack, this.redoStack); }
+  redo() { this.restore(this.redoStack, this.undoStack); }
+
+  restore(from, to) {
+    if (!from.length) return;
+    to.push(this.snapshot());
+    Object.assign(this.plan, JSON.parse(from.pop()));
+    this.selection = null;
+    this.drawing = null;
+    this.analysis = [];
+    this.changed();
+  }
+
+  // ---------- Tools ----------
+
+  setTool(tool) {
+    if (this.drawing) this.finishDrawing();
+    this.tool = tool;
+    this.ghost = null;
+    this.redraw();
+    this.onStatus(TOOLS[tool]);
+    this.scheduleGray();
+  }
+
+  setRobot(settings) {
+    this.robot = settings;
+    this.redraw();
+    this.scheduleAnalyze();
+    this.markGrayStale();
+  }
+
+  setGray(on) {
+    this.grayOn = on;
+    if (!on) {
+      this.gray = null;
+      this.drawGray();
+    } else this.scheduleGray(0);
+  }
+
+  // ---------- Mouse ----------
+
+  handlePointer({ type, point, event }) {
+    if (!this.plan || !point) return;
+    if (type === 'down') this.pointerDown(point, event);
+    else if (type === 'move') this.drag ? this.pointerDrag(point, event) : this.pointerHover(point);
+    else if (type === 'up' && this.drag) {
+      const moved = this.drag.moved;
+      this.drag = null;
+      if (moved) this.changed();
+      else {
+        // A click that changed nothing shouldn't leave an undo step.
+        if (this.undoStack.at(-1) === this.snapshot()) this.undoStack.pop();
+        this.redraw();
+      }
+    }
+  }
+
+  handleDoubleClick() {
+    if (this.drawing) {
+      this.finishDrawing();
+      return true;
+    }
+    // A double-click that just finished a path must not also reset the view.
+    return this.tool !== 'select' || performance.now() - this.lastFinish < 600;
+  }
+
+  tolerance() {
+    return PICK_PX * this.view.metersPerPixel();
+  }
+
+  pointerDown(p, event) {
+    const tol = this.tolerance();
+    const hit = this.hitTest(p, tol);
+    switch (this.tool) {
+      case 'select': {
+        this.selection = hit && ['waypoint', 'control', 'heading', 'zone', 'zoneVertex'].includes(hit.kind) ? hit : null;
+        if (hit) {
+          this.beginChange();
+          this.drag = { ...hit, start: p, moved: false, original: hit.kind === 'zone' ? structuredClone(this.plan.zones[hit.zone].polygon) : null };
+        }
+        this.redraw();
+        this.describeSelection();
+        break;
+      }
+      case 'straight':
+      case 'curve':
+        this.drawPoint(p, hit);
+        break;
+      case 'stopreach':
+        if (hit?.kind === 'waypoint') this.toggleStop(hit);
+        break;
+      case 'speed': {
+        const seg = this.nearestOnPaths(p, tol * 1.5);
+        if (seg) this.commit(() => {
+          const s = this.plan.paths[seg.path].segments[seg.segment];
+          s.speed_mode = SPEED_ORDER[(SPEED_ORDER.indexOf(s.speed_mode) + 1) % SPEED_ORDER.length];
+          this.onStatus(`Segment speed: ${SPEED_MODES[s.speed_mode].label}`);
+        });
+        break;
+      }
+      case 'zone':
+        this.zonePoint(p, tol);
+        break;
+      case 'orientation':
+        this.orientationDown(p, hit, tol, event);
+        break;
+    }
+  }
+
+  pointerDrag(p, event) {
+    const d = this.drag;
+    if (!d.moved && Math.hypot(p.x - d.start.x, p.y - d.start.y) < this.tolerance() * 0.3) return;
+    d.moved = true;
+    const q = this.clampToField(p);
+    if (d.kind === 'waypoint') Object.assign(this.plan.paths[d.path].waypoints[d.index], { x: q.x, y: q.y });
+    else if (d.kind === 'control') this.plan.paths[d.path].segments[d.segment].control = [q.x, q.y];
+    else if (d.kind === 'zoneVertex') this.plan.zones[d.zone].polygon[d.vertex] = [q.x, q.y];
+    else if (d.kind === 'zone') {
+      const dx = p.x - d.start.x;
+      const dy = p.y - d.start.y;
+      this.plan.zones[d.zone].polygon = d.original.map(([x, y]) => [x + dx, y + dy]);
+    } else if (d.kind === 'heading') {
+      const at = this.keyPosition(d);
+      if (Math.hypot(p.x - at.x, p.y - at.y) < this.tolerance() * 1.5) return;
+      let deg = (Math.atan2(p.y - at.y, p.x - at.x) * 180) / Math.PI;
+      if (event.shiftKey) deg = Math.round(deg / 15) * 15;
+      deg = Math.round(deg * 10) / 10;
+      this.setKeyHeading(d, deg);
+      this.ghost = { ...at, heading: deg, path: d.path };
+      this.onStatus(`Facing ${deg.toFixed(0)}° (0° = toward the red wall, 90° = away from the scoring table)`);
+      this.scheduleGray();
+    }
+    this.redraw();
+    this.scheduleAnalyze();
+  }
+
+  pointerHover(p) {
+    this.hoverPoint = p;
+    const tol = this.tolerance();
+    if (this.tool === 'orientation') {
+      const near = this.nearestOnPaths(p, tol * 4);
+      this.ghost = near ? { x: near.x, y: near.y, heading: this.headingAt(near), path: near.path } : null;
+      if (near) {
+        const along = this.alongDistance(near);
+        this.onStatus(`Path ${near.path + 1} · ${formatLength(along)} from the start · facing ${this.ghost.heading.toFixed(0)}° · click-drag to set the heading`);
+        this.scheduleGray();
+      }
+      this.redraw();
+      return;
+    }
+    const canvas = this.view.renderer.domElement;
+    const hit = this.hitTest(p, tol);
+    const clickable = this.tool === 'select' ? Boolean(hit) : this.tool === 'stopreach' ? hit?.kind === 'waypoint' : true;
+    canvas.style.cursor = clickable ? (this.tool === 'select' ? 'grab' : 'crosshair') : 'default';
+    if (this.drawing) this.redraw(); // rubber band to the pointer
+  }
+
+  clampToField(p) {
+    const { length, width } = this.view.field.size;
+    return { x: Math.min(length, Math.max(0, p.x)), y: Math.min(width, Math.max(0, p.y)) };
+  }
+
+  // ---------- Drawing paths ----------
+
+  drawPoint(p, hit) {
+    const q = this.clampToField(p);
+    const type = this.tool === 'curve' ? 'curve' : 'straight';
+    if (this.drawing?.kind === 'path') {
+      const path = this.plan.paths[this.drawing.path];
+      const last = path.waypoints.at(-1);
+      if (Math.hypot(q.x - last.x, q.y - last.y) < this.tolerance()) {
+        this.finishDrawing();
+        return;
+      }
+      this.commit(() => {
+        path.segments.push(makeSegment(type, last, q));
+        path.waypoints.push(makeWaypoint(q, true));
+        last.stop = path.waypoints.length === 2 ? last.stop : false; // new middle points roll through by default
+      });
+      this.drag = { kind: 'waypoint', path: this.drawing.path, index: path.waypoints.length - 1, start: p, moved: false };
+      return;
+    }
+    // Continue an existing path from its last point, or start a new one.
+    if (hit?.kind === 'waypoint' && hit.index === this.plan.paths[hit.path].waypoints.length - 1) {
+      this.drawing = { kind: 'path', path: hit.path };
+      this.onStatus('Continuing this path. Click to add points; Enter to finish.');
+      this.redraw();
+      return;
+    }
+    this.commit(() => {
+      this.plan.paths.push({ id: newId('p'), waypoints: [makeWaypoint(q, true, 0)], segments: [], heading_points: [] });
+    });
+    this.drawing = { kind: 'path', path: this.plan.paths.length - 1 };
+    this.onStatus('Path started. Click to add points; click the last point again or press Enter to finish.');
+  }
+
+  finishDrawing() {
+    const drawing = this.drawing;
+    this.drawing = null;
+    this.lastFinish = performance.now();
+    if (drawing?.kind === 'path') {
+      const path = this.plan.paths[drawing.path];
+      if (path && path.waypoints.length < 2) {
+        this.plan.paths.splice(drawing.path, 1); // a single point isn't a path
+        this.changed();
+      } else {
+        this.onStatus(`Path ${drawing.path + 1} finished: ${path.waypoints.length} points. Use Stop / Reach, Orientation and Speed to set it up.`);
+      }
+    } else if (drawing?.kind === 'zone') {
+      if (drawing.points.length >= 3) {
+        this.commit(() => this.plan.zones.push({
+          id: newId('z'), type: 'defense', polygon: drawing.points, speed_cap_fraction: 0.6, delay_s: 0,
+        }));
+        this.onStatus('Defense zone added. Robots will drive slower inside it (used by the physics in Phase 5).');
+      } else this.onStatus('Zone cancelled: it needs at least 3 corners.');
+    }
+    this.redraw();
+  }
+
+  toggleStop(hit) {
+    const path = this.plan.paths[hit.path];
+    if (hit.index === 0 || hit.index === path.waypoints.length - 1) {
+      this.onStatus('The first point always starts at rest and the last point always stops.');
+      return;
+    }
+    this.commit(() => {
+      const w = path.waypoints[hit.index];
+      w.stop = !w.stop;
+      this.onStatus(w.stop ? 'Stop: the robot comes to rest here, then accelerates to the next point.' : 'Reach: the robot rolls through this point, carrying its speed.');
+    });
+  }
+
+  zonePoint(p, tol) {
+    const q = this.clampToField(p);
+    if (this.drawing?.kind !== 'zone') {
+      if (this.drawing) this.finishDrawing();
+      this.drawing = { kind: 'zone', points: [[q.x, q.y]] };
+      this.onStatus('Zone started: click more corners, then click the first corner or press Enter.');
+    } else {
+      const [fx, fy] = this.drawing.points[0];
+      if (this.drawing.points.length >= 3 && Math.hypot(q.x - fx, q.y - fy) < tol) this.finishDrawing();
+      else this.drawing.points.push([q.x, q.y]);
+    }
+    this.redraw();
+  }
+
+  // ---------- Orientation (heading keys) ----------
+
+  orientationDown(p, hit, tol) {
+    let key = null;
+    if (hit?.kind === 'waypoint' || hit?.kind === 'heading') key = hit;
+    if (!key) {
+      const near = this.nearestOnPaths(p, tol * 2);
+      if (!near) return;
+      const heading = this.headingAt(near);
+      this.beginChange();
+      const point = { id: newId('h'), segment: near.segment, u: near.u, heading_deg: Math.round(heading) };
+      this.plan.paths[near.path].heading_points.push(point);
+      key = { kind: 'heading', path: near.path, id: point.id };
+      this.drag = { ...key, start: p, moved: true }; // a new key always saves
+    } else {
+      this.beginChange();
+      this.drag = { ...key, start: p, moved: false };
+      if (key.kind === 'waypoint' && this.plan.paths[key.path].waypoints[key.index].heading_deg == null) {
+        this.setKeyHeading(key, Math.round(this.headingAt({ path: key.path, ...this.waypointPosition(key) })));
+        this.drag.moved = true;
+      }
+    }
+    this.selection = key;
+    this.redraw();
+  }
+
+  keyPosition(key) {
+    const path = this.plan.paths[key.path];
+    if (key.kind === 'waypoint') return { ...path.waypoints[key.index] };
+    const h = path.heading_points.find((k) => k.id === key.id);
+    return pointAt(path, h.segment, h.u);
+  }
+
+  waypointPosition(key) {
+    const path = this.plan.paths[key.path];
+    const segment = Math.min(key.index, path.segments.length - 1);
+    return { segment, u: key.index > segment ? 1 : 0 };
+  }
+
+  setKeyHeading(key, deg) {
+    const path = this.plan.paths[key.path];
+    if (key.kind === 'waypoint') path.waypoints[key.index].heading_deg = deg;
+    else path.heading_points.find((k) => k.id === key.id).heading_deg = deg;
+  }
+
+  // Heading at a spot on a path, from the server's samples (falls back to 0 until they arrive).
+  headingAt({ path, segment, u }) {
+    const a = this.analysis[path];
+    if (!a?.samples?.length) return 0;
+    const start = a.segment_start_s[segment] ?? 0;
+    const end = a.waypoint_s[segment + 1] ?? start;
+    const s = start + u * (end - start);
+    let best = a.samples[0];
+    for (const sample of a.samples) if (Math.abs(sample.s - s) < Math.abs(best.s - s)) best = sample;
+    return best.heading_deg;
+  }
+
+  alongDistance({ path, segment, u }) {
+    const a = this.analysis[path];
+    if (!a) return 0;
+    const start = a.segment_start_s[segment] ?? 0;
+    return start + u * ((a.waypoint_s[segment + 1] ?? start) - start);
+  }
+
+  // ---------- Delete ----------
+
+  deleteSelection() {
+    const sel = this.selection;
+    if (!sel) return;
+    this.commit(() => {
+      if (sel.kind === 'waypoint') removeWaypoint(this.plan, sel.path, sel.index);
+      else if (sel.kind === 'heading') {
+        const path = this.plan.paths[sel.path];
+        path.heading_points = path.heading_points.filter((k) => k.id !== sel.id);
+      } else if (sel.kind === 'control') {
+        Object.assign(this.plan.paths[sel.path].segments[sel.segment], { type: 'straight', control: null });
+      } else if (sel.kind === 'zone' || sel.kind === 'zoneVertex') {
+        const zone = this.plan.zones[sel.zone];
+        if (sel.kind === 'zoneVertex' && zone.polygon.length > 3) zone.polygon.splice(sel.vertex, 1);
+        else this.plan.zones.splice(sel.zone, 1);
+      }
+    });
+    this.selection = null;
+    this.redraw();
+  }
+
+  describeSelection() {
+    const sel = this.selection;
+    if (!sel) return this.onStatus(TOOLS[this.tool]);
+    const texts = {
+      waypoint: () => {
+        const w = this.plan.paths[sel.path].waypoints[sel.index];
+        return `Path ${sel.path + 1}, point ${sel.index + 1}: ${w.stop ? 'Stop' : 'Reach'}${w.heading_deg != null ? `, facing ${w.heading_deg}°` : ''}. Drag to move, Delete to remove.`;
+      },
+      control: () => 'Curve handle: drag to bend the curve. Delete makes the segment straight.',
+      heading: () => 'Heading point: Delete removes it. Use the Orientation tool to turn it.',
+      zone: () => 'Defense zone: drag to move, Delete to remove.',
+      zoneVertex: () => 'Zone corner: drag to move, Delete to remove the corner.',
+    };
+    this.onStatus(texts[sel.kind]());
+  }
+
+  // ---------- Keyboard ----------
+
+  handleKey(e) {
+    if (e.target.closest?.('input, select, textarea') || !this.plan) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      e.shiftKey ? this.redo() : this.undo();
+    } else if (mod && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      this.redo();
+    } else if (e.key === 'Enter' && this.drawing) {
+      this.finishDrawing();
+    } else if (e.key === 'Escape') {
+      if (this.drawing?.kind === 'zone') {
+        this.drawing = null;
+        this.onStatus('Zone cancelled.');
+        this.redraw();
+      } else if (this.drawing) this.finishDrawing();
+      else {
+        this.selection = null;
+        this.redraw();
+      }
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.selection) {
+      e.preventDefault();
+      this.deleteSelection();
+    }
+  }
+
+  // ---------- Hit testing ----------
+
+  hitTest(p, tol) {
+    const near = (x, y, t = tol) => Math.hypot(p.x - x, p.y - y) <= t;
+    const paths = this.plan.paths;
+    for (let pi = paths.length - 1; pi >= 0; pi--) {
+      const path = paths[pi];
+      for (let i = path.waypoints.length - 1; i >= 0; i--) {
+        if (near(path.waypoints[i].x, path.waypoints[i].y)) return { kind: 'waypoint', path: pi, index: i };
+      }
+      for (let s = 0; s < path.segments.length; s++) {
+        const c = path.segments[s].control;
+        if (path.segments[s].type === 'curve' && c && near(c[0], c[1])) return { kind: 'control', path: pi, segment: s };
+      }
+      for (const h of path.heading_points ?? []) {
+        const at = pointAt(path, h.segment, h.u);
+        if (near(at.x, at.y)) return { kind: 'heading', path: pi, id: h.id };
+      }
+    }
+    for (let zi = this.plan.zones.length - 1; zi >= 0; zi--) {
+      const poly = this.plan.zones[zi].polygon;
+      for (let v = 0; v < poly.length; v++) if (near(poly[v][0], poly[v][1])) return { kind: 'zoneVertex', zone: zi, vertex: v };
+    }
+    for (let zi = this.plan.zones.length - 1; zi >= 0; zi--) {
+      if (insidePolygon(p, this.plan.zones[zi].polygon)) return { kind: 'zone', zone: zi };
+    }
+    return null;
+  }
+
+  // Closest point on any path within `maxDist`: {path, segment, u, x, y, dist}.
+  nearestOnPaths(p, maxDist = Infinity) {
+    let best = null;
+    this.plan.paths.forEach((path, pi) => {
+      path.segments.forEach((seg, si) => {
+        const pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
+        const lengths = cumulative(pts);
+        const total = lengths.at(-1) || 1;
+        for (let k = 0; k < pts.length - 1; k++) {
+          const [ax, ay] = pts[k];
+          const [bx, by] = pts[k + 1];
+          const dx = bx - ax;
+          const dy = by - ay;
+          const len2 = dx * dx + dy * dy || 1e-12;
+          const t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / len2));
+          const x = ax + t * dx;
+          const y = ay + t * dy;
+          const dist = Math.hypot(p.x - x, p.y - y);
+          if (dist <= maxDist && (!best || dist < best.dist)) {
+            best = { path: pi, segment: si, u: (lengths[k] + t * (lengths[k + 1] - lengths[k])) / total, x, y, dist };
+          }
+        }
+      });
+    });
+    return best;
+  }
+
+  // ---------- Server: analysis and gray areas ----------
+
+  scheduleAnalyze(delay = 150) {
+    clearTimeout(this.analyzeTimer);
+    this.analyzeTimer = setTimeout(() => this.analyze(), delay);
+  }
+
+  async analyze() {
+    if (!this.plan || !this.robot) return;
+    const id = ++this.analyzeRequest;
+    const season = this.getSeason();
+    try {
+      const results = await Promise.all(this.plan.paths.map(async (path) => {
+        if (path.waypoints.length < 2) return null;
+        const response = await fetch(`/api/path/analyze?season=${season}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path, robot: this.robot }),
+        });
+        return response.ok ? response.json() : null;
+      }));
+      if (id !== this.analyzeRequest) return;
+      this.analysis = results;
+      this.redraw();
+      this.onAnalysis(this.summary());
+    } catch (err) {
+      this.onStatus(`Could not check the paths: ${err.message}`);
+    }
+  }
+
+  summary() {
+    return {
+      name: this.plan.name,
+      zones: this.plan.zones.length,
+      paths: this.plan.paths.map((path, i) => ({
+        number: i + 1,
+        points: path.waypoints.length,
+        stops: path.waypoints.filter((w, j) => w.stop || j === 0 || j === path.waypoints.length - 1).length,
+        length_m: this.analysis[i]?.length_m ?? 0,
+        collisions: this.analysis[i]?.collisions ?? [],
+      })),
+    };
+  }
+
+  // The heading the gray areas are drawn for: the robot under the pointer, else the selected key.
+  grayHeading() {
+    if (this.ghost) return this.ghost.heading;
+    const sel = this.selection;
+    if (sel?.kind === 'waypoint') return this.plan.paths[sel.path].waypoints[sel.index].heading_deg ?? 0;
+    if (sel?.kind === 'heading') return this.plan.paths[sel.path].heading_points.find((k) => k.id === sel.id)?.heading_deg ?? 0;
+    return 0;
+  }
+
+  scheduleGray(delay = 120) {
+    if (!this.grayOn) return;
+    const heading = Math.round(this.grayHeading());
+    if (this.gray && this.gray.heading_deg === heading && !this.grayStale) return;
+    clearTimeout(this.grayTimer);
+    this.grayTimer = setTimeout(() => this.fetchGray(heading), delay);
+  }
+
+  async fetchGray(heading) {
+    if (!this.robot) return;
+    const id = ++this.grayRequest;
+    const response = await fetch(`/api/gray-areas?season=${this.getSeason()}&heading=${heading}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.robot),
+    });
+    if (id !== this.grayRequest || !response.ok || !this.grayOn) return;
+    this.gray = await response.json();
+    this.grayStale = false;
+    this.drawGray();
+  }
+
+  markGrayStale() {
+    this.grayStale = true;
+    this.scheduleGray();
+  }
+
+  // ---------- Drawing on the field ----------
+
+  robotSize() {
+    const r = this.robot ?? { frame_length_in: 27, frame_width_in: 27, bumper_thickness_in: 3.25 };
+    return {
+      length: (r.frame_length_in + 2 * r.bumper_thickness_in) * IN,
+      width: (r.frame_width_in + 2 * r.bumper_thickness_in) * IN,
+    };
+  }
+
+  drawGray() {
+    disposeChildren(this.grayGroup, { keepMaterials: true });
+    if (!this.gray) return;
+    if (!this.grayMaterial) {
+      // The stencil keeps overlapping areas from stacking darker: each pixel is shaded once.
+      this.grayMaterial = flatMaterial(0x05070a, 0.55);
+      Object.assign(this.grayMaterial, {
+        stencilWrite: true, stencilRef: 1,
+        stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+      });
+    }
+    const material = this.grayMaterial;
+    for (const poly of [...this.gray.wall_bands, ...this.gray.polygons.map((p) => p.polygon)]) {
+      this.grayGroup.add(layer(new THREE.Mesh(polygonGeometry(poly), material), LAYER.gray));
+    }
+  }
+
+  redraw() {
+    disposeChildren(this.group);
+    if (!this.plan || !this.view.field) return;
+    const mpp = this.view.metersPerPixel();
+    const handle = Math.max(0.06, 6 * mpp);
+    const lineWidth = Math.max(0.03, 3 * mpp);
+
+    // Defense zones.
+    this.plan.zones.forEach((zone, zi) => {
+      const selected = this.selection?.zone === zi;
+      this.add(new THREE.Mesh(polygonGeometry(zone.polygon), flatMaterial(0xd94141, 0.22)), LAYER.zone);
+      this.add(outline(zone.polygon, selected ? 0xf2b632 : 0xff6b6b, true), LAYER.zone);
+      if (this.tool === 'select') zone.polygon.forEach(([x, y]) => this.add(square(x, y, handle * 0.8, 0xff6b6b), LAYER.handle));
+    });
+
+    this.plan.paths.forEach((path, pi) => {
+      // Segments, colored by speed mode.
+      path.segments.forEach((seg, si) => {
+        const pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
+        this.add(new THREE.Mesh(ribbon(pts, lineWidth), flatMaterial(SPEED_MODES[seg.speed_mode]?.color ?? 0xffffff, 0.95)), LAYER.path);
+        if (seg.type === 'curve' && seg.control && ['select', 'curve'].includes(this.tool)) {
+          const [cx, cy] = seg.control;
+          const a = path.waypoints[si];
+          const b = path.waypoints[si + 1];
+          this.add(outline([[a.x, a.y], [cx, cy], [b.x, b.y]], 0x9aa4b2, false), LAYER.handle);
+          this.add(diamond(cx, cy, handle, this.isSelected('control', pi, si) ? 0xf2b632 : 0xe6e9ef), LAYER.handle);
+        }
+      });
+
+      // Collisions, in red over the path.
+      for (const hit of this.analysis[pi]?.collisions ?? []) {
+        const pts = this.analysis[pi].samples.filter((s) => s.s >= hit.s_start - 1e-6 && s.s <= hit.s_end + 1e-6).map((s) => [s.x, s.y]);
+        if (pts.length === 1) pts.push([pts[0][0] + 1e-3, pts[0][1]]);
+        if (pts.length) this.add(new THREE.Mesh(ribbon(pts, lineWidth * 2.6), flatMaterial(0xff2d2d, 0.75)), LAYER.collision);
+      }
+
+      // Robot outlines where the heading is set, and at the start.
+      const size = this.robotSize();
+      const start = path.waypoints[0];
+      const startHeading = this.analysis[pi]?.samples?.[0]?.heading_deg ?? start.heading_deg ?? 0;
+      this.add(robotOutline(start.x, start.y, startHeading, size, 0xe6e9ef, 0.7), LAYER.robot);
+      path.waypoints.forEach((w, i) => {
+        if (i > 0 && w.heading_deg != null) this.add(robotOutline(w.x, w.y, w.heading_deg, size, 0xf2b632, 0.55), LAYER.robot);
+      });
+      for (const h of path.heading_points ?? []) {
+        const at = pointAt(path, h.segment, h.u);
+        this.add(robotOutline(at.x, at.y, h.heading_deg, size, 0xf2b632, 0.55), LAYER.robot);
+        this.add(circle(at.x, at.y, handle * 0.75, this.isSelected('heading', pi, h.id) ? 0xffffff : 0xf2b632), LAYER.handle);
+      }
+
+      // Waypoints: square = Stop, ring = Reach.
+      path.waypoints.forEach((w, i) => {
+        const stops = w.stop || i === 0 || i === path.waypoints.length - 1;
+        const color = this.isSelected('waypoint', pi, i) ? 0xf2b632 : 0xffffff;
+        this.add(stops ? square(w.x, w.y, handle * 1.1, color) : ring(w.x, w.y, handle, color), LAYER.handle);
+      });
+    });
+
+    // Rubber band while drawing.
+    const p = this.hoverPoint;
+    if (this.drawing?.kind === 'path' && p) {
+      const last = this.plan.paths[this.drawing.path]?.waypoints.at(-1);
+      if (last) this.add(outline([[last.x, last.y], [p.x, p.y]], 0xe6e9ef, false, 0.6), LAYER.handle);
+    }
+    if (this.drawing?.kind === 'zone') {
+      const pts = p ? [...this.drawing.points, [p.x, p.y]] : this.drawing.points;
+      this.add(outline(pts, 0xff6b6b, false), LAYER.handle);
+      this.drawing.points.forEach(([x, y]) => this.add(square(x, y, handle * 0.8, 0xff6b6b), LAYER.handle));
+    }
+
+    // The robot under the pointer (Orientation tool).
+    if (this.ghost) {
+      const size = this.robotSize();
+      const corners = footprint(this.ghost.x, this.ghost.y, this.ghost.heading, size.length, size.width);
+      this.add(new THREE.Mesh(polygonGeometry(corners), flatMaterial(0xf2b632, 0.25)), LAYER.ghost);
+      this.add(robotOutline(this.ghost.x, this.ghost.y, this.ghost.heading, size, 0xf2b632, 1), LAYER.ghost);
+      // Turning ring: drag around it to set which way the robot faces.
+      const r = Math.hypot(size.length, size.width) / 2 + handle;
+      const turn = new THREE.Mesh(new THREE.RingGeometry(r, r + handle * 0.5, 64), flatMaterial(0xf2b632, 0.5));
+      turn.position.set(this.ghost.x, this.ghost.y, 0);
+      const holder = new THREE.Group();
+      holder.add(turn);
+      this.add(holder, LAYER.ghost);
+    }
+  }
+
+  isSelected(kind, path, key) {
+    const s = this.selection;
+    if (!s || s.kind !== kind || s.path !== path) return false;
+    return kind === 'waypoint' ? s.index === key : kind === 'control' ? s.segment === key : s.id === key;
+  }
+
+  add(object, order) {
+    this.group.add(layer(object, order));
+  }
+}
+
+// ---------- Plan helpers ----------
+
+function makeWaypoint(q, stop, heading = null) {
+  return { id: newId('w'), x: q.x, y: q.y, stop, heading_deg: heading };
+}
+
+function makeSegment(type, a, b) {
+  if (type === 'straight') return { type, speed_mode: DEFAULT_SPEED, control: null };
+  // Start the curve bent a little to the left of the straight line; drag the handle to shape it.
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const bend = 0.3 * len;
+  return { type, speed_mode: DEFAULT_SPEED, control: [mx - ((b.y - a.y) / len) * bend, my + ((b.x - a.x) / len) * bend] };
+}
+
+function removeWaypoint(plan, pi, index) {
+  const path = plan.paths[pi];
+  const n = path.waypoints.length;
+  if (n <= 2) {
+    plan.paths.splice(pi, 1);
+    return;
+  }
+  // Removing a middle point joins its two segments into one (the earlier one is kept);
+  // removing an end point drops the segment that led to it. Heading points on the changed
+  // segments are dropped, later ones shift down by one segment.
+  const dropSeg = index === 0 ? 0 : index === n - 1 ? n - 2 : index;
+  const mergedSeg = index === 0 || index === n - 1 ? -1 : index - 1;
+  path.heading_points = (path.heading_points ?? [])
+    .filter((h) => h.segment !== dropSeg && h.segment !== mergedSeg)
+    .map((h) => (h.segment > dropSeg ? { ...h, segment: h.segment - 1 } : h));
+  path.waypoints.splice(index, 1);
+  path.segments.splice(dropSeg, 1);
+  if (index === 0) path.waypoints[0].stop = true;
+}
+
+// Points along one segment (a quadratic Bezier for curves, as in sim/path.py).
+function segmentPolyline(a, b, seg) {
+  if (seg.type !== 'curve' || !seg.control) return [[a.x, a.y], [b.x, b.y]];
+  const [cx, cy] = seg.control;
+  const pts = [];
+  for (let i = 0; i <= CURVE_DRAW_STEPS; i++) {
+    const t = i / CURVE_DRAW_STEPS;
+    const k0 = (1 - t) * (1 - t);
+    const k1 = 2 * (1 - t) * t;
+    const k2 = t * t;
+    pts.push([k0 * a.x + k1 * cx + k2 * b.x, k0 * a.y + k1 * cy + k2 * b.y]);
+  }
+  return pts;
+}
+
+function cumulative(pts) {
+  const out = [0];
+  for (let i = 1; i < pts.length; i++) out.push(out[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return out;
+}
+
+// The point a fraction u of the way along a segment, by length.
+function pointAt(path, segment, u) {
+  const pts = segmentPolyline(path.waypoints[segment], path.waypoints[segment + 1], path.segments[segment]);
+  const lengths = cumulative(pts);
+  const target = u * lengths.at(-1);
+  for (let i = 1; i < pts.length; i++) {
+    if (lengths[i] >= target) {
+      const f = lengths[i] === lengths[i - 1] ? 0 : (target - lengths[i - 1]) / (lengths[i] - lengths[i - 1]);
+      return { x: pts[i - 1][0] + f * (pts[i][0] - pts[i - 1][0]), y: pts[i - 1][1] + f * (pts[i][1] - pts[i - 1][1]) };
+    }
+  }
+  return { x: pts.at(-1)[0], y: pts.at(-1)[1] };
+}
+
+function insidePolygon(p, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if ((yi > p.y) !== (yj > p.y) && p.x < ((xj - xi) * (p.y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function footprint(x, y, headingDeg, length, width) {
+  const c = Math.cos((headingDeg * Math.PI) / 180);
+  const s = Math.sin((headingDeg * Math.PI) / 180);
+  return [[length / 2, width / 2], [-length / 2, width / 2], [-length / 2, -width / 2], [length / 2, -width / 2]]
+    .map(([dx, dy]) => [x + c * dx - s * dy, y + s * dx + c * dy]);
+}
+
+function formatLength(m) {
+  const u = units();
+  return u.length.unit === 'cm' ? `${m.toFixed(2)} m` : `${(m * 3.28084).toFixed(1)} ft`;
+}
+
+// ---------- three.js helpers (everything flat, drawn on top, field coordinates) ----------
+
+function flatMaterial(color, opacity = 1) {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+}
+
+function layer(object, order) {
+  object.renderOrder = 10 + order;
+  object.position.z = Z;
+  return object;
+}
+
+function disposeChildren(group, { keepMaterials = false } = {}) {
+  for (const child of group.children) {
+    child.traverse((o) => {
+      o.geometry?.dispose();
+      if (!keepMaterials) o.material?.dispose();
+    });
+  }
+  group.clear();
+}
+
+function polygonGeometry(points) {
+  return new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))));
+}
+
+// A flat strip of the given width along a polyline.
+function ribbon(pts, width) {
+  const positions = [];
+  const half = width / 2;
+  const normals = pts.map((_, i) => {
+    const [ax, ay] = pts[Math.max(0, i - 1)];
+    const [bx, by] = pts[Math.min(pts.length - 1, i + 1)];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    return [-(by - ay) / len, (bx - ax) / len];
+  });
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[i + 1];
+    const [nax, nay] = normals[i];
+    const [nbx, nby] = normals[i + 1];
+    const a1 = [ax + nax * half, ay + nay * half, 0];
+    const a2 = [ax - nax * half, ay - nay * half, 0];
+    const b1 = [bx + nbx * half, by + nby * half, 0];
+    const b2 = [bx - nbx * half, by - nby * half, 0];
+    positions.push(...a1, ...a2, ...b1, ...b1, ...a2, ...b2);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return geometry;
+}
+
+function outline(points, color, closed, opacity = 1) {
+  const pts = points.map(([x, y]) => new THREE.Vector3(x, y, 0));
+  const geometry = new THREE.BufferGeometry().setFromPoints(pts);
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+  return closed ? new THREE.LineLoop(geometry, material) : new THREE.Line(geometry, material);
+}
+
+function square(x, y, size, color) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size * 2, size * 2), flatMaterial(color));
+  mesh.position.set(x, y, 0);
+  const group = new THREE.Group();
+  group.add(mesh);
+  return group;
+}
+
+function circle(x, y, r, color) {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 20), flatMaterial(color));
+  mesh.position.set(x, y, 0);
+  const group = new THREE.Group();
+  group.add(mesh);
+  return group;
+}
+
+function ring(x, y, r, color) {
+  const group = new THREE.Group();
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(r * 0.62, 20), flatMaterial(0x1b2029));
+  const edge = new THREE.Mesh(new THREE.RingGeometry(r * 0.62, r * 1.05, 24), flatMaterial(color));
+  fill.position.set(x, y, 0);
+  edge.position.set(x, y, 0);
+  edge.renderOrder = 1;
+  group.add(fill, edge);
+  return group;
+}
+
+function diamond(x, y, r, color) {
+  return new THREE.Mesh(polygonGeometry([[x + r, y], [x, y + r], [x - r, y], [x, y - r]]), flatMaterial(color));
+}
+
+// Robot rectangle plus a triangle showing which way the front faces.
+function robotOutline(x, y, headingDeg, size, color, opacity) {
+  const group = new THREE.Group();
+  const corners = footprint(x, y, headingDeg, size.length, size.width);
+  group.add(outline(corners, color, true, opacity));
+  const c = Math.cos((headingDeg * Math.PI) / 180);
+  const s = Math.sin((headingDeg * Math.PI) / 180);
+  const tip = [x + c * size.length * 0.45, y + s * size.length * 0.45];
+  const side = size.width * 0.18;
+  const back = size.length * 0.15;
+  const left = [x + c * back - s * side, y + s * back + c * side];
+  const right = [x + c * back + s * side, y + s * back - c * side];
+  group.add(new THREE.Mesh(polygonGeometry([tip, left, right]), flatMaterial(color, opacity)));
+  return group;
+}

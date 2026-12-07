@@ -69,21 +69,46 @@ def grow(polygon: list, heading_deg: float, length: float, width: float) -> list
     return convex_hull([(px + cx, py + cy) for px, py in polygon for cx, cy in corners])
 
 
+def clip_to_box(polygon: list, x0: float, y0: float, x1: float, y1: float) -> list[tuple]:
+    """Cut a polygon to the rectangle x0..x1, y0..y1 (Sutherland-Hodgman, one edge at a time)."""
+    edges = [
+        (lambda p: p[0] >= x0, lambda a, b: (x0, a[1] + (b[1] - a[1]) * (x0 - a[0]) / (b[0] - a[0]))),
+        (lambda p: p[0] <= x1, lambda a, b: (x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0]))),
+        (lambda p: p[1] >= y0, lambda a, b: (a[0] + (b[0] - a[0]) * (y0 - a[1]) / (b[1] - a[1]), y0)),
+        (lambda p: p[1] <= y1, lambda a, b: (a[0] + (b[0] - a[0]) * (y1 - a[1]) / (b[1] - a[1]), y1)),
+    ]
+    out = list(polygon)
+    for inside, cross in edges:
+        if not out:
+            break
+        points, out = out, []
+        for i, current in enumerate(points):
+            previous = points[i - 1]
+            if inside(current):
+                if not inside(previous):
+                    out.append(cross(previous, current))
+                out.append(current)
+            elif inside(previous):
+                out.append(cross(previous, current))
+    return out
+
+
 def gray_areas(field: dict, robot: dict, heading_deg: float) -> dict:
     """Polygons where the robot's center can't be, for one heading."""
     size = robot_size(robot)
+    L, W = field["size"]["length"], field["size"]["width"]
     polygons = []
     for element in field["elements"]:
         if blocks_robot(element, size["height"]):
             hull = convex_hull([tuple(p) for p in element["shape"]["polygon"]])
-            polygons.append({"id": element["id"], "name": element.get("name", element["id"]),
-                             "polygon": grow(hull, heading_deg, size["length"], size["width"])})
+            grown = clip_to_box(grow(hull, heading_deg, size["length"], size["width"]), 0, 0, L, W)
+            if len(grown) >= 3:
+                polygons.append({"id": element["id"], "name": element.get("name", element["id"]), "polygon": grown})
 
     # Walls: how far the turned footprint reaches in x and y from its center.
     c, s = abs(math.cos(math.radians(heading_deg))), abs(math.sin(math.radians(heading_deg)))
     reach_x = size["length"] / 2 * c + size["width"] / 2 * s
     reach_y = size["length"] / 2 * s + size["width"] / 2 * c
-    L, W = field["size"]["length"], field["size"]["width"]
     bands = [
         [(0, 0), (L, 0), (L, reach_y), (0, reach_y)],
         [(0, W - reach_y), (L, W - reach_y), (L, W), (0, W)],

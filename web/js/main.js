@@ -2,6 +2,8 @@
 
 import { FieldView } from './field_view.js';
 import { setupLayout } from './layout.js';
+import { PlanEditor, TOOLS } from './plan_editor.js';
+import { renderPlanSummary } from './plan_summary_view.js';
 import { RobotSettings } from './robot_settings.js';
 import { renderLimits, renderLimitsError } from './robot_limits_view.js';
 import { onUnitsChange, setUnitSystem, unitSystem, units } from './units.js';
@@ -12,16 +14,89 @@ const infoEl = document.getElementById('field-info');
 const button2d = document.getElementById('view-2d');
 const button3d = document.getElementById('view-3d');
 
-const fieldView = new FieldView(document.getElementById('field-canvas'), { onHover: showHover });
+const fieldView = new FieldView(document.getElementById('field-canvas'), {
+  onHover: showHover,
+  onPointer: (info) => editor.handlePointer(info),
+  onDoubleClick: () => editor.handleDoubleClick(),
+});
 setupLayout();
+
+// ---------- Drawing tools and plans ----------
+
+const planSelect = document.getElementById('plan-select');
+const saveStateEl = document.getElementById('save-state');
+const planInfoEl = document.getElementById('plan-info');
+let toolMessage = TOOLS.select;
+let lastPlanSummary = null;
+
+const editor = new PlanEditor(fieldView, {
+  getSeason: () => seasonSelect.value || '2026',
+  onStatus: (text) => { toolMessage = text; setStatus(text); },
+  onAnalysis: (summary) => renderPlanSummary(planInfoEl, (lastPlanSummary = summary)),
+  onPlanList: (list, current) => {
+    planSelect.replaceChildren(...list.map((p) => new Option(p.name, p.name)));
+    if (current) planSelect.value = current;
+  },
+  onSaveState: (text) => {
+    saveStateEl.textContent = text;
+    saveStateEl.classList.toggle('error', text.startsWith('Not saved'));
+  },
+});
+fieldView.controls2d.addEventListener('change', () => editor.redraw()); // handles keep their size on screen
+
+function setupToolbar() {
+  const toolButtons = [...document.querySelectorAll('.toolbar [data-tool]')];
+  const choose = (tool) => {
+    if (fieldView.mode !== '2d') setView('2d');
+    editor.setTool(tool);
+    for (const b of toolButtons) b.classList.toggle('active', b.dataset.tool === tool);
+  };
+  for (const b of toolButtons) b.addEventListener('click', () => choose(b.dataset.tool));
+  const grayButton = document.getElementById('gray-toggle');
+  const toggleGray = () => {
+    const on = !grayButton.classList.contains('on');
+    grayButton.classList.toggle('on', on);
+    editor.setGray(on);
+  };
+  grayButton.addEventListener('click', toggleGray);
+  document.getElementById('undo').addEventListener('click', () => editor.undo());
+  document.getElementById('redo').addEventListener('click', () => editor.redo());
+  document.getElementById('delete').addEventListener('click', () => editor.deleteSelection());
+
+  const keys = { v: 'select', p: 'straight', c: 'curve', s: 'stopreach', z: 'zone', o: 'orientation', d: 'speed' };
+  window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, select, textarea')) return;
+    const key = e.key.toLowerCase();
+    if (keys[key]) choose(keys[key]);
+    else if (key === 'g') toggleGray();
+  });
+
+  const menu = document.querySelector('.plan-bar .menu');
+  const action = (id, fn) => document.getElementById(id).addEventListener('click', async () => {
+    menu.open = false;
+    try { await fn(); } catch (err) { setStatus(err.message); }
+  });
+  action('plan-new', () => editor.newPlan());
+  action('plan-rename', () => editor.renamePlan());
+  action('plan-export', () => editor.exportPlan());
+  action('plan-delete', () => editor.deletePlan());
+  const fileInput = document.getElementById('plan-file');
+  action('plan-import', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) editor.importPlan(fileInput.files[0]);
+    fileInput.value = '';
+  });
+  planSelect.addEventListener('change', () => editor.open(planSelect.value).catch((err) => setStatus(err.message)));
+}
 
 function setStatus(text) {
   statusEl.textContent = text;
 }
 
 function showHover(info) {
+  if (editor?.tool === 'orientation') return; // the Orientation tool writes its own status
   if (!info || !info.point) {
-    setStatus('Hover over the field to see coordinates.');
+    setStatus(toolMessage);
     return;
   }
   const where = units().point(info.point.x, info.point.y);
@@ -69,7 +144,7 @@ async function loadSeason(season) {
     const field = await getJson(`/api/seasons/${season}/field`);
     fieldView.setField(field);
     showFieldInfo(field);
-    setStatus('Hover over the field to see coordinates.');
+    setStatus(toolMessage);
   } catch (err) {
     setStatus(`Could not load the ${season} field: ${err.message}`);
   }
@@ -105,8 +180,12 @@ function requestLimits(settings) {
 async function startRobotSettings() {
   try {
     const parts = await getJson('/api/parts');
-    const settings = new RobotSettings(document.getElementById('robot-settings'), parts, { onChange: requestLimits });
-    requestLimits({ ...settings.settings });
+    const onChange = (s) => {
+      requestLimits(s);
+      editor.setRobot(s);
+    };
+    const settings = new RobotSettings(document.getElementById('robot-settings'), parts, { onChange });
+    onChange({ ...settings.settings });
   } catch (err) {
     renderLimitsError(limitsEl, `Could not load the parts library: ${err.message}`);
   }
@@ -124,6 +203,7 @@ function setupUnitsToggle() {
   onUnitsChange((name) => {
     show(name);
     if (lastLimits) renderLimits(limitsEl, lastLimits);
+    if (lastPlanSummary) renderPlanSummary(planInfoEl, lastPlanSummary);
   });
   show(unitSystem());
 }
@@ -132,10 +212,16 @@ async function start() {
   const unitsParam = new URLSearchParams(location.search).get('units');
   if (unitsParam) setUnitSystem(unitsParam); // ?units=metric or ?units=imperial
   setupUnitsToggle();
+  setupToolbar();
   startRobotSettings();
   button2d.addEventListener('click', () => setView('2d'));
   button3d.addEventListener('click', () => setView('3d'));
-  seasonSelect.addEventListener('change', () => loadSeason(seasonSelect.value));
+  seasonSelect.addEventListener('change', async () => {
+    await loadSeason(seasonSelect.value);
+    editor.redraw();
+    editor.scheduleAnalyze();
+    editor.markGrayStale();
+  });
 
   try {
     const seasons = await getJson('/api/seasons');
@@ -145,6 +231,8 @@ async function start() {
     }
     seasonSelect.replaceChildren(...seasons.map((s) => new Option(s, s)));
     await loadSeason(seasons[0]);
+    await editor.start().catch((err) => setStatus(`Could not load plans: ${err.message}`));
+    if (new URLSearchParams(location.search).get('gray') === '1') document.getElementById('gray-toggle').click();
     // Optional: open straight into 3D with ?view=3d
     // Optional link options: ?view=3d  and  ?view=3d&look=x,y,distance[,azimuth,tilt]
     // (meters / degrees), e.g. ?view=3d&look=4.6,1.0,4 looks at the blue scoring-table TRENCH.

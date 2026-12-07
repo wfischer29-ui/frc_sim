@@ -12,3 +12,5 @@ cad/**/*.pdf
 # Personal plans stay on each computer
 plans/*.json
 .claude/settings.local.json
+*.glb
+*.gltf

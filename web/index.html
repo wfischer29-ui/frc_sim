@@ -22,6 +22,24 @@
       <span class="tool-name">Drive Simulator</span>
     </div>
     <div class="topbar-controls">
+      <div class="plan-bar">
+        <label class="season">
+          Plan
+          <select id="plan-select" aria-label="Plan"></select>
+        </label>
+        <span id="save-state" class="save-state"></span>
+        <details class="menu">
+          <summary title="Plan actions">⋯</summary>
+          <div class="menu-items">
+            <button id="plan-new">New plan</button>
+            <button id="plan-rename">Rename</button>
+            <button id="plan-export">Export to file</button>
+            <button id="plan-import">Import from file</button>
+            <button id="plan-delete" class="danger">Delete plan</button>
+          </div>
+        </details>
+        <input id="plan-file" type="file" accept=".json,application/json" hidden>
+      </div>
       <label class="season">
         Season
         <select id="season-select" aria-label="Season"></select>
@@ -40,17 +58,29 @@
   <main class="workspace">
     <section class="field-window" aria-label="Field">
       <nav class="toolbar" aria-label="Drawing tools">
-        <!-- Tool order follows the layout sketch (docs/LAYOUT.md). Enabled in Phase 4. -->
-        <button disabled title="Point to point: straight path between two points (Phase 4)">Point to point</button>
-        <button disabled title="Curved point to point (Phase 4)">Curved</button>
-        <button disabled title="Waypoint type: Stop = slow down, stop at the point, then accelerate to the next one. Reach = roll through the point and carry speed into the next segment (Phase 4)">Stop / Reach</button>
-        <button disabled title="Zone setting: draw a defense zone (Phase 4)">Zone</button>
-        <button disabled title="Robot orientation: set which way the robot faces (Phase 4)">Orientation</button>
-        <button disabled title="Speed over distance chart (Phase 6)">Speed</button>
+        <!-- Tool order follows the layout sketch (docs/LAYOUT.md); Select and the actions are extra. -->
+        <button data-tool="select" class="active" title="Select (V): drag points, curve handles and zone corners">Select</button>
+        <button data-tool="straight" title="Point to point (P): click to add points; a straight segment joins them">Point to point</button>
+        <button data-tool="curve" title="Curved (C): like Point to point, but each segment bends; drag its diamond handle">Curved</button>
+        <button data-tool="stopreach" title="Stop / Reach (S): Stop = slow down, stop at the point, then accelerate to the next. Reach = roll through the point, carrying speed into the next segment">Stop / Reach</button>
+        <button data-tool="zone" title="Zone (Z): draw a defense zone; robots drive slower inside it">Zone</button>
+        <button data-tool="orientation" title="Orientation (O): move along a path to see the robot there; click-drag to set which way it faces">Orientation</button>
+        <button data-tool="speed" title="Speed (D): click a segment to switch Slow / Normal / Max">Speed</button>
+        <span class="toolbar-gap"></span>
+        <button id="gray-toggle" title="Gray areas (G): where the robot's center can't go at its current heading">Gray areas</button>
+        <button id="undo" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo">↶</button>
+        <button id="redo" title="Redo (Shift+Cmd/Ctrl+Z)" aria-label="Redo">↷</button>
+        <button id="delete" title="Delete the selected item (Delete)" aria-label="Delete">🗑</button>
       </nav>
+      <div class="speed-legend" aria-label="Speed colors">
+        <span><i style="background:#4fa3ff"></i>Slow</span>
+        <span><i style="background:#3ecf8e"></i>Normal</span>
+        <span><i style="background:#ff7a45"></i>Max</span>
+        <span><i style="background:#ff2d2d"></i>Hits something</span>
+      </div>
       <div id="field-canvas" class="field-canvas"></div>
       <div id="field-status" class="field-status">Loading field…</div>
-      <div class="field-hint">2D: drag to pan · scroll to zoom · double-click to reset &nbsp;|&nbsp; 3D: drag to orbit · right-drag to pan</div>
+      <div class="field-hint">2D: right-drag to pan · scroll to zoom · double-click (Select tool) to reset &nbsp;|&nbsp; 3D: drag to orbit · right-drag to pan · draw in 2D</div>
     </section>
 
     <div id="splitter" class="splitter" role="separator" aria-orientation="vertical"
@@ -72,6 +102,7 @@
           <button class="collapse" aria-expanded="true" title="Collapse">–</button>
         </header>
         <div class="window-body">
+          <div id="plan-info"></div>
           <div id="robot-limits"></div>
           <div class="chart-grid">
             <div class="chart-box">Speed over distance<br><small>(Phase 6)</small></div>

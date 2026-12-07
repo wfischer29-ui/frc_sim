@@ -26,14 +26,17 @@ const TRANSITION_MS = 700;
 const OVERHEAD_EPSILON = 1e-3;    // a perfectly vertical camera has no defined "up"
 
 export class FieldView {
-  constructor(container, { onHover } = {}) {
+  constructor(container, { onHover, onPointer, onDoubleClick } = {}) {
     this.container = container;
     this.onHover = onHover ?? (() => {});
+    // Drawing tools: onPointer({type: 'down'|'move'|'up', point, event}) in field meters (2D only).
+    this.onPointer = onPointer ?? (() => false);
+    this.onDoubleClick = onDoubleClick ?? (() => false);
     this.mode = '2d';
     this.field = null;
     this.transition = null;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true }); // stencil: gray areas shade once
     this.renderer.setPixelRatio(window.devicePixelRatio);
     container.appendChild(this.renderer.domElement);
 
@@ -57,24 +60,40 @@ export class FieldView {
     this.controls2d = new OrbitControls(this.orthoCamera, this.renderer.domElement);
     this.controls2d.enableRotate = false;
     this.controls2d.screenSpacePanning = true;
-    // Left-drag pans for now; in Phase 4 the left button becomes the drawing tool.
-    this.controls2d.mouseButtons = {
-      LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN,
-    };
+    // The left button belongs to the drawing tools; right-drag pans, scroll zooms.
+    this.controls2d.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     // Until the user pans or zooms, the 2D view keeps the whole field in view when the
     // window is resized. Double-click resets it.
     this.autoFit2d = true;
     this.controls2d.addEventListener('start', () => { this.autoFit2d = false; });
-    this.renderer.domElement.addEventListener('dblclick', () => {
-      if (this.mode === '2d' && !this.transition) this.fit2d();
+    this.renderer.domElement.addEventListener('dblclick', (e) => {
+      if (this.mode !== '2d' || this.transition) return;
+      if (!this.onDoubleClick({ point: this.floorPoint(e), event: e })) this.fit2d();
     });
 
     this.fieldGroup = new THREE.Group();
     this.scene.add(this.fieldGroup);
+    // Plans (paths, zones, gray areas) are drawn here, on top of the field.
+    this.overlay = new THREE.Group();
+    this.scene.add(this.overlay);
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
-    this.renderer.domElement.addEventListener('pointermove', (e) => this.handlePointerMove(e));
+    const canvas = this.renderer.domElement;
+    canvas.addEventListener('pointermove', (e) => {
+      this.handlePointerMove(e);
+      if (this.canDraw()) this.onPointer({ type: 'move', point: this.floorPoint(e), event: e });
+    });
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !this.canDraw()) return;
+      canvas.setPointerCapture(e.pointerId);
+      this.onPointer({ type: 'down', point: this.floorPoint(e), event: e });
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (e.button !== 0 || !this.canDraw()) return;
+      this.onPointer({ type: 'up', point: this.floorPoint(e), event: e });
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // right-drag pans
     this.renderer.domElement.addEventListener('pointerleave', () => this.onHover(null));
 
     new ResizeObserver(() => this.resize()).observe(container);
@@ -302,6 +321,30 @@ export class FieldView {
     this.orthoCamera.left = -halfW;
     this.orthoCamera.right = halfW;
     this.orthoCamera.updateProjectionMatrix();
+  }
+
+  // ---------- Pointer helpers for the drawing tools ----------
+
+  canDraw() {
+    return this.mode === '2d' && !this.transition && Boolean(this.field);
+  }
+
+  // Where the pointer is on the carpet (z = 0), in field meters.
+  floorPoint(event) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(this.pointer, this.activeCamera);
+    const p = new THREE.Vector3();
+    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), p) ? { x: p.x, y: p.y } : null;
+  }
+
+  // Size of one screen pixel in meters (2D view), so click targets stay the same size on screen.
+  metersPerPixel() {
+    const visible = (this.orthoCamera.top - this.orthoCamera.bottom) / this.orthoCamera.zoom;
+    return visible / Math.max(1, this.container.clientHeight);
   }
 
   // ---------- Hover: element name and field coordinates ----------

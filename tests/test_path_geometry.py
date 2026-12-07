@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from sim.geometry import convex_hull, find_collisions, footprint, gray_areas, grow
+from sim.geometry import clip_to_box, convex_hull, find_collisions, footprint, gray_areas, grow
 from sim.path import sample_path, validate_plan, wrap_deg
 
 IN = 0.0254
@@ -125,3 +125,18 @@ def test_plan_validation():
     assert validate_plan(bad)
     missing = {**good, "paths": [{"waypoints": [wp(0, 0), wp(1, 1)], "segments": []}]}
     assert validate_plan(missing)
+
+
+def test_clip_to_box():
+    # A 2 x 2 square centered on the box corner keeps one quarter.
+    clipped = clip_to_box([(-1, -1), (1, -1), (1, 1), (-1, 1)], 0, 0, 10, 10)
+    xs, ys = [p[0] for p in clipped], [p[1] for p in clipped]
+    assert (min(xs), max(xs), min(ys), max(ys)) == pytest.approx((0, 1, 0, 1))
+    assert clip_to_box([(20, 20), (21, 20), (21, 21)], 0, 0, 10, 10) == []
+
+
+def test_gray_areas_stay_on_the_field():
+    block = {"id": "b", "name": "Block", "type": "obstacle", "shape": {"polygon": [[0, 0], [1, 0], [1, 1], [0, 1]]}}
+    g = gray_areas(_field(block), ROBOT, 30)
+    for x, y in g["polygons"][0]["polygon"]:
+        assert 0 <= x <= 10 and 0 <= y <= 5
