@@ -15,3 +15,5 @@ plans/*.json
 *.glb
 *.gltf
 cad/**/*.zip
+# Personal notes for Claude stay on this computer
+CLAUDE.local.md

@@ -13,8 +13,9 @@ Plan approved 2026-12-06; build phase by phase per `PLAN.md`.
 
 ## How to work with the user
 
-- The user is a team member, new to Claude Code. Coach as described at the top of
-  `docs/GUIDE.md`: one step at a time, explain techniques briefly, tick off its Progress list.
+- The user is a team member new to Claude Code (personal notes: `CLAUDE.local.md`, not in git). Coach
+  as described at the top of `docs/GUIDE.md`: one step at a time, explain techniques briefly, tick off its Progress list.
+- The repository is public: never put personal details (names, emails) in tracked files or commits.
 - Do not skip requirements → architecture → plan, even if asked for code early.
 - Every physics result needs a hand calculation or a comparison with ReCalc / WPILib.
 - Units: SI inside the code; inches and pounds only in the UI.
