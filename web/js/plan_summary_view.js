@@ -12,10 +12,17 @@ export function renderPlanSummary(el, summary) {
     box.append(line('No paths yet. Pick Point to point or Curved and click on the field.'));
   }
   for (const path of summary.paths) {
-    box.append(line(`Path ${path.number}`, `${length(path.length_m)} · ${path.points} points · ${path.stops} stops`));
+    box.append(line(`Path ${path.number}${path.cycle ? ' (loop)' : ''}`, `${length(path.cycle ? path.length_m / path.cycle.repeat : path.length_m)}${path.cycle ? ' per lap' : ''} · ${path.points} points · ${path.stops} stops`));
     if (path.time_s != null) {
       const delay = path.zone_delay_s ? ` (incl. ${path.zone_delay_s.toFixed(1)} s defense delay)` : '';
       box.append(line(`⏱ ${path.time_s.toFixed(2)} s${delay}`, `top ${speed(path.peak_m_s)}`, 'time'));
+    }
+    if (path.cycle) {
+      const laps = path.cycle.laps;
+      const first = laps[0].time_s;
+      const later = laps.length > 1 ? laps[1].time_s : null;
+      const rest = later != null && Math.abs(later - first) > 0.005 ? ` · next laps ${later.toFixed(2)} s each` : '';
+      box.append(line(`🔁 ${laps.length} lap${laps.length > 1 ? 's' : ''}: lap 1 ${first.toFixed(2)} s${rest}`, null, 'time'));
     }
     if (!path.collisions.length) box.append(line('✓ Robot fits along the whole path', null, 'ok'));
     for (const hit of path.collisions) box.append(line(collisionText(hit), null, 'hit'));

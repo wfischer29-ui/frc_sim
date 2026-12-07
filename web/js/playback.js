@@ -128,7 +128,9 @@ export class Playback {
     const speed = u.speed.unit === 'm/s' ? `${v.toFixed(2)} m/s` : `${(v * 3.28084).toFixed(1)} ft/s`;
     const what = { accel: 'speeding up', brake: 'braking', cruise: `held back by ${LIMIT_TEXT[a.limit] ?? a.limit}` }[a.phase] ?? '';
     this.el.time.textContent = `${this.time.toFixed(2)} / ${total.toFixed(2)} s`;
-    this.el.readout.textContent = `${speed} · ${what}`;
+    const laps = samples.at(-1).lap;
+    const lap = laps != null ? `lap ${a.lap + 1} of ${laps + 1} · ` : '';
+    this.el.readout.textContent = `${lap}${speed} · ${what}`;
   }
 
   buildRobot() {

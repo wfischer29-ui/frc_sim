@@ -201,3 +201,31 @@ def test_starts_and_ends_at_rest():
     path = {"waypoints": [wp(1, 1), wp(3, 2)], "segments": [seg()]}
     _, samples = run(path)
     assert samples[0]["v"] == 0 and samples[-1]["v"] == 0
+
+
+def test_cycle_is_its_legs_added_up():
+    # Out 5 m and back, Stop at both ends, 3 laps = six 5 m stop-to-stop drives of 1.726 s each
+    # (test_five_meter_stop_to_stop_by_hand): 10.36 s.
+    from sim.path import expand_cycle, validate_plan
+
+    loop = {"waypoints": [wp(1, 1), wp(6, 1)], "segments": [seg(), seg()], "cycle": {"repeat": 3}}
+    assert validate_plan({"format_version": 1, "name": "c", "paths": [loop]}) == []
+    flat = expand_cycle(loop)
+    assert len(flat["waypoints"]) == 7 and len(flat["segments"]) == 6 and "cycle" not in flat
+    assert (flat["waypoints"][-1]["x"], flat["waypoints"][-1]["y"]) == (1, 1)
+    result, samples = run(flat)
+    assert result["time_s"] == pytest.approx(6 * 1.726, rel=0.01)
+    assert samples[-1]["x"] == pytest.approx(1)
+
+
+def test_cycle_rules():
+    from sim.path import validate_plan
+
+    def problems(path):
+        return validate_plan({"format_version": 1, "name": "c", "paths": [path]})
+
+    open_path = {"waypoints": [wp(1, 1), wp(6, 1)], "segments": [seg()]}
+    assert problems({**open_path, "cycle": {"repeat": 2}})  # no segment back to the start
+    closed = {**open_path, "segments": [seg(), seg()]}
+    assert problems({**closed, "cycle": {"repeat": 0}}) and problems({**closed, "cycle": {"repeat": 21}})
+    assert problems({**closed, "cycle": {"repeat": 2.5}})

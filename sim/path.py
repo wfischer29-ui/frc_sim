@@ -7,7 +7,13 @@ A plan (plans/<name>.json, format_version 1) holds paths and defense zones:
                              segment j joins waypoint j to waypoint j+1; a curve is a
                              quadratic Bezier bent toward its control point
     paths[i].heading_points = [{id, segment, u, heading_deg}]   u = 0..1 of the segment length
+    paths[i].cycle         = {repeat: N} or absent   (optional; 1 <= N <= MAX_LAPS)
     zones[k]               = {id, type: "defense", polygon, speed_cap_fraction, delay_s}
+
+Cycles: a path with "cycle" is a closed loop. It has one segment more than waypoints-1: the
+last segment runs from the last waypoint back to the first. It is driven N times in a row
+(expand_cycle unrolls it into one ordinary path), starting and ending at rest at the first
+point. Whether the robot stops at the first point between laps follows that point's Stop / Reach.
 
 Stop / Reach: stop=True means the robot slows to a stop at that waypoint; stop=False (Reach)
 means it rolls through. The first waypoint starts at rest and the last one always ends at rest.
@@ -22,6 +28,7 @@ SAMPLE_SPACING_M = 0.02
 CURVE_STEPS = 200
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9 _-]{1,60}$")
 SPEED_MODES = {"slow", "normal", "max"}
+MAX_LAPS = 20
 
 
 def validate_plan(plan: dict) -> list[str]:
@@ -32,7 +39,14 @@ def validate_plan(plan: dict) -> list[str]:
         problems.append("name must be 1-60 letters, numbers, spaces, - or _")
     for p, path in enumerate(plan.get("paths", [])):
         waypoints, segments = path.get("waypoints", []), path.get("segments", [])
-        if waypoints and len(segments) != len(waypoints) - 1:
+        cycle = path.get("cycle")
+        if cycle is not None:
+            repeat = cycle.get("repeat") if isinstance(cycle, dict) else None
+            if not isinstance(repeat, int) or not 1 <= repeat <= MAX_LAPS:
+                problems.append(f"path {p}: cycle repeat must be a whole number from 1 to {MAX_LAPS}")
+            if len(waypoints) < 2 or len(segments) != len(waypoints):
+                problems.append(f"path {p}: a cycle needs 2+ waypoints and one segment back to the first")
+        elif waypoints and len(segments) != len(waypoints) - 1:
             problems.append(f"path {p}: needs exactly one segment between each pair of waypoints")
         for w in waypoints:
             if not all(isinstance(w.get(k), (int, float)) for k in ("x", "y")):
@@ -53,6 +67,28 @@ def validate_plan(plan: dict) -> list[str]:
         if not 0 < z.get("speed_cap_fraction", 1) <= 1:
             problems.append(f"zone {z.get('id')}: speed cap must be between 0 and 1")
     return problems
+
+
+def expand_cycle(path: dict) -> dict:
+    """A cycle path unrolled into one ordinary path: its loop N times, ending at the first point.
+
+    Lap k's segment j becomes segment k*n + j (n = segments per lap); heading points move with
+    their segment. A path without "cycle" is returned unchanged.
+    """
+    cycle = path.get("cycle")
+    if not cycle:
+        return path
+    waypoints, segments = path["waypoints"], path["segments"]
+    n, repeat = len(segments), cycle["repeat"]
+    first = {**waypoints[0], "stop": bool(waypoints[0].get("stop"))}
+    out_w = [dict(first)]
+    out_s, out_h = [], []
+    for lap in range(repeat):
+        out_w += [dict(w) for w in waypoints[1:]] + [dict(first)]
+        out_s += [dict(seg) for seg in segments]
+        out_h += [{**h, "segment": h["segment"] + lap * n} for h in path.get("heading_points", [])]
+    return {**{k: v for k, v in path.items() if k != "cycle"}, "waypoints": out_w, "segments": out_s,
+            "heading_points": out_h}
 
 
 def segment_points(start: dict, end: dict, segment: dict, steps: int = CURVE_STEPS) -> list[tuple]:

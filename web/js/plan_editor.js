@@ -33,7 +33,10 @@ export const TOOLS = {
   zone: 'Zone: click the corners of a defense zone. Click the first corner or press Enter to close it.',
   orientation: 'Orientation: move along a path to see the robot there. Click-drag on the path to set which way it faces (Shift snaps to 15°).',
   speed: 'Speed: click a segment to switch its speed mode: Slow → Normal → Max.',
+  cycle: 'Cycle: click a path to close it into a loop and set how many laps. Click a loop again to change the laps (0 opens it).',
 };
+const MAX_LAPS = 20; // sim/path.py MAX_LAPS
+const DEFAULT_LAPS = 3;
 
 let nextId = 1;
 const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(nextId++).toString(36)}`;
@@ -355,6 +358,9 @@ export class PlanEditor {
       case 'orientation':
         this.orientationDown(p, hit, tol, event);
         break;
+      case 'cycle':
+        this.cycleClick(p, hit, tol);
+        break;
     }
   }
 
@@ -433,6 +439,10 @@ export class PlanEditor {
     }
     // Continue an existing path from its last point, or start a new one.
     if (hit?.kind === 'waypoint' && hit.index === this.plan.paths[hit.path].waypoints.length - 1) {
+      if (this.plan.paths[hit.path].cycle) {
+        this.onStatus('This path is a loop. To add more points, open it first (Cycle tool, then 0 laps).');
+        return;
+      }
       this.drawing = { kind: 'path', path: hit.path };
       this.onStatus('Continuing this path. Click to add points; Enter to finish.');
       this.redraw();
@@ -468,15 +478,55 @@ export class PlanEditor {
     this.redraw();
   }
 
+  // ---------- Cycles (loops) ----------
+
+  // Close a path into a loop (one segment back to its first point) and ask how many laps;
+  // on a loop, change the laps, or open it again with 0.
+  cycleClick(p, hit, tol) {
+    const pi = hit?.kind === 'waypoint' || hit?.kind === 'control' ? hit.path : this.nearestOnPaths(p, tol * 1.5)?.path;
+    if (pi == null) {
+      this.onStatus('Click on a path to make it a loop.');
+      return;
+    }
+    const path = this.plan.paths[pi];
+    if (path.waypoints.length < 2) return;
+    const current = path.cycle?.repeat;
+    const typed = window.prompt(current
+      ? `Path ${pi + 1} is a loop. How many laps (1–${MAX_LAPS})? Type 0 to open the loop again.`
+      : `Make path ${pi + 1} a loop: the robot drives back to its first point and repeats. How many laps (1–${MAX_LAPS})?`,
+    String(current ?? DEFAULT_LAPS));
+    if (typed == null) return;
+    const laps = Number(typed.trim());
+    if (!Number.isInteger(laps) || laps < 0 || laps > MAX_LAPS) {
+      this.onStatus(`Laps must be a whole number from 1 to ${MAX_LAPS} (0 opens a loop).`);
+      return;
+    }
+    if (laps === 0) {
+      if (!current) return;
+      this.commit(() => openLoop(path));
+      this.onStatus(`Path ${pi + 1} is no longer a loop.`);
+      return;
+    }
+    this.commit(() => {
+      if (!current) closeLoop(path, tol * 3);
+      path.cycle = { repeat: laps };
+    });
+    this.onStatus(`Path ${pi + 1}: a loop driven ${laps} time${laps > 1 ? 's' : ''}. Lap times are in Charts & data; Play shows every lap.`);
+  }
+
   toggleStop(hit) {
     const path = this.plan.paths[hit.path];
-    if (hit.index === 0 || hit.index === path.waypoints.length - 1) {
+    if (alwaysStops(path, hit.index)) {
       this.onStatus('The first point always starts at rest and the last point always stops.');
       return;
     }
     this.commit(() => {
       const w = path.waypoints[hit.index];
       w.stop = !w.stop;
+      if (path.cycle && hit.index === 0) {
+        this.onStatus(w.stop ? 'Stop: the robot stops here at the end of every lap.' : 'Reach: the robot rolls through the start point from one lap into the next (it still starts and ends at rest).');
+        return;
+      }
       this.onStatus(w.stop ? 'Stop: the robot comes to rest here, then accelerates to the next point.' : 'Reach: the robot rolls through this point, carrying its speed.');
     });
   }
@@ -680,7 +730,7 @@ export class PlanEditor {
     let best = null;
     this.plan.paths.forEach((path, pi) => {
       path.segments.forEach((seg, si) => {
-        const pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
+        const pts = segmentPolyline(path.waypoints[si], segmentEnd(path, si), seg);
         const lengths = cumulative(pts);
         const total = lengths.at(-1) || 1;
         for (let k = 0; k < pts.length - 1; k++) {
@@ -738,7 +788,8 @@ export class PlanEditor {
       paths: this.plan.paths.filter((path) => path.waypoints.length >= 2).map((path) => [path, this.plan.paths.indexOf(path)]).map(([path, i]) => ({
         number: i + 1,
         points: path.waypoints.length,
-        stops: path.waypoints.filter((w, j) => w.stop || j === 0 || j === path.waypoints.length - 1).length,
+        stops: path.waypoints.filter((w, j) => alwaysStops(path, j) || w.stop).length,
+        cycle: this.analysis[i]?.cycle ?? null,
         length_m: this.analysis[i]?.length_m ?? 0,
         time_s: this.analysis[i]?.motion?.time_s ?? null,
         peak_m_s: this.analysis[i]?.motion?.top_speed_reached_m_s ?? null,
@@ -843,7 +894,7 @@ export class PlanEditor {
       // while dragging, draw the quick local shape so it follows the mouse instantly.
       const served = !this.drag && this.analysis[pi]?.samples;
       path.segments.forEach((seg, si) => {
-        let pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
+        let pts = segmentPolyline(path.waypoints[si], segmentEnd(path, si), seg);
         if (served) {
           const own = served.filter((p) => p.segment === si).map((p) => [p.x, p.y]);
           const next = served.find((p) => p.segment === si + 1);
@@ -858,7 +909,7 @@ export class PlanEditor {
         if (seg.type === 'curve' && seg.control && ['select', 'curve'].includes(this.tool)) {
           const [cx, cy] = seg.control;
           const a = path.waypoints[si];
-          const b = path.waypoints[si + 1];
+          const b = segmentEnd(path, si);
           this.add(outline([[a.x, a.y], [cx, cy], [b.x, b.y]], 0x9aa4b2, false), LAYER.handle);
           this.add(diamond(cx, cy, handle, this.isSelected('control', pi, si) ? 0xf2b632 : 0xe6e9ef), LAYER.handle);
         }
@@ -905,10 +956,12 @@ export class PlanEditor {
 
       // Waypoints: square = Stop, ring = Reach.
       path.waypoints.forEach((w, i) => {
-        const stops = w.stop || i === 0 || i === path.waypoints.length - 1;
+        const stops = w.stop || alwaysStops(path, i);
         const color = this.isSelected('waypoint', pi, i) ? 0xf2b632 : 0xffffff;
         this.add(stops ? square(w.x, w.y, handle * 1.1, color) : ring(w.x, w.y, handle, color), LAYER.handle);
       });
+      // A loop's start: a gold ring around its first point (laps start and end here).
+      if (path.cycle) this.add(ring(path.waypoints[0].x, path.waypoints[0].y, handle * 2, 0xf2b632), LAYER.handle);
     });
 
     // Rubber band while drawing.
@@ -975,11 +1028,53 @@ function makeSegment(type, a, b) {
   return { type, speed_mode: DEFAULT_SPEED, control: [mx - ((b.y - a.y) / len) * bend, my + ((b.x - a.x) / len) * bend] };
 }
 
+// Where segment si ends: the next point, or for the closing segment of a loop the first point.
+function segmentEnd(path, si) {
+  return path.waypoints[si + 1] ?? path.waypoints[0];
+}
+
+// The first point starts at rest; the last point of an open path ends at rest.
+function alwaysStops(path, i) {
+  return i === 0 || (!path.cycle && i === path.waypoints.length - 1);
+}
+
+// Close a path: if it already ends (nearly) where it started, that last point becomes the
+// first point; otherwise add a segment back to the start, of the same kind as the last one.
+function closeLoop(path, snap) {
+  const first = path.waypoints[0];
+  const last = path.waypoints.at(-1);
+  if (path.waypoints.length > 2 && Math.hypot(last.x - first.x, last.y - first.y) < snap) {
+    path.waypoints.pop(); // its segment now ends at the first point
+  } else {
+    const type = path.segments.at(-1)?.type ?? 'straight';
+    path.segments.push({ ...makeSegment(type, last, first), speed_mode: path.segments.at(-1)?.speed_mode ?? DEFAULT_SPEED });
+  }
+}
+
+function openLoop(path) {
+  const closing = path.segments.length - 1;
+  path.segments.pop();
+  path.heading_points = (path.heading_points ?? []).filter((h) => h.segment !== closing);
+  delete path.cycle;
+  path.waypoints.at(-1).stop = true;
+}
+
 function removeWaypoint(plan, pi, index) {
   const path = plan.paths[pi];
   const n = path.waypoints.length;
   if (n <= 2) {
     plan.paths.splice(pi, 1);
+    return;
+  }
+  if (path.cycle) {
+    // In a loop every point has a segment on each side: join them (keep the one before it).
+    const before = (index - 1 + n) % n;
+    path.heading_points = (path.heading_points ?? [])
+      .filter((h) => h.segment !== index && h.segment !== before)
+      .map((h) => (h.segment > index ? { ...h, segment: h.segment - 1 } : h));
+    path.waypoints.splice(index, 1);
+    path.segments.splice(index, 1);
+    if (index === 0) path.waypoints[0].stop = true; // the closing segment now ends at the new start
     return;
   }
   // Removing a middle point joins its two segments into one (the earlier one is kept);
@@ -1018,7 +1113,7 @@ function cumulative(pts) {
 
 // The point a fraction u of the way along a segment, by length.
 function pointAt(path, segment, u) {
-  const pts = segmentPolyline(path.waypoints[segment], path.waypoints[segment + 1], path.segments[segment]);
+  const pts = segmentPolyline(path.waypoints[segment], segmentEnd(path, segment), path.segments[segment]);
   const lengths = cumulative(pts);
   const target = u * lengths.at(-1);
   for (let i = 1; i < pts.length; i++) {

@@ -83,7 +83,7 @@ function setupToolbar() {
   document.getElementById('redo').addEventListener('click', () => editor.redo());
   document.getElementById('delete').addEventListener('click', (e) => editor.deleteSelection(e.shiftKey));
 
-  const keys = { v: 'select', p: 'straight', c: 'curve', s: 'stopreach', z: 'zone', o: 'orientation', d: 'speed' };
+  const keys = { v: 'select', p: 'straight', c: 'curve', s: 'stopreach', z: 'zone', o: 'orientation', d: 'speed', l: 'cycle' };
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, select, textarea')) return;
     const key = e.key.toLowerCase();

@@ -91,3 +91,21 @@ def test_kickoff_page_and_runbook():
     assert runbook.status_code == 200 and "## 1. Download" in runbook.text
     page = client.get("/kickoff.html")
     assert page.status_code == 200 and "/js/kickoff.js" in page.text
+
+
+def test_cycle_lap_times():
+    """A loop driven 3 times: lap times add up to the total, every lap after the first is the same."""
+    w = lambda i, x, y: {"id": f"w{i}", "x": x, "y": y, "stop": True, "heading_deg": 0}
+    s = {"type": "straight", "speed_mode": "max", "control": None}
+    path = {"waypoints": [w(0, 2, 2), w(1, 5, 2), w(2, 5, 4)], "segments": [s, s, s], "heading_points": [],
+            "cycle": {"repeat": 3}}
+    r = client.post("/api/path/analyze?season=2026", json={"path": path, "robot": {}})
+    assert r.status_code == 200
+    body = r.json()
+    laps = body["cycle"]["laps"]
+    assert [lap["lap"] for lap in laps] == [1, 2, 3]
+    assert sum(lap["time_s"] for lap in laps) == pytest.approx(body["motion"]["time_s"], abs=1e-6)
+    assert laps[1]["time_s"] == pytest.approx(laps[2]["time_s"], rel=1e-3)
+    assert {smp["lap"] for smp in body["samples"]} == {0, 1, 2}
+    bad = client.post("/api/path/analyze?season=2026", json={"path": {**path, "cycle": {"repeat": 99}}, "robot": {}})
+    assert bad.status_code == 400

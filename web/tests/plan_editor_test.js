@@ -161,6 +161,25 @@ try {
   check('clear all empties paths and zones', plan().paths.length === 0 && plan().zones.length === 0);
   key('z', { metaKey: true });
   check('undo after clear all restores everything', plan().paths.length === 1 && plan().zones.length === 1);
+
+  // Cycle tool: close the path into a loop, change the laps, open it again.
+  editor.setTool('cycle');
+  const [c0, c1] = path().waypoints;
+  window.prompt = () => '4';
+  click((c0.x + c1.x) / 2, (c0.y + c1.y) / 2);
+  check('cycle closes the path with a segment back to the start',
+    path().cycle?.repeat === 4 && path().segments.length === path().waypoints.length, JSON.stringify(path().cycle));
+  window.prompt = () => '7';
+  click(c0.x, c0.y);
+  check('clicking a loop changes its laps', path().cycle?.repeat === 7 && path().segments.length === 2);
+  window.prompt = () => '25';
+  click(c0.x, c0.y);
+  check('too many laps is refused', path().cycle?.repeat === 7);
+  window.prompt = () => '0';
+  click(c0.x, c0.y);
+  check('0 laps opens the loop again', !path().cycle && path().segments.length === path().waypoints.length - 1);
+  key('z', { metaKey: true });
+  check('undo closes it again', path().cycle?.repeat === 7);
 } catch (err) {
   check('no errors', false, `${err.message}\n${err.stack}`);
 }

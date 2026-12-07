@@ -300,7 +300,9 @@ sessions.
 - Follow the runbook: 2027 field, rules file, rules-lawyer review, publish.
 
 ### Phase 8 — Cycles and match modes (after kickoff, 3 sessions)
-- Cycle tool (loop + repeat count), auto mode, full match mode with endgame/climb actions,
+- ✅ Cycle tool (loop + repeat count), built early on request (2026-12-06): `cycle: {repeat}` in the
+  plan format, unrolled by `sim/path.expand_cycle`; lap times in Charts & data.
+- Auto mode, full match mode with endgame/climb actions,
   game piece mode.
 - Built as reusable "match model" pieces so the 1000-match simulation can use them later.
 

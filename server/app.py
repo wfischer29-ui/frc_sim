@@ -15,7 +15,7 @@ from sim import plans
 from sim.drivetrain import check_rules, compute_limits, resolve_robot
 from sim.geometry import find_collisions, gray_areas
 from sim.parts import load_parts, load_robot_limits
-from sim.path import sample_path
+from sim.path import expand_cycle, sample_path, validate_plan
 from sim.profile import simulate_path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -136,14 +136,33 @@ def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
     robot = _robot(body.get("robot") or {})
     try:
         corner_cut = load_parts()["defaults"]["motion"]["corner_cut_m"]
-        sampled = sample_path(body["path"], corner_cut=corner_cut)
+        path = body["path"]
+        if path.get("cycle"):
+            problems = validate_plan({"format_version": 1, "name": "x", "paths": [path]})
+            if problems:
+                raise HTTPException(status_code=400, detail="; ".join(problems))
+        sampled = sample_path(expand_cycle(path), corner_cut=corner_cut)
     except (KeyError, TypeError, IndexError) as err:
         raise HTTPException(status_code=400, detail=f"Bad path: {err}") from err
-    sampled["collisions"] = find_collisions(field, robot, sampled["samples"])
+    laps_per = len(path["segments"]) if path.get("cycle") else None
+    if laps_per:
+        for sample in sampled["samples"]:
+            sample["lap"] = sample["segment"] // laps_per
+    # Every lap drives the same ground, so collisions are checked on the first two laps only
+    # (the second covers the corner where one lap rolls into the next).
+    checked = [s for s in sampled["samples"] if s.get("lap", 0) < 2]
+    sampled["collisions"] = find_collisions(field, robot, checked)
     try:
-        sampled["motion"] = simulate_path(sampled, body["path"], body.get("robot") or {}, field, body.get("zones") or [])
+        sampled["motion"] = simulate_path(sampled, expand_cycle(path), body.get("robot") or {}, field, body.get("zones") or [])
     except (ValueError, KeyError, TypeError) as err:
         raise HTTPException(status_code=400, detail=f"Can't simulate this path: {err}") from err
+    if laps_per:
+        laps = []
+        for lap in range(path["cycle"]["repeat"]):
+            times = [s["t"] for s in sampled["samples"] if s["lap"] == lap]
+            start = laps[-1]["t_end"] if laps else 0.0
+            laps.append({"lap": lap + 1, "t_start": start, "t_end": times[-1], "time_s": times[-1] - start})
+        sampled["cycle"] = {"repeat": path["cycle"]["repeat"], "segments_per_lap": laps_per, "laps": laps}
     return sampled
 
 
