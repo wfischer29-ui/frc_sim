@@ -23,7 +23,8 @@ read the folder.
      `wheel_inset_in` if the CAD or drawing gives the wheel contact point's distance from the frame.
 3. **Record where each number came from:** `source.url` (+ section) for motors; per-ratio
    `source` and the `verified` map for modules. `verified: true` only when the number was read
-   on the maker's own page or sheet.
+   on the maker's own page or sheet; `"secondary"` when the team checked it from another source
+   (search summary, library config, vendor listing); `false` when nobody has checked it.
 4. **Add a test** in `tests/test_parts.py` that checks the key numbers against the source
    (quote the source in a comment).
 5. **Run** `.venv/bin/python -m pytest` (the parts validator checks ids, motors referenced,

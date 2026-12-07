@@ -5,22 +5,46 @@
   "maker": "Swerve Drive Specialties",
   "wheel_diameter_in": 4.0,
   "steer_ratio": 26.0909,
-  "drive_motors": ["kraken_x60"],
-  "steer_motors": ["kraken_x44", "kraken_x60"],
+  "drive_motors": [
+    "kraken_x60"
+  ],
+  "steer_motors": [
+    "kraken_x44",
+    "kraken_x60"
+  ],
   "default_steer_motor": "kraken_x44",
   "drive_ratios": [
-    {"name": "6.03:1 (reported)", "ratio": 6.03, "verified": false,
-     "source": "https://github.com/Kaydeen42097/Basic-swerve-code-frc-team-11436 (team code, not SDS)"},
-    {"name": "7.03:1 (reported)", "ratio": 7.03, "verified": false,
-     "source": "https://spectrum3847.org/training/swerve/ (reconstructed by Spectrum 3847, not SDS)"}
+    {
+      "name": "R1 7.03:1",
+      "ratio": 7.03,
+      "verified": "secondary",
+      "source": "Team-provided screenshot (2026-12-06) of a search summary citing Swerve Drive Specialties"
+    },
+    {
+      "name": "R2 6.03:1",
+      "ratio": 6.03,
+      "verified": "secondary",
+      "source": "Team-provided screenshot (2026-12-06) of a search summary citing Swerve Drive Specialties"
+    },
+    {
+      "name": "R3 5.27:1",
+      "ratio": 5.27,
+      "verified": "secondary",
+      "source": "Team-provided screenshot (2026-12-06) of a search summary citing YAGSL"
+    }
   ],
   "default_drive_ratio": 6.03,
   "wheel_inset_in": null,
   "notes": [
-    "Steering ratio 287:11 (about 26.09:1) and '3 drive gear ratios' reported for the SDS product page via search; the page itself could not be read (rate-limited).",
-    "Wheel 4 in and Kraken X60 drive / Kraken X44 steer from Spectrum 3847's training page (unverified).",
-    "SDS lists both 44 mm and 60 mm class motors for MK5 steering (AndyMark MK5i listing). 5924 uses Kraken X44 (confirmed by the team, 2026-12-06).",
-    "TODO: replace with the three official drive ratios from https://www.swervedrivespecialties.com/products/mk5n-swerve-module"
+    "Drive ratios R1/R2/R3 and steering ratio 287:11 from team-provided screenshots of search summaries (2026-12-06). R1 and R2 also match two earlier independent reports (team code, Spectrum 3847).",
+    "Wheel: 'Tread, Spike Grip, 4\"OD x 2.25\"W (MK5)' (team-provided product screenshot).",
+    "5924 steers with Kraken X44 (confirmed by the team, 2026-12-06).",
+    "To mark fully verified: read the numbers on https://www.swervedrivespecialties.com/products/mk5n-swerve-module or the SDS MK5n PDF."
   ],
-  "verified": {"wheel_diameter_in": false, "steer_ratio": false, "drive_ratios": false, "default_steer_motor": true}
+  "verified": {
+    "wheel_diameter_in": "secondary",
+    "steer_ratio": "secondary",
+    "drive_ratios": "secondary",
+    "default_steer_motor": true
+  }
 }

@@ -5,16 +5,41 @@
   "maker": "Swerve Drive Specialties",
   "wheel_diameter_in": 4.0,
   "steer_ratio": 21.4286,
-  "drive_motors": ["kraken_x60"],
-  "steer_motors": ["kraken_x60"],
+  "drive_motors": [
+    "kraken_x60"
+  ],
+  "steer_motors": [
+    "kraken_x60"
+  ],
   "default_steer_motor": "kraken_x60",
   "drive_ratios": [
-    {"name": "L1 8.14:1", "ratio": 8.14, "verified": true, "source": "https://andymark.com/products/sds-gear-ratio-kits"},
-    {"name": "L2 6.75:1", "ratio": 6.75, "verified": true, "source": "https://andymark.com/products/sds-gear-ratio-kits"},
-    {"name": "L3 6.12:1", "ratio": 6.12, "verified": false, "source": "not yet checked against SDS"}
+    {
+      "name": "L1 8.14:1",
+      "ratio": 8.1429,
+      "verified": true,
+      "source": "https://andymark.com/products/sds-gear-ratio-kits (8.14:1); exact value from Team-provided screenshot (2026-12-06) of a ratio table (MK4i 14T pinion, MK4n 16T pinion)"
+    },
+    {
+      "name": "L2 6.75:1",
+      "ratio": 6.746,
+      "verified": true,
+      "source": "https://andymark.com/products/sds-gear-ratio-kits (6.75:1); exact value from Team-provided screenshot (2026-12-06) of a ratio table (MK4i 14T pinion, MK4n 16T pinion)"
+    },
+    {
+      "name": "L3 6.12:1",
+      "ratio": 6.1224,
+      "verified": "secondary",
+      "source": "Team-provided screenshot (2026-12-06) of a ratio table (MK4i 14T pinion, MK4n 16T pinion)"
+    }
   ],
-  "default_drive_ratio": 6.75,
+  "default_drive_ratio": 6.746,
   "wheel_inset_in": null,
-  "notes": ["L1/L2 ratios from AndyMark's SDS gear kit listing (MK4/4i). Wheel size and steering ratio (150/7) not yet checked against SDS."],
-  "verified": {"wheel_diameter_in": false, "steer_ratio": false, "drive_ratios": false}
+  "notes": [
+    "L1/L2 also on AndyMark's SDS gear-kit listing. Steering 150:7 and L3 from a team-provided table screenshot. Wheel size still unchecked."
+  ],
+  "verified": {
+    "wheel_diameter_in": false,
+    "steer_ratio": "secondary",
+    "drive_ratios": "secondary"
+  }
 }

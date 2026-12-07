@@ -69,7 +69,7 @@ export class RobotSettings {
     if (module.drive_ratios.length && !module.custom_ratio) {
       const ratio = s.drive_ratio ?? module.default_drive_ratio;
       this.row('Drive ratio', select(
-        module.drive_ratios.map((r) => [String(r.ratio), r.name + (r.verified ? '' : ' ⚠')]), String(ratio),
+        module.drive_ratios.map((r) => [String(r.ratio), r.name + (r.verified === false ? ' ⚠' : '')]), String(ratio),
         (v) => this.update({ drive_ratio: Number(v) }),
       ));
     } else {
@@ -175,7 +175,7 @@ function number(value, step, onChange) {
 }
 
 function unverifiedBadge(module) {
-  const unverified = Object.values(module.verified ?? {}).some((ok) => !ok);
+  const unverified = Object.values(module.verified ?? {}).some((ok) => ok === false);
   if (!unverified) return null;
   const badge = document.createElement('span');
   badge.className = 'badge warn';

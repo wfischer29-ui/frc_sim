@@ -255,8 +255,9 @@ def _check_inputs(ratio, wheel_radius, mass, cg_height, robot):
 
 def _unverified(module: dict, ratio: float) -> list[str]:
     names = {"wheel_diameter_in": "wheel diameter", "steer_ratio": "steering ratio", "drive_ratios": "drive ratios"}
-    notes = [f"{module['name']} {names.get(key, key)}" for key, ok in module.get("verified", {}).items() if not ok]
+    # verified: True = maker's own page, "secondary" = team-checked other source, False = not checked
+    notes = [f"{module['name']} {names.get(key, key)}" for key, ok in module.get("verified", {}).items() if ok is False]
     for r in module.get("drive_ratios", []):
-        if abs(r["ratio"] - ratio) < 1e-9 and not r.get("verified", False):
+        if abs(r["ratio"] - ratio) < 1e-9 and r.get("verified", False) is False:
             notes.append(f"drive ratio {r['name']}")
     return notes

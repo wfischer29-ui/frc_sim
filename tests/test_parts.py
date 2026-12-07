@@ -24,3 +24,11 @@ def test_5924_default_is_mk5n_with_x44_steering():
 
 def test_default_motor_control_is_foc():
     assert load_parts()["defaults"]["robot"]["motor_mode"] == "foc"
+
+
+def test_mk5n_ratios_from_team_check():
+    """R1/R2/R3 and 287:11 steering from the team's screenshots (2026-12-06)."""
+    mk5n = load_parts()["modules"]["sds_mk5n"]
+    assert [r["ratio"] for r in mk5n["drive_ratios"]] == [7.03, 6.03, 5.27]
+    assert mk5n["steer_ratio"] == round(287 / 11, 4)
+    assert mk5n["wheel_diameter_in"] == 4.0
