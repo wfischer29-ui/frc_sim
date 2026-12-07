@@ -14,7 +14,7 @@ The full runbook, timings and lessons are in `docs/KICKOFF.md`; read its "Lesson
    page markers in the scratchpad; grep it. Section 5 ("ARENA"/"FIELD") has every element's size.
    Field size: §5.1 "Each FIELD for <GAME> is an approximately A by B carpeted area": convert
    both to inches exactly as printed (e.g. 57 ft 6⅞ in = 690.875).
-2. **Copy the GLB** to `cad/<year>/field_<year>.glb` (gitignored). Add links to `docs/SOURCES.md`.
+2. **Copy the GLB** (export settings: the table in `docs/KICKOFF.md`) to `cad/<year>/field_<year>.glb` (gitignored). Add links to `docs/SOURCES.md`.
 3. **Import:** `.venv/bin/python tools/import_field.py cad/<year>/field_<year>.glb --season <year>
    --game "<GAME>" --length-in L --width-in W`. Read the placement notes: blue at x = 0 (decided by
    one-color assemblies), floor = largest level surface (~200+ m²), scoring table "OK (y = 0 side)".

@@ -10,9 +10,29 @@ first checked on 2026 against the hand-built field.
 2. "Here is the field GLB: <path>" (Onshape export, settings below).
 3. Look at the screenshots Claude shows and tell it what robots could really do in this game.
 
-Onshape GLB export settings: file name `field_<year>`; format GLB; "Y axis up" unchecked;
-resolution custom: distance tolerance 0.001 m, angular tolerance 10°, maximum chord 0.5 m;
-compress unchecked; one file (not unique parts); export the main full-field assembly.
+## Onshape GLB export settings
+
+Open the official field document, right-click the **main full-field assembly** tab (not a single
+element) → Export. These settings were used for 2023, 2024, 2025 and 2026, and all four imported.
+
+| Setting | Put in | Why |
+| --- | --- | --- |
+| **File name** | `field_<year>` (e.g. `field_2027`) | Symbols like ™ and colons in the default name cause trouble in file names. |
+| **Format** | GLB | The importer reads GLB (binary glTF). |
+| **Export models oriented Y axis up** | Leave **unchecked** | Our field uses Z up, like Onshape. The importer expects Z up. |
+| **Resolution** | Custom, with the three values below | |
+| **Distance tolerance (m)** | `0.001` | 1 mm is plenty. The default (0.00012 m) makes the file much bigger and slower. |
+| **Angular tolerance (deg)** | `10` | Round parts stay round, with fewer triangles. |
+| **Maximum chord length (m)** | `0.5` | Long curved edges don't turn into big flat chunks. |
+| **Compress** | Leave **unchecked** | The importer can't read compressed (Draco) GLB. |
+| **Options** | Download | |
+| **Export unique parts as individual files** | Leave **unchecked** | One file is easier. |
+
+- If the configuration menu (top left) has a "without game pieces" option, pick it. If not,
+  that's fine: the importer skips game pieces by name.
+- Save it as `cad/<year>/field_<year>.glb` and note how long the export took.
+- Over about 100 MB? Fine (2024 was 226 MB and imported in 16 s). If it's much bigger or
+  slow, export again with a distance tolerance of `0.003`.
 
 ## Rehearsal timings
 
@@ -30,7 +50,7 @@ Kickoff day target: about 30 minutes from GLB to a reviewed field.
 | --- | --- | --- |
 | Game manual PDF | FIRST season materials page | `rules/past/` (add the link to `docs/SOURCES.md`) |
 | Field drawings PDFs | FIRST playing field page | `cad/<year>/` |
-| Full field CAD as **GLB** | the official Onshape document → right-click the assembly tab → Export → GLB (same settings as 2026) | `cad/<year>/field_<year>.glb` |
+| Full field CAD as **GLB** | the official Onshape document → right-click the assembly tab → Export → GLB (settings table above) | `cad/<year>/field_<year>.glb` |
 
 Past games: https://www.firstinspires.org/resources/library/frc/archived-games
 
