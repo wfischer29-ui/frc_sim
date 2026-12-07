@@ -94,6 +94,7 @@ export class FieldView {
       this.onPointer({ type: 'up', point: this.floorPoint(e), event: e });
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // right-drag pans
+    this.setupTrackpadAndSpacePan(canvas);
     this.renderer.domElement.addEventListener('pointerleave', () => this.onHover(null));
 
     new ResizeObserver(() => this.resize()).observe(container);
@@ -323,10 +324,48 @@ export class FieldView {
     this.orthoCamera.updateProjectionMatrix();
   }
 
+  // ---------- Panning on a laptop ----------
+
+  // Trackpads: two-finger scroll pans and pinch zooms (the browser reports a pinch as a wheel
+  // event with ctrlKey). A mouse wheel still zooms. Holding Space turns the left button into pan.
+  setupTrackpadAndSpacePan(canvas) {
+    this.container.addEventListener('wheel', (e) => {
+      if (this.mode !== '2d' || this.transition || e.ctrlKey) return; // pinch: OrbitControls zooms
+      const looksLikeTrackpad = e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 40);
+      if (!looksLikeTrackpad) return;
+      e.preventDefault();
+      e.stopPropagation(); // keep OrbitControls from zooming
+      const mpp = this.metersPerPixel();
+      const move = new THREE.Vector3(e.deltaX * mpp, -e.deltaY * mpp, 0);
+      this.orthoCamera.position.add(move);
+      this.controls2d.target.add(move);
+      this.controls2d.update();
+      this.autoFit2d = false;
+      this.controls2d.dispatchEvent({ type: 'change' });
+    }, { capture: true, passive: false });
+
+    this.spacePan = false;
+    const typing = (e) => e.target.closest?.('input, select, textarea, summary, button');
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Space' || typing(e) || this.mode !== '2d') return;
+      e.preventDefault();
+      if (this.spacePan) return;
+      this.spacePan = true;
+      this.controls2d.mouseButtons.LEFT = THREE.MOUSE.PAN;
+      canvas.style.cursor = 'grab';
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code !== 'Space' || !this.spacePan) return;
+      this.spacePan = false;
+      this.controls2d.mouseButtons.LEFT = -1;
+      canvas.style.cursor = '';
+    });
+  }
+
   // ---------- Pointer helpers for the drawing tools ----------
 
   canDraw() {
-    return this.mode === '2d' && !this.transition && Boolean(this.field);
+    return this.mode === '2d' && !this.transition && Boolean(this.field) && !this.spacePan;
   }
 
   // Where the pointer is on the carpet (z = 0), in field meters.

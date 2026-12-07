@@ -25,11 +25,11 @@
       <div class="plan-bar">
         <label class="season">
           Plan
-          <select id="plan-select" aria-label="Plan"></select>
+          <select id="plan-select" aria-label="Plan"><option>Loading…</option></select>
         </label>
         <span id="save-state" class="save-state"></span>
         <details class="menu">
-          <summary title="Plan actions">⋯</summary>
+          <summary title="New, rename, export, import or delete plans">File ▾</summary>
           <div class="menu-items">
             <button id="plan-new">New plan</button>
             <button id="plan-rename">Rename</button>
@@ -59,15 +59,15 @@
     <section class="field-window" aria-label="Field">
       <nav class="toolbar" aria-label="Drawing tools">
         <!-- Tool order follows the layout sketch (docs/LAYOUT.md); Select and the actions are extra. -->
-        <button data-tool="select" class="active" title="Select (V): drag points, curve handles and zone corners">Select</button>
-        <button data-tool="straight" title="Point to point (P): click to add points; a straight segment joins them">Point to point</button>
-        <button data-tool="curve" title="Curved (C): like Point to point, but each segment bends; drag its diamond handle">Curved</button>
-        <button data-tool="stopreach" title="Stop / Reach (S): Stop = slow down, stop at the point, then accelerate to the next. Reach = roll through the point, carrying speed into the next segment">Stop / Reach</button>
-        <button data-tool="zone" title="Zone (Z): draw a defense zone; robots drive slower inside it">Zone</button>
-        <button data-tool="orientation" title="Orientation (O): move along a path to see the robot there; click-drag to set which way it faces">Orientation</button>
-        <button data-tool="speed" title="Speed (D): click a segment to switch Slow / Normal / Max">Speed</button>
+        <button data-tool="select" class="active" title="Select (V): drag points, curve handles and zone corners">Select <kbd>V</kbd></button>
+        <button data-tool="straight" title="Point to point (P): click to add points; a straight segment joins them">Point to point <kbd>P</kbd></button>
+        <button data-tool="curve" title="Curved (C): like Point to point, but each segment bends; drag its diamond handle">Curved <kbd>C</kbd></button>
+        <button data-tool="stopreach" title="Stop / Reach (S): Stop = slow down, stop at the point, then accelerate to the next. Reach = roll through the point, carrying speed into the next segment">Stop / Reach <kbd>S</kbd></button>
+        <button data-tool="zone" title="Zone (Z): draw a defense zone; robots drive slower inside it">Zone <kbd>Z</kbd></button>
+        <button data-tool="orientation" title="Orientation (O): move along a path to see the robot there; click-drag to set which way it faces">Orientation <kbd>O</kbd></button>
+        <button data-tool="speed" title="Speed (D): click a segment to switch Slow / Normal / Max">Speed <kbd>D</kbd></button>
         <span class="toolbar-gap"></span>
-        <button id="gray-toggle" title="Gray areas (G): where the robot's center can't go at its current heading">Gray areas</button>
+        <button id="gray-toggle" title="Gray areas (G): where the robot's center can't go at its current heading">Gray areas <kbd>G</kbd></button>
         <button id="undo" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo">↶</button>
         <button id="redo" title="Redo (Shift+Cmd/Ctrl+Z)" aria-label="Redo">↷</button>
         <button id="delete" title="Delete the selected item (Delete)" aria-label="Delete">🗑</button>
@@ -76,11 +76,17 @@
         <span><i style="background:#4fa3ff"></i>Slow</span>
         <span><i style="background:#3ecf8e"></i>Normal</span>
         <span><i style="background:#ff7a45"></i>Max</span>
-        <span><i style="background:#ff2d2d"></i>Hits something</span>
+        <span><i class="hit"></i>⚠ Hits something</span>
+        <span class="shape">■ Stop</span>
+        <span class="shape">○ Reach</span>
+        <span class="shape">◆ Curve handle</span>
+        <span class="shape">▲ Facing</span>
+        <span id="gray-legend" class="gray-key" hidden><i></i><span></span></span>
       </div>
       <div id="field-canvas" class="field-canvas"></div>
       <div id="field-status" class="field-status">Loading field…</div>
-      <div class="field-hint">2D: right-drag to pan · scroll to zoom · double-click (Select tool) to reset &nbsp;|&nbsp; 3D: drag to orbit · right-drag to pan · draw in 2D</div>
+      <div id="field-coords" class="field-coords"></div>
+      <div class="field-hint">2D: two-finger scroll, Space+drag or right-drag to pan · pinch or mouse wheel to zoom · double-click (Select) to reset &nbsp;|&nbsp; 3D: drag to orbit · draw in 2D</div>
     </section>
 
     <div id="splitter" class="splitter" role="separator" aria-orientation="vertical"

@@ -146,6 +146,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   padding: 3px 8px; border-radius: 6px; font-size: 11px; color: var(--muted);
   background: rgba(18, 21, 27, 0.8); pointer-events: none;
 }
+.speed-legend { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 20px); }
+.speed-legend .shape { color: var(--text); }
+.speed-legend i.hit { background: repeating-linear-gradient(90deg, #ff2d2d 0 4px, transparent 4px 6px); height: 6px; }
+.gray-key i { background: repeating-linear-gradient(45deg, #c9d2df 0 2px, #2a2f38 2px 5px) !important; height: 10px !important; width: 14px; }
+.toolbar kbd { font: 10px/1 ui-monospace, monospace; opacity: 0.6; margin-left: 2px; }
+.field-coords {
+  position: absolute; right: 8px; bottom: 40px; padding: 3px 8px; border-radius: 4px; font-size: 11px;
+  color: var(--muted); background: rgba(18, 21, 27, 0.8); pointer-events: none;
+}
+.field-coords:empty { display: none; }
 .speed-legend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 .plan-bar { display: flex; align-items: center; gap: 6px; }
 .plan-bar select { max-width: 170px; }

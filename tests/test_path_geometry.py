@@ -106,7 +106,8 @@ def test_short_robot_fits_under_a_passage_tall_robot_does_not():
               "shape": {"polygon": [[4, 2], [5, 2], [5, 3], [4, 3]]}}
     path = {"waypoints": [wp(1, 2.5, 0), wp(8, 2.5)], "segments": [straight()]}
     samples = sample_path(path)["samples"]
-    assert find_collisions(_field(trench), ROBOT, samples)
+    hits = find_collisions(_field(trench), ROBOT, samples)
+    assert hits[0]["reason"] == "too_tall" and hits[0]["clearance_m"] == pytest.approx(22.25 * IN)
     assert not find_collisions(_field(trench), {**ROBOT, "robot_height_in": 22}, samples)
     assert len(gray_areas(_field(trench), {**ROBOT, "robot_height_in": 22}, 0)["polygons"]) == 0
 

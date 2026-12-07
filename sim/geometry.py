@@ -143,14 +143,23 @@ def find_collisions(field: dict, robot: dict, samples: list[dict]) -> list[dict]
     hits = []
     for sample in samples:
         box = footprint(sample["x"], sample["y"], sample["heading_deg"], size["length"], size["width"])
-        names = []
+        found = []
         if any(not (0 <= x <= L and 0 <= y <= W) for x, y in box):
-            names.append("field wall")
-        names += [e.get("name", e["id"]) for e, hull in blockers if _overlap(box, hull)]
-        for name in names:
+            found.append(("field wall", {"reason": "wall"}))
+        found += [(e.get("name", e["id"]), _reason(e, size["height"])) for e, hull in blockers if _overlap(box, hull)]
+        for name, reason in found:
             last = hits[-1] if hits else None
             if last and last["element"] == name and sample["s"] - last["s_end"] < 0.05:
                 last["s_end"] = sample["s"]
             else:
-                hits.append({"element": name, "s_start": sample["s"], "s_end": sample["s"]})
+                hits.append({"element": name, "s_start": sample["s"], "s_end": sample["s"], **reason})
     return hits
+
+
+def _reason(element: dict, robot_height: float) -> dict:
+    """Why the robot hits this element: too tall to pass under it, or it's simply in the way."""
+    if element["type"] == "passage":
+        return {"reason": "too_tall", "clearance_m": element["clearance"], "robot_height_m": robot_height}
+    if element["type"] == "climb" and element.get("z_base", 0) > 0:
+        return {"reason": "too_tall", "clearance_m": element["z_base"], "robot_height_m": robot_height}
+    return {"reason": "blocked"}

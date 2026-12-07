@@ -14,12 +14,23 @@ export function renderPlanSummary(el, summary) {
   for (const path of summary.paths) {
     box.append(line(`Path ${path.number}`, `${length(path.length_m)} · ${path.points} points · ${path.stops} stops`));
     if (!path.collisions.length) box.append(line('✓ Robot fits along the whole path', null, 'ok'));
-    for (const hit of path.collisions) {
-      box.append(line(`⚠ Hits ${hit.element} from ${length(hit.s_start)} to ${length(hit.s_end)}`, null, 'hit'));
-    }
+    for (const hit of path.collisions) box.append(line(collisionText(hit), null, 'hit'));
   }
   if (summary.zones) box.append(line(`${summary.zones} defense zone${summary.zones > 1 ? 's' : ''}`));
   el.replaceChildren(box);
+}
+
+function collisionText(hit) {
+  const where = `${length(hit.s_start)}–${length(hit.s_end)} along the path`;
+  if (hit.reason === 'too_tall') {
+    return `⚠ Too tall for the ${hit.element} (${height(hit.robot_height_m)} robot, ${height(hit.clearance_m)} clearance), ${where}. Lower Robot height or route around it.`;
+  }
+  if (hit.reason === 'wall') return `⚠ Robot hits the field wall, ${where}. Move the path away from the wall.`;
+  return `⚠ Runs into the ${hit.element}, ${where}. Move the path (turn on Gray areas to see where the robot fits).`;
+}
+
+function height(m) {
+  return units().length.unit === 'cm' ? `${(m * 100).toFixed(1)} cm` : `${(m / 0.0254).toFixed(2)} in`;
 }
 
 function length(m) {

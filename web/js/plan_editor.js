@@ -11,10 +11,11 @@ import { units } from './units.js';
 
 const IN = 0.0254;
 const Z = 0.02; // overlay height above the carpet (it is drawn on top of everything anyway)
+// Speed modes differ in width as well as color, so they can be told apart without color.
 export const SPEED_MODES = {
-  slow: { color: 0x4fa3ff, label: 'Slow' },
-  normal: { color: 0x3ecf8e, label: 'Normal' },
-  max: { color: 0xff7a45, label: 'Max' },
+  slow: { color: 0x4fa3ff, label: 'Slow', width: 0.7 },
+  normal: { color: 0x3ecf8e, label: 'Normal', width: 1 },
+  max: { color: 0xff7a45, label: 'Max', width: 1.4 },
 };
 const SPEED_ORDER = ['slow', 'normal', 'max'];
 const DEFAULT_SPEED = 'max';
@@ -38,7 +39,8 @@ let nextId = 1;
 const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
 export class PlanEditor {
-  constructor(fieldView, { getSeason, onStatus, onAnalysis, onPlanList, onSaveState, onChange }) {
+  constructor(fieldView, { getSeason, onStatus, onAnalysis, onPlanList, onSaveState, onChange, onGrayHeading }) {
+    this.onGrayHeading = onGrayHeading ?? (() => {});
     this.view = fieldView;
     this.getSeason = getSeason;
     this.onStatus = onStatus ?? (() => {});
@@ -142,6 +144,17 @@ export class PlanEditor {
     }, 400);
   }
 
+  // New plans: unusable characters are dropped (e.g. "Wes's plan" -> "Wess plan"), and a name
+  // that's taken gets a number.
+  async askName(typed) {
+    const clean = cleanName(typed);
+    if (!clean) {
+      window.alert('Plan names need at least one letter or number.');
+      return null;
+    }
+    return this.uniqueName(clean);
+  }
+
   async uniqueName(base) {
     const names = new Set((await (await fetch('/api/plans')).json()).map((p) => p.name));
     let name = base.replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 54).trim() || 'Plan';
@@ -152,17 +165,19 @@ export class PlanEditor {
   async newPlan() {
     const name = window.prompt('Name for the new plan:', await this.uniqueName('Plan'));
     if (name == null) return;
-    if (!NAME_PATTERN.test(name)) return this.onStatus('Plan names can use letters, numbers, spaces, - and _ (up to 60).');
-    await this.create(name);
+    const clean = await this.askName(name);
+    if (clean) await this.create(clean);
   }
 
   async renamePlan() {
     const old = this.plan.name;
-    const name = window.prompt('New name for this plan:', old);
+    let name = window.prompt('New name for this plan:', old);
     if (name == null || name === old) return;
-    if (!NAME_PATTERN.test(name)) return this.onStatus('Plan names can use letters, numbers, spaces, - and _ (up to 60).');
-    const exists = (await (await fetch('/api/plans')).json()).some((p) => p.name === name);
-    if (exists) return this.onStatus(`There is already a plan named "${name}".`);
+    const clean = cleanName(name);
+    if (!clean) return window.alert('Plan names need at least one letter or number.');
+    const exists = (await (await fetch('/api/plans')).json()).some((p) => p.name === clean);
+    if (exists) return window.alert(`There is already a plan named "${clean}".`);
+    name = clean;
     clearTimeout(this.saveTimer);
     this.plan.name = name;
     await this.put(this.plan);
@@ -728,6 +743,7 @@ export class PlanEditor {
     if (id !== this.grayRequest || !response.ok || !this.grayOn) return;
     this.gray = await response.json();
     this.grayStale = false;
+    this.onGrayHeading(Math.round(this.gray.heading_deg));
     this.drawGray();
   }
 
@@ -751,7 +767,19 @@ export class PlanEditor {
     if (!this.gray) return;
     if (!this.grayMaterial) {
       // The stencil keeps overlapping areas from stacking darker: each pixel is shaded once.
-      this.grayMaterial = flatMaterial(0x05070a, 0.55);
+      // Light diagonal stripes, so the blocked area doesn't look like field shading.
+      // ShapeGeometry's texture coordinates are field meters: 4 stripe tiles per meter.
+      const c = Object.assign(document.createElement('canvas'), { width: 16, height: 16 });
+      const g = c.getContext('2d');
+      g.fillStyle = 'rgba(5,7,10,0.55)';
+      g.fillRect(0, 0, 16, 16);
+      g.strokeStyle = 'rgba(201,210,223,0.55)';
+      g.lineWidth = 3;
+      for (const k of [-16, 0, 16]) { g.beginPath(); g.moveTo(k, 16); g.lineTo(k + 16, 0); g.stroke(); }
+      const texture = new THREE.CanvasTexture(c);
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(4, 4);
+      this.grayMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
       Object.assign(this.grayMaterial, {
         stencilWrite: true, stencilRef: 1,
         stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
@@ -782,7 +810,8 @@ export class PlanEditor {
       // Segments, colored by speed mode.
       path.segments.forEach((seg, si) => {
         const pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
-        this.add(new THREE.Mesh(ribbon(pts, lineWidth), flatMaterial(SPEED_MODES[seg.speed_mode]?.color ?? 0xffffff, 0.95)), LAYER.path);
+        const mode = SPEED_MODES[seg.speed_mode] ?? SPEED_MODES.normal;
+        this.add(new THREE.Mesh(ribbon(pts, lineWidth * mode.width), flatMaterial(mode.color, 0.95)), LAYER.path);
         if (seg.type === 'curve' && seg.control && ['select', 'curve'].includes(this.tool)) {
           const [cx, cy] = seg.control;
           const a = path.waypoints[si];
@@ -796,7 +825,13 @@ export class PlanEditor {
       for (const hit of this.analysis[pi]?.collisions ?? []) {
         const pts = this.analysis[pi].samples.filter((s) => s.s >= hit.s_start - 1e-6 && s.s <= hit.s_end + 1e-6).map((s) => [s.x, s.y]);
         if (pts.length === 1) pts.push([pts[0][0] + 1e-3, pts[0][1]]);
-        if (pts.length) this.add(new THREE.Mesh(ribbon(pts, lineWidth * 2.6), flatMaterial(0xff2d2d, 0.75)), LAYER.collision);
+        if (!pts.length) continue;
+        // A wide red band with dashes on top, plus a warning triangle where the trouble starts.
+        this.add(new THREE.Mesh(ribbon(pts, lineWidth * 4), flatMaterial(0xff2d2d, 0.45)), LAYER.collision);
+        this.add(new THREE.Mesh(ribbon(dashes(pts, 8 * mpp, 5 * mpp), lineWidth * 1.6, true), flatMaterial(0xff2d2d, 1)), LAYER.handle);
+        const [wx, wy] = pts[0];
+        const r = handle * 2;
+        this.add(new THREE.Mesh(polygonGeometry([[wx, wy + r], [wx - r * 0.9, wy - r * 0.6], [wx + r * 0.9, wy - r * 0.6]]), flatMaterial(0xff2d2d, 1)), LAYER.handle);
       }
 
       // Robot outlines where the heading is set, and at the start.
@@ -948,6 +983,10 @@ function footprint(x, y, headingDeg, length, width) {
     .map(([dx, dy]) => [x + c * dx - s * dy, y + s * dx + c * dy]);
 }
 
+function cleanName(typed) {
+  return typed.replace(/[^A-Za-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+
 function formatLength(m) {
   const u = units();
   return u.length.unit === 'cm' ? `${m.toFixed(2)} m` : `${(m * 3.28084).toFixed(1)} ft`;
@@ -979,8 +1018,44 @@ function polygonGeometry(points) {
   return new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))));
 }
 
-// A flat strip of the given width along a polyline.
-function ribbon(pts, width) {
+// Pieces of a polyline: `on` meters drawn, `off` meters skipped, as pairs of points.
+function dashes(pts, on, off) {
+  const out = [];
+  let drawn = 0;
+  let drawing = true;
+  for (let i = 0; i < pts.length - 1; i++) {
+    let [ax, ay] = pts[i];
+    const [bx, by] = pts[i + 1];
+    let left = Math.hypot(bx - ax, by - ay);
+    while (left > 1e-9) {
+      const step = Math.min(left, (drawing ? on : off) - drawn);
+      const f = step / left;
+      const nx = ax + (bx - ax) * f;
+      const ny = ay + (by - ay) * f;
+      if (drawing) out.push([ax, ay], [nx, ny]);
+      [ax, ay] = [nx, ny];
+      left -= step;
+      drawn += step;
+      if (drawn >= (drawing ? on : off) - 1e-9) { drawing = !drawing; drawn = 0; }
+    }
+  }
+  return out;
+}
+
+// A flat strip of the given width along a polyline (or along separate pieces: pairs of points).
+function ribbon(pts, width, pieces = false) {
+  if (pieces) {
+    const geometries = [];
+    const positions = [];
+    for (let i = 0; i + 1 < pts.length; i += 2) {
+      const g = ribbon([pts[i], pts[i + 1]], width);
+      positions.push(...g.getAttribute('position').array);
+      g.dispose();
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    return geometry;
+  }
   const positions = [];
   const half = width / 2;
   const normals = pts.map((_, i) => {

@@ -9,6 +9,7 @@ import { renderLimits, renderLimitsError } from './robot_limits_view.js';
 import { onUnitsChange, setUnitSystem, unitSystem, units } from './units.js';
 
 const statusEl = document.getElementById('field-status');
+const coordsEl = document.getElementById('field-coords');
 const seasonSelect = document.getElementById('season-select');
 const infoEl = document.getElementById('field-info');
 const button2d = document.getElementById('view-2d');
@@ -31,6 +32,9 @@ let lastPlanSummary = null;
 
 const editor = new PlanEditor(fieldView, {
   getSeason: () => seasonSelect.value || '2026',
+  onGrayHeading: (deg) => {
+    document.querySelector('#gray-legend span').textContent = `Gray = robot center can't go here (facing ${deg}°)`;
+  },
   onStatus: (text) => { toolMessage = text; setStatus(text); },
   onAnalysis: (summary) => renderPlanSummary(planInfoEl, (lastPlanSummary = summary)),
   onPlanList: (list, current) => {
@@ -47,8 +51,10 @@ fieldView.controls2d.addEventListener('change', () => editor.redraw()); // handl
 function setupToolbar() {
   const toolButtons = [...document.querySelectorAll('.toolbar [data-tool]')];
   const choose = (tool) => {
-    if (fieldView.mode !== '2d') setView('2d');
+    const switched = fieldView.mode !== '2d';
+    if (switched) setView('2d');
     editor.setTool(tool);
+    if (switched) setStatus(`Switched to 2D to draw. ${toolMessage}`);
     for (const b of toolButtons) b.classList.toggle('active', b.dataset.tool === tool);
   };
   for (const b of toolButtons) b.addEventListener('click', () => choose(b.dataset.tool));
@@ -57,6 +63,7 @@ function setupToolbar() {
     const on = !grayButton.classList.contains('on');
     grayButton.classList.toggle('on', on);
     editor.setGray(on);
+    document.getElementById('gray-legend').hidden = !on;
   };
   grayButton.addEventListener('click', toggleGray);
   document.getElementById('undo').addEventListener('click', () => editor.undo());
@@ -93,15 +100,16 @@ function setStatus(text) {
   statusEl.textContent = text;
 }
 
+// Hints stay in the status line (bottom left) until the next action; what's under the
+// pointer goes in its own readout (bottom right), so it never wipes a hint.
 function showHover(info) {
-  if (editor?.tool === 'orientation') return; // the Orientation tool writes its own status
   if (!info || !info.point) {
-    setStatus(toolMessage);
+    coordsEl.textContent = '';
     return;
   }
   const where = units().point(info.point.x, info.point.y);
   const name = info.element ? `${info.element.name ?? info.element.type}  ·  ` : '';
-  setStatus(name + where);
+  coordsEl.textContent = name + where;
 }
 
 function setView(mode, options) {
