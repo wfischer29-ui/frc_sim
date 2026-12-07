@@ -2,6 +2,29 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## ⚠️ Core rule: privacy (always applies, never skip)
+
+This repository is **public** on GitHub (github.com/wfischer29-ui/frc_sim). Anything committed can
+be read by anyone, forever, even after it is deleted in a later commit.
+
+- **Never commit or push personal information** about the user or anyone else: real names, email
+  addresses, phone numbers, home or school addresses, age or grade, photos, account IDs other than
+  the GitHub username, or computer paths that contain a name (`/Users/<name>/...`).
+- **Team information is fine:** team number 5924, Golden Gate Robotics, the GitHub username
+  `wfischer29-ui`.
+- **Commits** are authored as `wfischer29-ui` with GitHub's private address
+  `262215077+wfischer29-ui@users.noreply.github.com` (set in this repo's git config). Never change
+  it to a personal email.
+- **Personal notes for Claude** go in `CLAUDE.local.md` (gitignored), never in tracked files.
+  Other files that must stay local and may hold personal data: add them to `.gitignore` first.
+- **Before every commit and push:** check the staged changes (`git diff --cached`) and new files
+  for personal information. The local hooks `.git/hooks/pre-commit` and `.git/hooks/pre-push` also
+  block known personal details; never bypass them (`--no-verify`).
+- **Screenshots, uploaded files and pasted text** can contain personal details: never commit them
+  unless the user confirms they're clean.
+- If personal information was committed by mistake and not yet pushed, fix the history before
+  pushing; if it was pushed, tell the user right away.
+
 ## Project
 
 **5924 Simulator** — a website for FRC team 5924 (Golden Gate Robotics). The first tool simulates a
