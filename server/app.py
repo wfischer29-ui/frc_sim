@@ -7,9 +7,12 @@ start.bat (Windows), or:  .venv/bin/uvicorn server.app:app --reload
 import json
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+
+from sim.drivetrain import check_rules, compute_limits
+from sim.parts import load_parts, load_robot_limits
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
@@ -49,6 +52,31 @@ def get_field(season: str) -> dict:
     if not path.is_file():
         raise HTTPException(status_code=404, detail=f"No field file for season {season}")
     return json.loads(path.read_text())
+
+
+@app.get("/api/parts")
+def get_parts() -> dict:
+    """Motors, swerve modules, default robot settings and height profiles."""
+    return load_parts()
+
+
+@app.get("/api/seasons/{season}/robot-limits")
+def get_robot_limits(season: str) -> dict:
+    limits = load_robot_limits(season) if season.isdigit() else None
+    if limits is None:
+        raise HTTPException(status_code=404, detail=f"No robot limits for season {season}")
+    return limits
+
+
+@app.post("/api/robot/limits")
+def robot_limits(settings: dict = Body(default={}), season: str = "2026") -> dict:
+    """Speed/acceleration/tipping limits for the robot settings, plus rule warnings."""
+    try:
+        result = compute_limits(settings)
+    except (ValueError, KeyError, TypeError) as err:
+        raise HTTPException(status_code=400, detail=f"Can't compute limits: {err}") from err
+    result["rule_warnings"] = check_rules(result["robot"], season, load_robot_limits(season))
+    return result
 
 
 @app.get("/")

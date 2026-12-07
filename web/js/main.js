@@ -2,6 +2,8 @@
 
 import { FieldView } from './field_view.js';
 import { setupLayout } from './layout.js';
+import { RobotSettings } from './robot_settings.js';
+import { renderLimits, renderLimitsError } from './robot_limits_view.js';
 
 const M_TO_IN = 39.3701;
 
@@ -75,7 +77,44 @@ async function loadSeason(season) {
   }
 }
 
+// ---------- Robot settings → limits (updates live, no reload) ----------
+
+const limitsEl = document.getElementById('robot-limits');
+let limitsTimer = null;
+let limitsRequest = 0;
+
+function requestLimits(settings) {
+  clearTimeout(limitsTimer);
+  limitsTimer = setTimeout(async () => {
+    const id = ++limitsRequest;
+    try {
+      const response = await fetch(`/api/robot/limits?season=${seasonSelect.value || '2026'}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings),
+      });
+      const body = await response.json();
+      if (id !== limitsRequest) return; // a newer change is already on its way
+      if (!response.ok) renderLimitsError(limitsEl, body.detail);
+      else renderLimits(limitsEl, body);
+    } catch (err) {
+      renderLimitsError(limitsEl, `Could not reach the server: ${err.message}`);
+    }
+  }, 120);
+}
+
+async function startRobotSettings() {
+  try {
+    const parts = await getJson('/api/parts');
+    const settings = new RobotSettings(document.getElementById('robot-settings'), parts, { onChange: requestLimits });
+    requestLimits({ ...settings.settings });
+  } catch (err) {
+    renderLimitsError(limitsEl, `Could not load the parts library: ${err.message}`);
+  }
+}
+
 async function start() {
+  startRobotSettings();
   button2d.addEventListener('click', () => setView('2d'));
   button3d.addEventListener('click', () => setView('3d'));
   seasonSelect.addEventListener('change', () => loadSeason(seasonSelect.value));

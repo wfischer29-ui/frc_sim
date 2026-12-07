@@ -59,12 +59,7 @@
           <button class="collapse" aria-expanded="true" title="Collapse">–</button>
         </header>
         <div class="window-body">
-          <!-- Rows with dropdowns, filled in Phase 3. -->
-          <div class="settings-row"><span>Swerve module</span><select disabled><option>SDS MK5n</option></select></div>
-          <div class="settings-row"><span>Drive ratio</span><select disabled><option>—</option></select></div>
-          <div class="settings-row"><span>Robot weight</span><select disabled><option>—</option></select></div>
-          <div class="settings-row"><span>Robot height profile</span><select disabled><option>Medium</option></select></div>
-          <p class="placeholder">Robot settings become editable in Phase 3; changes will apply instantly.</p>
+          <div id="robot-settings"><p class="placeholder">Loading parts…</p></div>
         </div>
       </section>
       <section class="window" id="data-window">
@@ -73,10 +68,10 @@
           <button class="collapse" aria-expanded="true" title="Collapse">–</button>
         </header>
         <div class="window-body">
+          <div id="robot-limits"></div>
           <div class="chart-grid">
             <div class="chart-box">Speed over distance<br><small>(Phase 6)</small></div>
             <div class="chart-box">Battery voltage<br><small>(Phase 6)</small></div>
-            <div class="chart-box wide">Per-path comparison (bars)<br><small>(Phase 6)</small></div>
           </div>
           <dl id="field-info" class="info-list"></dl>
         </div>

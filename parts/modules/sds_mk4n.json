@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "id": "sds_mk4n",
+  "name": "SDS MK4n",
+  "maker": "Swerve Drive Specialties",
+  "wheel_diameter_in": 4.0,
+  "steer_ratio": 18.75,
+  "drive_motors": ["kraken_x60"],
+  "steer_motors": ["kraken_x60"],
+  "default_steer_motor": "kraken_x60",
+  "drive_ratios": [
+    {"name": "L1+ 7.13:1", "ratio": 7.13, "verified": false, "source": "not yet checked against SDS"},
+    {"name": "L2+ 5.90:1", "ratio": 5.90, "verified": false, "source": "not yet checked against SDS"},
+    {"name": "L3+ 5.36:1", "ratio": 5.36, "verified": false, "source": "not yet checked against SDS"}
+  ],
+  "default_drive_ratio": 5.90,
+  "wheel_inset_in": null,
+  "notes": ["Steering ratio 18.75:1 from AndyMark's MK4n listing (search result). Drive ratio names L1+/L2+/L3+ from the same listing; numbers not yet checked."],
+  "verified": {"wheel_diameter_in": false, "steer_ratio": true, "drive_ratios": false}
+}

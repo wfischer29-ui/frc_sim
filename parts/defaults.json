@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "note": "Starting values for a new robot. Rule-based numbers come from the latest season (docs/PAST_GAMES.md); ESTIMATE means a typical value to be calibrated.",
+  "robot": {
+    "module": "sds_mk5n",
+    "drive_motor": "kraken_x60",
+    "motor_mode": "trapezoidal",
+    "frame_length_in": 27.0,
+    "frame_width_in": 27.0,
+    "bumper_thickness_in": 3.25,
+    "robot_weight_lb": 115.0,
+    "bumper_weight_lb": 15.0,
+    "battery_weight_lb": 13.0,
+    "height_profile": "medium",
+    "cg_height_in": null,
+    "stator_current_limit_a": 80,
+    "wheel_cof": 1.1,
+    "drivetrain_efficiency": 0.90,
+    "speed_efficiency": 0.90,
+    "wheel_inset_in": 2.75
+  },
+  "why": {
+    "frame_length_in": "27 x 27 in = 108 in perimeter, just under the 2026 limit of 110 in (R104).",
+    "bumper_thickness_in": "2025-26 rules: at least 2.25 in padding, at most 4.0 in past the frame. 3.25 in is a typical value (recommendation in PAST_GAMES.md).",
+    "robot_weight_lb": "2026 limit without bumpers and battery (R103). Teams usually end up close to the limit.",
+    "bumper_weight_lb": "ESTIMATE. 2024 capped bumpers at 15 lb (R407); later years cap robot + bumpers instead.",
+    "battery_weight_lb": "ESTIMATE. Not in any manual; a typical FRC battery is about 12-13 lb. Replace with the battery spec sheet.",
+    "stator_current_limit_a": "ESTIMATE. A common drive stator current limit; change to your team's setting.",
+    "wheel_cof": "ESTIMATE. Typical FRC tread on carpet is about 1.0-1.2. Calibrate with a push test or robot logs.",
+    "drivetrain_efficiency": "ESTIMATE. Fraction of motor torque that reaches the wheel (gear and bearing losses), typically 0.85-0.95.",
+    "speed_efficiency": "ESTIMATE. Real top speed as a fraction of theoretical free speed (friction, voltage sag); robots typically reach 80-90%.",
+    "wheel_inset_in": "ESTIMATE. Distance from the frame edge to the wheel's contact point. Replace with your module's CAD."
+  },
+  "height_profiles": {
+    "short": {"label": "Short (like 1690 Orbit, 2024)", "cg_height_in": 6.0},
+    "medium": {"label": "Medium (like 1114 Simbotics, 2026)", "cg_height_in": 10.0},
+    "tall": {"label": "Tall / top-heavy (like many 2025 elevator robots)", "cg_height_in": 18.0}
+  },
+  "height_profiles_note": "ESTIMATES of center-of-gravity height above the carpet, picked to span low to top-heavy robots. Replace with a CAD measurement for a real robot."
+}

@@ -1,0 +1,26 @@
+{
+  "format_version": 1,
+  "id": "wcp_x2s",
+  "name": "WCP Swerve X2S",
+  "maker": "WestCoast Products",
+  "wheel_diameter_in": 4.0,
+  "steer_ratio": 25.9,
+  "drive_motors": ["kraken_x60"],
+  "steer_motors": ["kraken_x44"],
+  "default_steer_motor": "kraken_x44",
+  "drive_ratios": [],
+  "drive_ratio_sets": [
+    {"name": "X1", "free_speed_ft_s": [15.3, 17.3]},
+    {"name": "X2", "free_speed_ft_s": [18.5, 20.7]},
+    {"name": "X3", "free_speed_ft_s": [22.3, 24.7]}
+  ],
+  "default_drive_ratio": 5.5,
+  "custom_ratio": true,
+  "wheel_inset_in": null,
+  "notes": [
+    "Steering ratio 25.9:1 (8t pinion) and Kraken X60 drive / X44 steer: https://docs.wcproducts.com/welcome/gearboxes/wcp-swerve-x2s/general-info/ratio-options",
+    "Exact drive ratios are in an image on that page; type your ratio. Free-speed ranges per set (Kraken X60, no FOC) are from the same page.",
+    "Wheel diameter is not stated for X2S; 4 in is stated for Swerve X2 (https://docs.wcproducts.com/frc-build-system/gearboxes/swerve) and ASSUMED here."
+  ],
+  "verified": {"wheel_diameter_in": false, "steer_ratio": true, "drive_ratios": false}
+}

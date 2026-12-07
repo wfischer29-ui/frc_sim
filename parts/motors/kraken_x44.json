@@ -1,0 +1,32 @@
+{
+  "format_version": 1,
+  "id": "kraken_x44",
+  "name": "Kraken X44",
+  "maker": "WestCoast Products (with CTR Electronics Talon FX)",
+  "nominal_voltage": 12.0,
+  "nominal_voltage_note": "Test voltage is not stated on the source page; 12 V is the FRC convention (ASSUMED).",
+  "modes": {
+    "trapezoidal": {
+      "label": "Trapezoidal",
+      "free_speed_rpm": 7758,
+      "free_current_a": 3,
+      "stall_torque_nm": 4.11,
+      "stall_current_a": 279,
+      "peak_power_w": 835
+    },
+    "foc": {
+      "label": "FOC (needs Phoenix Pro)",
+      "free_speed_rpm": 7368,
+      "free_current_a": 3,
+      "stall_torque_nm": 5.01,
+      "stall_current_a": 329,
+      "peak_power_w": 966
+    }
+  },
+  "source": {
+    "url": "https://docs.wcproducts.com/welcome/electronics/kraken-x44/kraken-x44-motor/overview-and-features/motor-performance",
+    "section": "Motor Performance Parameters: tabs 'Trapezoidal Commutation' and 'Field Oriented Control (FOC) Commutation'",
+    "retrieved": "2026-12-06",
+    "verified": true
+  }
+}

@@ -32,3 +32,24 @@ def test_page_and_offline_libraries_are_served():
     assert client.get("/vendor/three/three.module.js").status_code == 200
     assert client.get("/vendor/three/addons/controls/OrbitControls.js").status_code == 200
     assert client.get("/js/main.js").status_code == 200
+
+
+def test_parts_endpoint_lists_modules_and_motors():
+    parts = client.get("/api/parts").json()
+    assert "sds_mk5n" in parts["modules"]
+    assert "kraken_x44" in parts["motors"]
+
+
+def test_limits_endpoint_with_defaults():
+    result = client.post("/api/robot/limits", json={}).json()
+    assert result["limiting_factor"] in {"motor", "traction", "tipping"}
+    assert result["rule_warnings"] == []  # the defaults are legal in 2026
+
+
+def test_limits_endpoint_flags_rule_breaks():
+    result = client.post("/api/robot/limits", json={"frame_length_in": 32, "frame_width_in": 32}).json()
+    assert any(w["rule"] == "R104" for w in result["rule_warnings"])
+
+
+def test_limits_endpoint_rejects_bad_input():
+    assert client.post("/api/robot/limits", json={"module": "nope"}).status_code == 400

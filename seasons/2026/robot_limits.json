@@ -1,0 +1,45 @@
+{
+  "format_version": 1,
+  "season": 2026,
+  "source": "rules/past/2026GameManual.pdf (TU22); see docs/PAST_GAMES.md",
+  "limits": {
+    "max_frame_perimeter_in": {
+      "value": 110.0,
+      "rule": "R104",
+      "page": 79
+    },
+    "max_height_in": {
+      "value": 30.0,
+      "rule": "R104, R107",
+      "page": 81,
+      "note": "at the start and during the match, measured as if on a flat floor"
+    },
+    "max_extension_in": {
+      "value": 12.0,
+      "rule": "R105, R106",
+      "page": 79,
+      "note": "past the frame perimeter, only over one side at a time"
+    },
+    "max_weight_no_bumpers_battery_lb": {
+      "value": 115.0,
+      "rule": "R103",
+      "page": 79
+    },
+    "max_weight_with_bumpers_lb": {
+      "value": 135.0,
+      "rule": "R408",
+      "page": 90,
+      "note": "battery not included"
+    },
+    "bumper_max_past_frame_in": {
+      "value": 4.0,
+      "rule": "R403",
+      "page": 88
+    },
+    "bumper_min_padding_in": {
+      "value": 2.25,
+      "rule": "R402",
+      "page": 86
+    }
+  }
+}

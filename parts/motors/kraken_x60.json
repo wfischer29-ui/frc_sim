@@ -1,0 +1,32 @@
+{
+  "format_version": 1,
+  "id": "kraken_x60",
+  "name": "Kraken X60",
+  "maker": "WestCoast Products (with CTR Electronics Talon FX)",
+  "nominal_voltage": 12.0,
+  "nominal_voltage_note": "Test voltage is not stated on the source page; 12 V is the FRC convention (ASSUMED).",
+  "modes": {
+    "trapezoidal": {
+      "label": "Trapezoidal",
+      "free_speed_rpm": 6000,
+      "free_current_a": 2,
+      "stall_torque_nm": 7.09,
+      "stall_current_a": 366,
+      "peak_power_w": 1108
+    },
+    "foc": {
+      "label": "FOC (needs Phoenix Pro)",
+      "free_speed_rpm": 5800,
+      "free_current_a": 2,
+      "stall_torque_nm": 9.37,
+      "stall_current_a": 483,
+      "peak_power_w": 1405
+    }
+  },
+  "source": {
+    "url": "https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-motor/overview-and-features/motor-performance",
+    "section": "Motor Performance Parameters: tabs 'Trapezoidal Commutation' and 'Field Oriented Control (FOC) Communtation'",
+    "retrieved": "2026-12-06",
+    "verified": true
+  }
+}

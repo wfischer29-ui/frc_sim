@@ -1,0 +1,18 @@
+{
+  "format_version": 1,
+  "id": "custom",
+  "name": "Custom module",
+  "maker": "",
+  "wheel_diameter_in": 4.0,
+  "steer_ratio": null,
+  "drive_motors": ["kraken_x60", "kraken_x44"],
+  "steer_motors": ["kraken_x44", "kraken_x60"],
+  "default_steer_motor": "kraken_x44",
+  "drive_ratios": [],
+  "default_drive_ratio": 6.0,
+  "custom_ratio": true,
+  "custom_wheel": true,
+  "wheel_inset_in": null,
+  "notes": ["Type your own drive ratio and wheel diameter."],
+  "verified": {}
+}
