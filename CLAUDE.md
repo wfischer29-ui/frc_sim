@@ -21,7 +21,7 @@ Plan approved 2026-12-06; build phase by phase per `PLAN.md`.
 
 ## Expert sub-agents
 
-`.claude/agents/` defines `architect`, `physics-expert`, `test-engineer`, `rules-lawyer` and
+Skills in `.claude/skills/` include `field-import` (kickoff field from CAD). `.claude/agents/` defines `architect`, `physics-expert`, `test-engineer`, `rules-lawyer` and
 `ux-reviewer`; each reads its matching skill in `.claude/skills/` first. Use them for reviews and
 independent checks (see `PLAN.md` §9), not for routine edits.
 
@@ -51,7 +51,7 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   user changed (`5924sim.robot.v2`), so changed defaults still reach everyone.
 - `web/js/units.js`: Imperial/Metric toggle is display-only. Settings stay in inches/pounds
   (what the API takes) and results come back in SI; convert only in the UI.
-- Link options: `?view=3d`, `?look=x,y,distance[,azimuth,tilt]`, `?units=metric`, `?gray=1`, `?season=2023`.
+- Link options: `?view=3d`, `?look=x,y,distance[,azimuth,tilt]`, `?units=metric`, `?gray=1`, `?season=2023`, `?plan=NAME`.
 - Drawing (Phase 4): `web/js/plan_editor.js` holds the plan, tools, undo/redo and auto-save
   (PUT `/api/plans/{name}` → gitignored `plans/`). It draws its own shapes on
   `FieldView.overlay` for instant dragging; the server is the source of truth for samples,
@@ -71,7 +71,7 @@ independent checks (see `PLAN.md` §9), not for routine edits.
 - Field import (Phase 2): `tools/import_field.py` → `sim/field_import.py` (grid of lowest/highest
   surface per CAD assembly → obstacle / passage / bump drafts) using `sim/glb.py` (plain GLB reader).
   Review decisions live in `seasons/<year>/field_review.json` (re-applied on every import; never
-  hand-edit an imported field.json). Runbook: `docs/KICKOFF.md`. `blocked_map` compares two field files.
+  hand-edit an imported field.json). Runbook: `docs/KICKOFF.md`; procedure: the `field-import` skill. `blocked_map` compares two field files.
 - Seasons 2023–2025 are imported from CAD (`tools/import_field.py`); 2026 is hand-built.
 - Field coordinates: origin at the blue alliance wall / scoring-table guardrail corner, +x toward
   red, +y away from the scoring table (FIRST AprilTag drawing convention).

@@ -2,20 +2,76 @@
   "format_version": 1,
   "season": 2025,
   "reviewed": "2026-12-06, Claude with the 2025 manual (Phase 2 rehearsal)",
-  "sources": {"manual": "rules/past/2025GameManual.pdf; 'pN' = page"},
+  "sources": {
+    "manual": "rules/past/2025GameManual.pdf; 'pN' = page"
+  },
   "assemblies": [
-    {"match": "REEF", "merge": true, "type": "obstacle", "name": "REEF",
-     "source": "p23: 5 ft 5 1/2 in hexagon with BRANCHES, 12 ft from the ALLIANCE WALL",
-     "note": "Hexagon: 5 ft 5 1/2 in across the flats (along x); across the corners (along y) 1.6637 / cos 30 = 1.9211 m.",
-     "expect": {"from_wall": 3.6576, "x_len": 1.6637, "y_len": 1.9211}},
-    {"match": "BARGE", "name": "BARGE",
-     "note": "Truss 5 ft 2 in above the carpet; CAGES hang to 2 ft 6 1/8 in (shallow) or 3 1/8 in (deep). ESTIMATE: CAGE positions and depths as in the CAD; in a match teams choose them.",
-     "source": "p25-26: 29 ft 2 in wide, 3 ft 8 in deep, 8 ft 5 in tall; CAGES 3 ft 5 1/2 in, 7 ft 3/8 in, 10 ft 7 3/8 in from mid field"},
-    {"match": "PROCESSOR", "merge": true, "type": "obstacle", "name": "PROCESSOR",
-     "source": "p28: integrated into the guardrail"},
-    {"match": "CORAL STATION", "merge": true, "type": "obstacle", "name": "CORAL STATION",
-     "note": "The angled station wall closes the corner; robots can't get behind it.",
-     "source": "p32: CORAL STATION at each corner"}
+    {
+      "match": "REEF",
+      "merge": true,
+      "type": "obstacle",
+      "name": "REEF",
+      "source": "p23: 5 ft 5 1/2 in hexagon with BRANCHES, 12 ft from the ALLIANCE WALL",
+      "note": "Hexagon: 5 ft 5 1/2 in across the flats (along x); across the corners (along y) 1.6637 / cos 30 = 1.9211 m.",
+      "expect": {
+        "from_wall": 3.6576,
+        "x_len": 1.6637,
+        "y_len": 1.9211
+      }
+    },
+    {
+      "match": "BARGE",
+      "name": "BARGE",
+      "note": "Truss 5 ft 2 in above the carpet; CAGES hang to 2 ft 6 1/8 in (shallow) or 3 1/8 in (deep). ESTIMATE: CAGE positions and depths as in the CAD; in a match teams choose them.",
+      "source": "p25-26: 29 ft 2 in wide, 3 ft 8 in deep, 8 ft 5 in tall; CAGES 3 ft 5 1/2 in, 7 ft 3/8 in, 10 ft 7 3/8 in from mid field"
+    },
+    {
+      "match": "BARGE",
+      "select": {
+        "types": [
+          "obstacle"
+        ],
+        "max_size": 0.3
+      },
+      "type": "climb",
+      "name": "CAGE (deep)",
+      "hanging": true,
+      "z_base": 0.0794,
+      "note": "Hangs on chain 3 1/8 in above the carpet and swings aside: drawn, but doesn't block driving (team experience, 2026-12-06).",
+      "source": "p26: deep CAGES suspended on 19 links of chain, bottom 3 1/8 in from the carpet",
+      "height": 0.689
+    },
+    {
+      "match": "BARGE",
+      "select": {
+        "types": [
+          "passage"
+        ],
+        "max_size": 0.3,
+        "clearance_max": 0.9
+      },
+      "type": "climb",
+      "name": "CAGE (shallow)",
+      "hanging": true,
+      "note": "Bottom 2 ft 6 1/8 in above the carpet; robots drive under it.",
+      "source": "p26: shallow CAGES, bottom 2 ft 6 1/8 in from the carpet",
+      "height": 1.3748
+    },
+    {
+      "match": "PROCESSOR",
+      "merge": true,
+      "type": "obstacle",
+      "name": "PROCESSOR",
+      "source": "p28: integrated into the guardrail"
+    },
+    {
+      "match": "CORAL STATION",
+      "merge": true,
+      "type": "obstacle",
+      "name": "CORAL STATION",
+      "note": "The angled station wall closes the corner; robots can't get behind it.",
+      "source": "p32: CORAL STATION at each corner"
+    }
   ],
   "add": []
 }

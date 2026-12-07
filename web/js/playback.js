@@ -99,6 +99,7 @@ export class Playback {
     this.el.slider.value = total ? String(Math.round((this.time / total) * 1000)) : '0';
     if (!samples.length) {
       this.group.visible = false;
+      this.view.setRobotPose?.(null);
       this.el.time.textContent = '';
       this.el.readout.textContent = '';
       return;
@@ -121,6 +122,7 @@ export class Playback {
     const v = a.v + (b.v - a.v) * f;
     this.group.visible = true;
     this.group.position.set(x, y, 0.03);
+    this.view.setRobotPose?.({ x, y }); // tilting field parts (2023 CHARGE STATION) react to it
     this.group.rotation.z = (heading * Math.PI) / 180;
     const u = units();
     const speed = u.speed.unit === 'm/s' ? `${v.toFixed(2)} m/s` : `${(v * 3.28084).toFixed(1)} ft/s`;
@@ -152,6 +154,7 @@ const LIMIT_TEXT = {
   'top speed': 'top speed',
   curve: 'the curve',
   'sharp corner': 'a sharp corner',
+  turning: 'turning',
   spinning: 'spinning',
   bump: 'the BUMP',
   'defense zone': 'defense',

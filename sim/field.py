@@ -20,6 +20,14 @@ ELEMENT_TYPES = {
     "line",      # a painted line, e.g. a starting line
 }
 ALLIANCES = {"red", "blue", None}
+
+# Optional element flags (format_version 1 additions, all optional):
+#   "z_base": m       a climb or obstacle that starts above the floor (drawn from there up)
+#   "hanging": true   a climb part hanging on a chain (2025 CAGE): swings aside, doesn't block driving
+#   "open": true      an open truss: drawn as a frame, not a solid block (2024 STAGE)
+#   "tilt": {"axis": "y", "max_deg": 15, "pivot_z": 0.23}
+#                     tips toward a robot driving on it, drawn only (2023 CHARGE STATION);
+#                     the motion profile still treats it as a fixed bump
 TOLERANCE_M = 0.01
 
 
@@ -75,6 +83,11 @@ def validate_field(field: dict) -> list[str]:
                 problems.append(f"{label}: needs a positive 'height' in meters")
         if "profile" in element:
             problems += _check_profile(label, element, polygon)
+        if element.get("hanging") and element.get("type") != "climb":
+            problems.append(f"{label}: only a climb can be 'hanging'")
+        tilt = element.get("tilt")
+        if tilt is not None and (tilt.get("axis") not in ("x", "y") or not 0 < tilt.get("max_deg", 0) <= 45):
+            problems.append(f"{label}: tilt needs axis 'x' or 'y' and 0 < max_deg <= 45")
         if element.get("type") == "passage":
             clearance = element.get("clearance", 0)
             if not 0 < clearance < element.get("height", 0):

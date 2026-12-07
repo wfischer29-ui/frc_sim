@@ -2,21 +2,52 @@
   "format_version": 1,
   "season": 2024,
   "reviewed": "2026-12-06, Claude with the 2024 manual (Phase 2 rehearsal)",
-  "sources": {"manual": "rules/past/2024GameManual.pdf; 'pN' = page"},
+  "sources": {
+    "manual": "rules/past/2024GameManual.pdf; 'pN' = page"
+  },
   "assemblies": [
-    {"match": "Stage", "merge": "passage", "name": "STAGE", "clearance": 0.708,
-     "note": "Under the core: 2 ft 3 7/8 in at the gusset plates (p27); chains droop to 2 ft 4 1/4 in. Legs are separate obstacles.",
-     "source": "p27: 3-legged, 10 ft 1 in from its ALLIANCE WALL; core 2 ft 4 1/4 in above carpet, least clearance 2 ft 3 7/8 in",
-     "expect": {"clearance": 0.708}},
-    {"match": "Speaker", "merge": true, "type": "obstacle", "name": "SPEAKER and SUBWOOFER",
-     "source": "p32: SUBWOOFER 3 ft 1 in tall, extends 3 ft 1/8 in from the ALLIANCE WALL",
-     "expect": {"x_len": 0.9176, "from_wall": 0.0}},
-    {"match": "Amp", "merge": true, "type": "obstacle", "name": "AMP",
-     "source": "p25-26: in the guardrail; 4 ft 1 1/2 in from the closest ALLIANCE WALL",
-     "expect": {"from_wall": 1.2573}},
-    {"match": "Source", "merge": true, "type": "obstacle", "name": "SOURCE", "alliance": "opposite",
-     "note": "Each alliance's SOURCE is at the opponent's end.",
-     "source": "p26-27: SOURCE wall with a 6 ft 3 1/4 in wide opening"}
+    {
+      "match": "Stage",
+      "merge": "passage",
+      "name": "STAGE",
+      "clearance": 0.708,
+      "note": "Under the core: 2 ft 3 7/8 in at the gusset plates (p27); chains droop to 2 ft 4 1/4 in. Legs are separate obstacles.",
+      "source": "p27: 3-legged, 10 ft 1 in from its ALLIANCE WALL; core 2 ft 4 1/4 in above carpet, least clearance 2 ft 3 7/8 in",
+      "expect": {
+        "clearance": 0.708
+      },
+      "open": true
+    },
+    {
+      "match": "Speaker",
+      "merge": true,
+      "type": "obstacle",
+      "name": "SPEAKER and SUBWOOFER",
+      "source": "p32: SUBWOOFER 3 ft 1 in tall, extends 3 ft 1/8 in from the ALLIANCE WALL",
+      "expect": {
+        "x_len": 0.9176,
+        "from_wall": 0.0
+      }
+    },
+    {
+      "match": "Amp",
+      "merge": true,
+      "type": "obstacle",
+      "name": "AMP",
+      "source": "p25-26: in the guardrail; 4 ft 1 1/2 in from the closest ALLIANCE WALL",
+      "expect": {
+        "from_wall": 1.2573
+      }
+    },
+    {
+      "match": "Source",
+      "merge": true,
+      "type": "obstacle",
+      "name": "SOURCE",
+      "alliance": "opposite",
+      "note": "Each alliance's SOURCE is at the opponent's end.",
+      "source": "p26-27: SOURCE wall with a 6 ft 3 1/4 in wide opening"
+    }
   ],
   "add": []
 }

@@ -131,3 +131,17 @@ def test_review_file_decisions(tiny_field):
     assert any(c.startswith("DIFF") and "height" in c for c in checks)  # 1.2 m vs 1.5 m
     assert any(c.startswith("OK") and "clearance" in c for c in checks)
     assert any("matched no CAD assembly" in c for c in checks)
+
+
+def test_hanging_parts_never_block():
+    """2025 CAGES hang on chains and swing aside (team experience): drawn, never a wall."""
+    from sim.geometry import blocks_robot
+
+    cage = {"type": "climb", "hanging": True, "z_base": 0.0794, "height": 0.689,
+            "shape": {"polygon": [[0, 0], [0.2, 0], [0.2, 0.2]]}}
+    assert not blocks_robot(cage, 0.9)
+    assert blocks_robot({**cage, "hanging": False}, 0.9)
+    bad = {"format_version": 1, "season": 1, "game": "x", "size": {"length": 16, "width": 8},
+           "elements": [{"id": "t", "type": "bump", "height": 0.2, "tilt": {"axis": "z", "max_deg": 15},
+                         "shape": {"polygon": [[1, 1], [2, 1], [2, 2]]}}]}
+    assert any("tilt" in p for p in validate_field(bad))

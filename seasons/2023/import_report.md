@@ -89,8 +89,8 @@ type and name (climbs and zones are never detected automatically), then change i
 | --- | --- | --- | --- | --- |
 | blue_grid_1 | obstacle | 1.1684 |  |  |
 | red_grid_1 | obstacle | 1.1684 |  |  |
-| blue_charge_station_bump_1 | bump | 0.2318 |  | ESTIMATE: modeled as a fixed bump with its top LEVEL; the real top tilts +/-15 deg (high edge 16 in) and the ramps move. |
-| red_charge_station_bump_1 | bump | 0.2318 |  | ESTIMATE: modeled as a fixed bump with its top LEVEL; the real top tilts +/-15 deg (high edge 16 in) and the ramps move. |
+| blue_charge_station_bump_1 | bump | 0.2318 |  | ESTIMATE: the motion profile treats it as a fixed bump with its top LEVEL; in playback the top tips up to 15 deg toward the robot and sways back (drawing only). |
+| red_charge_station_bump_1 | bump | 0.2318 |  | ESTIMATE: the motion profile treats it as a fixed bump with its top LEVEL; in playback the top tips up to 15 deg toward the robot and sways back (drawing only). |
 | red_barrier_1 | obstacle | 0.3112 |  |  |
 | blue_barrier_1 | obstacle | 0.3112 |  |  |
 | blue_double_substation_1 | obstacle | 1.9836 |  |  |

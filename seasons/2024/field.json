@@ -12769,7 +12769,8 @@
     ]
    },
    "clearance": 0.708,
-   "note": "Under the core: 2 ft 3 7/8 in at the gusset plates (p27); chains droop to 2 ft 4 1/4 in. Legs are separate obstacles."
+   "note": "Under the core: 2 ft 3 7/8 in at the gusset plates (p27); chains droop to 2 ft 4 1/4 in. Legs are separate obstacles.",
+   "open": true
   },
   {
    "id": "blue_stage_passage_1",
@@ -12856,7 +12857,8 @@
     ]
    },
    "clearance": 0.708,
-   "note": "Under the core: 2 ft 3 7/8 in at the gusset plates (p27); chains droop to 2 ft 4 1/4 in. Legs are separate obstacles."
+   "note": "Under the core: 2 ft 3 7/8 in at the gusset plates (p27); chains droop to 2 ft 4 1/4 in. Legs are separate obstacles.",
+   "open": true
   },
   {
    "id": "red_speaker_and_subwoofer_1",

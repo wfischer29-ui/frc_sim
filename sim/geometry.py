@@ -36,6 +36,8 @@ def blocks_robot(element: dict, robot_height: float) -> bool:
     kind = element["type"]
     if kind not in BLOCKING_TYPES:
         return False
+    if element.get("hanging"):
+        return False  # hangs on a chain and swings out of the way (2025 CAGES)
     if kind == "passage":
         return robot_height > element["clearance"]
     if kind == "climb" and element.get("z_base", 0) > 0:

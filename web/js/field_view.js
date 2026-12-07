@@ -123,8 +123,10 @@ export class FieldView {
     this.fieldGroup.add(makeGrid(length, width, 1.0));
     this.addPerimeter(field);
 
+    this.tilters = [];
     for (const element of field.elements ?? []) {
-      const object = makeElement(element);
+      let object = makeElement(element);
+      if (object && element.tilt) object = this.makeTilter(element, object);
       if (object) this.fieldGroup.add(object);
     }
 
@@ -237,7 +239,55 @@ export class FieldView {
     this.setActiveControls();
   }
 
+  // ---------- Tilting elements (2023 CHARGE STATION) ----------
+  // Drawing only: the platform tips toward a robot on it and sways back like a damped spring.
+  // The motion profile still treats the element as a fixed bump.
+
+  makeTilter(element, object) {
+    const xs = element.shape.polygon.map((p) => p[0]);
+    const ys = element.shape.polygon.map((p) => p[1]);
+    const center = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, element.tilt.pivot_z ?? 0);
+    const pivot = new THREE.Group();
+    pivot.position.copy(center);
+    object.position.sub(center);
+    pivot.add(object);
+    const along = element.tilt.axis === 'y' ? xs : ys; // the robot's position across the hinge axis
+    this.tilters.push({
+      element, pivot, center,
+      half: (Math.max(...along) - Math.min(...along)) / 4, // tips fully once the robot is a quarter-depth off center
+      max: THREE.MathUtils.degToRad(element.tilt.max_deg), angle: 0, speed: 0,
+    });
+    return pivot;
+  }
+
+  // Robot position from the Play bar ({x, y} in meters), or null when no robot is shown.
+  setRobotPose(pose) {
+    this.robotPose = pose;
+  }
+
+  updateTilters(dt) {
+    for (const t of this.tilters ?? []) {
+      const p = this.robotPose;
+      let target = 0;
+      if (p && insidePolygon(p, t.element.shape.polygon)) {
+        const offset = t.element.tilt.axis === 'y' ? p.x - t.center.x : p.y - t.center.y;
+        target = t.max * Math.max(-1, Math.min(1, offset / t.half));
+      }
+      // Damped spring toward the target: a little overshoot, then it settles (about 1 s).
+      const stiffness = 40;
+      const damping = 4;
+      t.speed += (stiffness * (target - t.angle) - damping * t.speed) * dt;
+      t.angle += t.speed * dt;
+      // Rotating about +y lowers the +x side, so a robot past the center tips that side down.
+      if (t.element.tilt.axis === 'y') t.pivot.rotation.y = t.angle;
+      else t.pivot.rotation.x = -t.angle;
+    }
+  }
+
   tick(now) {
+    const dt = Math.min(0.05, ((now - (this.lastTick ?? now)) / 1000) || 0);
+    this.lastTick = now;
+    this.updateTilters(dt);
     if (this.transition) {
       const { from, to, start } = this.transition;
       const t = Math.min(1, (now - start) / TRANSITION_MS);
@@ -457,6 +507,16 @@ function elementColor(element, style) {
   return base;
 }
 
+function insidePolygon(p, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if ((yi > p.y) !== (yj > p.y) && p.x < ((xj - xi) * (p.y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 function makeElement(element) {
   const style = ELEMENT_STYLE[element.type];
   const points = element.shape?.polygon;
@@ -497,9 +557,11 @@ function makeElement(element) {
   const base = element.type === 'passage' ? element.clearance ?? 0 : element.z_base ?? 0;
   const height = Math.max(0.01, (element.height ?? 0.3) - base);
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+  // An open truss (2024 STAGE) is mostly air: a faint fill with its outline, not a solid block.
+  const opacity = element.open ? 0.12 : style.opacity;
   const mesh = new THREE.Mesh(
     geometry,
-    new THREE.MeshStandardMaterial({ color, transparent: style.opacity < 1, opacity: style.opacity }),
+    new THREE.MeshStandardMaterial({ color, transparent: opacity < 1, opacity, depthWrite: !element.open }),
   );
   mesh.position.z = base;
   mesh.userData.element = element;
@@ -507,13 +569,13 @@ function makeElement(element) {
 
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(geometry),
-    new THREE.LineBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.6 }),
+    new THREE.LineBasicMaterial({ color: element.open ? color : 0x111111, transparent: true, opacity: element.open ? 0.9 : 0.6 }),
   );
   edges.position.z = base;
   group.add(edges);
 
-  if (element.type === 'passage') {
-    // Show the passage's footprint on the carpet too, so it is visible from above.
+  if (element.type === 'passage' || element.hanging) {
+    // Show the footprint of things robots go under on the carpet too, so it is visible from above.
     const footprint = new THREE.Mesh(
       new THREE.ShapeGeometry(shape),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, depthWrite: false }),

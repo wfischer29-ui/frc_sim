@@ -2,27 +2,100 @@
   "format_version": 1,
   "season": 2023,
   "reviewed": "2026-12-06, Claude with the 2023 manual (Phase 2 rehearsal)",
-  "sources": {"manual": "rules/past/2023FRCGameManual.pdf; 'pN' = page"},
+  "sources": {
+    "manual": "rules/past/2023FRCGameManual.pdf; 'pN' = page"
+  },
   "assemblies": [
-    {"match": "Grid \\(GE-23000\\)", "merge": true, "type": "obstacle", "name": "GRID", "height": 1.1684,
-     "source": "p26: 3 ft 10 in tall, 4 ft 8 1/4 in deep; outer GRIDS 6 ft 3 in, CO-OP 5 ft 6 in wide",
-     "expect": {"x_len": 1.4288, "y_len": 5.4864, "height": 1.1684}},
-    {"match": "Charging Station", "merge": true, "type": "bump", "name": "CHARGE STATION",
-     "size": [1.9336, 2.4702], "height": 0.2318,
-     "profile": {"along": "x", "reversed": false, "points": [[0.0, 0.0], [0.3572, 0.2318], [1.5764, 0.2318], [1.9336, 0.0]]},
-     "note": "ESTIMATE: modeled as a fixed bump with its top LEVEL; the real top tilts +/-15 deg (high edge 16 in) and the ramps move.",
-     "source": "p23: 8 ft 1 1/4 in wide, 6 ft 4 1/8 in deep; top 9 1/8 in when level; pivoting surface 4 ft deep",
-     "expect": {"x_len": 1.9336, "y_len": 2.4702}},
-    {"match": "Barrier", "merge": true, "type": "obstacle", "name": "BARRIER", "height": 0.3112,
-     "source": "p22: 7 ft 4 in long; 1 ft 1/4 in tall polycarbonate wall on a 1/4 in base",
-     "expect": {"x_len": 2.2352}},
-    {"match": "Double Substation", "merge": true, "type": "obstacle", "name": "DOUBLE SUBSTATION",
-     "source": "p30: 6 ft 6 in tall, 8 ft wide, extends 1 ft 2 in into the FIELD",
-     "expect": {"x_len": 0.3556, "y_len": 2.4384, "height": 1.9812}},
-    {"match": "Single Substation", "drop": true,
-     "note": "p28-29: in line with the guardrail, its FIELD-facing wall 3 1/8 in behind it: outside the FIELD"},
-    {"match": "FE-00307", "drop": true,
-     "note": "guardrail gate hardware at the field edge (part of the wall)"}
+    {
+      "match": "Grid \\(GE-23000\\)",
+      "merge": true,
+      "type": "obstacle",
+      "name": "GRID",
+      "height": 1.1684,
+      "source": "p26: 3 ft 10 in tall, 4 ft 8 1/4 in deep; outer GRIDS 6 ft 3 in, CO-OP 5 ft 6 in wide",
+      "expect": {
+        "x_len": 1.4288,
+        "y_len": 5.4864,
+        "height": 1.1684
+      }
+    },
+    {
+      "match": "Charging Station",
+      "merge": true,
+      "type": "bump",
+      "name": "CHARGE STATION",
+      "size": [
+        1.9336,
+        2.4702
+      ],
+      "height": 0.2318,
+      "profile": {
+        "along": "x",
+        "reversed": false,
+        "points": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.3572,
+            0.2318
+          ],
+          [
+            1.5764,
+            0.2318
+          ],
+          [
+            1.9336,
+            0.0
+          ]
+        ]
+      },
+      "note": "ESTIMATE: the motion profile treats it as a fixed bump with its top LEVEL; in playback the top tips up to 15 deg toward the robot and sways back (drawing only).",
+      "source": "p23: 8 ft 1 1/4 in wide, 6 ft 4 1/8 in deep; top 9 1/8 in when level; pivoting surface 4 ft deep",
+      "expect": {
+        "x_len": 1.9336,
+        "y_len": 2.4702
+      },
+      "tilt": {
+        "axis": "y",
+        "max_deg": 15,
+        "pivot_z": 0.12
+      }
+    },
+    {
+      "match": "Barrier",
+      "merge": true,
+      "type": "obstacle",
+      "name": "BARRIER",
+      "height": 0.3112,
+      "source": "p22: 7 ft 4 in long; 1 ft 1/4 in tall polycarbonate wall on a 1/4 in base",
+      "expect": {
+        "x_len": 2.2352
+      }
+    },
+    {
+      "match": "Double Substation",
+      "merge": true,
+      "type": "obstacle",
+      "name": "DOUBLE SUBSTATION",
+      "source": "p30: 6 ft 6 in tall, 8 ft wide, extends 1 ft 2 in into the FIELD",
+      "expect": {
+        "x_len": 0.3556,
+        "y_len": 2.4384,
+        "height": 1.9812
+      }
+    },
+    {
+      "match": "Single Substation",
+      "drop": true,
+      "note": "p28-29: in line with the guardrail, its FIELD-facing wall 3 1/8 in behind it: outside the FIELD"
+    },
+    {
+      "match": "FE-00307",
+      "drop": true,
+      "note": "guardrail gate hardware at the field edge (part of the wall)"
+    }
   ],
   "add": []
 }

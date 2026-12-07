@@ -3,6 +3,17 @@
 Rehearsed on 2023 CHARGED UP, 2024 CRESCENDO and 2025 REEFSCAPE (2026-12-06); the importer was
 first checked on 2026 against the hand-built field.
 
+## Kickoff day: what to say to Claude
+
+1. "Read the 2027 game manual" (drop the PDF in `rules/past/` or give the link). Claude uses the
+   `field-import` skill (`.claude/skills/field-import/SKILL.md`) and the `rules-extraction` skill.
+2. "Here is the field GLB: <path>" (Onshape export, settings below).
+3. Look at the screenshots Claude shows and tell it what robots could really do in this game.
+
+Onshape GLB export settings: file name `field_<year>`; format GLB; "Y axis up" unchecked;
+resolution custom: distance tolerance 0.001 m, angular tolerance 10°, maximum chord 0.5 m;
+compress unchecked; one file (not unique parts); export the main full-field assembly.
+
 ## Rehearsal timings
 
 | Step | 2023 | 2024 | 2025 |
@@ -70,6 +81,10 @@ Open `http://localhost:8000/?season=<year>`, turn on Gray areas, and compare wit
 - Never `merge` separate pieces (2025 BARGE supports): the merged outline blocked the whole
   center line. The report now flags it.
 - Check manual numbers mean what you think: a hexagon's size is across the flats (2025 REEF).
+- Hanging parts on chains (2025 CAGES) swing aside: `"type": "climb", "hanging": true` (drawn,
+  never blocking). Open trusses (2024 STAGE): `"open": true`. Tilting platforms (2023 CHARGE
+  STATION): `"tilt"`, drawing only. Ask the team: they know what robots really did.
+- Restart the server after Python changes, or the page shows old results.
 - Things the importer can't know: climbs, zones, tilting or moving parts (2023 CHARGE STATION is
   modeled as a fixed bump, marked ESTIMATE), game-dependent positions (2025 CAGE depth).
 

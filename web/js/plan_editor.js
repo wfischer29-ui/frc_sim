@@ -81,7 +81,8 @@ export class PlanEditor {
 
   async start() {
     const list = await this.fetchList();
-    const wanted = localStorage.getItem(LAST_PLAN_KEY);
+    // Link option ?plan=NAME opens that plan; otherwise the last one used.
+    const wanted = new URLSearchParams(location.search).get('plan') ?? localStorage.getItem(LAST_PLAN_KEY);
     const name = list.find((p) => p.name === wanted)?.name ?? list[0]?.name;
     if (name) await this.open(name);
     else await this.create('My plan');

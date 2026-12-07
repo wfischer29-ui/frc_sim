@@ -1164,7 +1164,12 @@
      ]
     ]
    },
-   "note": "ESTIMATE: modeled as a fixed bump with its top LEVEL; the real top tilts +/-15 deg (high edge 16 in) and the ramps move."
+   "note": "ESTIMATE: the motion profile treats it as a fixed bump with its top LEVEL; in playback the top tips up to 15 deg toward the robot and sways back (drawing only).",
+   "tilt": {
+    "axis": "y",
+    "max_deg": 15,
+    "pivot_z": 0.12
+   }
   },
   {
    "id": "red_charge_station_bump_1",
@@ -1216,7 +1221,12 @@
      ]
     ]
    },
-   "note": "ESTIMATE: modeled as a fixed bump with its top LEVEL; the real top tilts +/-15 deg (high edge 16 in) and the ramps move."
+   "note": "ESTIMATE: the motion profile treats it as a fixed bump with its top LEVEL; in playback the top tips up to 15 deg toward the robot and sways back (drawing only).",
+   "tilt": {
+    "axis": "y",
+    "max_deg": 15,
+    "pivot_z": 0.12
+   }
   },
   {
    "id": "red_barrier_1",

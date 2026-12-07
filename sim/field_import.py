@@ -316,6 +316,21 @@ def import_field(path, *, season: int, game: str, length: float, width: float, r
     return field, {"notes": notes, "groups": report_groups}
 
 
+def _selected(e: dict, select) -> bool:
+    """Optional rule filter inside one assembly: {"types": [...], "max_size": m, "clearance_max": m}."""
+    if not select:
+        return True
+    if "types" in select and e["type"] not in select["types"]:
+        return False
+    xs = [p[0] for p in e["shape"]["polygon"]]
+    ys = [p[1] for p in e["shape"]["polygon"]]
+    if "max_size" in select and max(max(xs) - min(xs), max(ys) - min(ys)) > select["max_size"]:
+        return False
+    if "clearance_max" in select and e.get("clearance", 0.0) > select["clearance_max"]:
+        return False
+    return True
+
+
 def _set_alliance(e: dict, how, length: float) -> None:
     if how is None:
         return
@@ -418,6 +433,8 @@ def _area(poly):
 #                  | {"match": ..., "merge": true,               -> one element per assembly
 #                     ("merge": "passage" merges only that type; clearance = the lowest)
 #                     "alliance": "opposite" | "red" | "blue" | "none" (default: the end it's at)
+#                     "select": {"types", "max_size", "clearance_max"} -> only some elements of it
+#                     "z_base", "hanging", "open", "tilt"           -> element flags (sim/field.py)
 #                     "type", "name", "height", "clearance", "profile", "note", "source",
 #                     "size": [x_len, y_len],                    -> rectangle of this size at the CAD center
 #                     "expect": {"x_len", "y_len", "height", "clearance", "from_wall"}}
@@ -441,10 +458,10 @@ def apply_review(field: dict, review: dict) -> list[str]:
             checks.append(f"WARNING: review rule {rule['match']!r} matched no CAD assembly")
             continue
         for source in sources:
-            mine = [e for e in elements if e["source"] == source]
+            mine = [e for e in elements if e["source"] == source and _selected(e, rule.get("select"))]
             only = None
             if rule.get("drop"):
-                elements[:] = [e for e in elements if e["source"] != source]
+                elements[:] = [e for e in elements if e not in mine]
                 continue
             if rule.get("merge"):
                 only = rule["merge"] if isinstance(rule["merge"], str) else None
@@ -488,9 +505,11 @@ def apply_review(field: dict, review: dict) -> list[str]:
                     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
                     lx, ly = rule["size"]
                     e["shape"]["polygon"] = _rect(cx - lx / 2, cy - ly / 2, cx + lx / 2, cy + ly / 2)
-                for key in ("type", "name", "height", "clearance", "profile", "note"):
+                for key in ("type", "name", "height", "clearance", "profile", "note", "z_base", "hanging", "open", "tilt"):
                     if key in rule:
                         e[key] = rule[key]
+                if e["type"] == "climb" and "clearance" in e:
+                    e.setdefault("z_base", e.pop("clearance"))  # a climb part above the floor starts there
                 _set_alliance(e, rule.get("alliance"), field["size"]["length"])
                 if "source" in rule:
                     e["source"] = f"{source}; {rule['source']}"
