@@ -5,8 +5,8 @@ CAD: `cad/2023/field_2023.glb`. Size 16.5418 x 8.0137 m.
 ## How the CAD was placed
 
 - field center = middle of the perimeter assembly
-- blue parts average x 11.83 m, red 4.71 m before turning: turned 180 degrees so blue is at x = 0
-- floor (top of the carpet) at z = 0.005 m in the CAD
+- blue assemblies average x 12.18 m (5), red 4.35 m (5) before turning: turned 180 degrees so blue is at x = 0
+- floor (largest level surface, 220 m² of triangles) at z = 0.005 m in the CAD
 - scoring table at y = -1.87 m: OK (y = 0 side)
 
 ## Review file: CAD vs manual
@@ -36,15 +36,15 @@ CAD: `cad/2023/field_2023.glb`. Size 16.5418 x 8.0137 m.
 | --- | --- | --- |
 | Barrier (GE-23400) <1> | element | red_barrier_ge_23400_1, red_barrier_ge_23400_bump_1, red_barrier_ge_23400_bump_2, red_barrier_ge_23400_bump_3 (flat parts 0.25 m², ignored) |
 | Barrier (GE-23410) <1> | element | blue_barrier_ge_23410_1, blue_barrier_ge_23410_bump_1, blue_barrier_ge_23410_bump_2, blue_barrier_ge_23410_bump_3 (flat parts 0.25 m², ignored) |
-| Blue Grid (GE-23000) <1> | element | blue_blue_grid_ge_23000_1, blue_blue_grid_ge_23000_2, blue_blue_grid_ge_23000_3, blue_blue_grid_ge_23000_4, blue_blue_grid_ge_23000_5, blue_blue_grid_ge_23000_6 (+44) |
+| Blue Grid (GE-23000) <1> | element | blue_blue_grid_ge_23000_1, blue_blue_grid_ge_23000_2, blue_blue_grid_ge_23000_3, blue_blue_grid_ge_23000_4, blue_blue_grid_ge_23000_5, blue_blue_grid_ge_23000_6 (+7) |
 | Blue Grid Front Tape <1> | tape | blue_grid_front_tape_1, blue_grid_front_tape_2 |
 | Blue Scoring Zone Tape Line <1> | tape | blue_scoring_zone_tape_line_1, blue_scoring_zone_tape_line_2, blue_scoring_zone_tape_line_3, blue_scoring_zone_tape_line_4 |
 | Blue Single Substation (GE-23200) <1> | element | red_blue_single_substation_ge_23200_passage_1 |
 | Blue Staged Game Pieces <1> | skip | - |
-| Charging Station (GE-23300) <1> | element | blue_charging_station_ge_23300_1, , , , ,  (+14) (flat parts 0.37 m², ignored) |
-| Charging Station (GE-23300) <2> | element | red_charging_station_ge_23300_1, red_charging_station_ge_23300_passage_1, , , , red_charging_station_ge_23300_passage_2 (+18) (flat parts 0.1 m², ignored) |
-| Double Substation (GE-23100) <1> | element | blue_double_substation_ge_23100_1, blue_double_substation_ge_23100_passage_1, , , , blue_double_substation_ge_23100_passage_2 (+10) |
-| Double Substation (GE-23100) <2> | element | red_double_substation_ge_23100_1, , , , , red_double_substation_ge_23100_passage_1 (+6) |
+| Charging Station (GE-23300) <1> | element | blue_charging_station_ge_23300_1, blue_charging_station_ge_23300_bump_1, blue_charging_station_ge_23300_bump_2 (flat parts 0.37 m², ignored) |
+| Charging Station (GE-23300) <2> | element | red_charging_station_ge_23300_1, red_charging_station_ge_23300_bump_1, red_charging_station_ge_23300_bump_2, red_charging_station_ge_23300_passage_1, red_charging_station_ge_23300_passage_2, red_charging_station_ge_23300_passage_3 (+1) (flat parts 0.1 m², ignored) |
+| Double Substation (GE-23100) <1> | element | blue_double_substation_ge_23100_1, blue_double_substation_ge_23100_bump_1, blue_double_substation_ge_23100_bump_2, blue_double_substation_ge_23100_passage_1, blue_double_substation_ge_23100_passage_2, blue_double_substation_ge_23100_passage_3 (+2) |
+| Double Substation (GE-23100) <2> | element | red_double_substation_ge_23100_1, red_double_substation_ge_23100_bump_1, red_double_substation_ge_23100_bump_2, red_double_substation_ge_23100_passage_1, red_double_substation_ge_23100_passage_2, red_double_substation_ge_23100_passage_3 (+1) |
 | Driver Station Wall (FE-2023-03) <1> | perimeter | - |
 | Driver Station Wall (FE-2023-03) <2> | perimeter | - |
 | FE-00300 (1) <1> | element | - (flat parts 0.26 m², ignored) |
@@ -52,11 +52,11 @@ CAD: `cad/2023/field_2023.glb`. Size 16.5418 x 8.0137 m.
 | GE-23500 (1) <1> | element | - (flat parts 0.09 m², ignored) |
 | GE-23500 <1> | element | - (flat parts 0.09 m², ignored) |
 | Loading Station Zone Tape Line <1> | tape | loading_station_zone_tape_line_1, loading_station_zone_tape_line_2, loading_station_zone_tape_line_3, loading_station_zone_tape_line_4 |
-| Red Grid (GE-23000) <1> | element | red_red_grid_ge_23000_1, red_red_grid_ge_23000_2, red_red_grid_ge_23000_3, red_red_grid_ge_23000_4, red_red_grid_ge_23000_5, red_red_grid_ge_23000_6 (+43) (flat parts 0.01 m², ignored) |
+| Red Grid (GE-23000) <1> | element | red_red_grid_ge_23000_1, red_red_grid_ge_23000_2, red_red_grid_ge_23000_3, red_red_grid_ge_23000_4, red_red_grid_ge_23000_5, red_red_grid_ge_23000_6 (+5) (flat parts 0.01 m², ignored) |
 | Red Grid Front Tape <1> | tape | red_grid_front_tape_1, red_grid_front_tape_2 |
 | Red Loading Station Zone Tape Line <1> | tape | red_loading_station_zone_tape_line_1, red_loading_station_zone_tape_line_2, red_loading_station_zone_tape_line_3, red_loading_station_zone_tape_line_4 |
 | Red Scoring Zone Tape Line <1> | tape | red_scoring_zone_tape_line_1, red_scoring_zone_tape_line_2, red_scoring_zone_tape_line_3, red_scoring_zone_tape_line_4 |
-| Red Single Substation (GE-23270) <1> | element | blue_red_single_substation_ge_23270_passage_1 |
+| Red Single Substation (GE-23270) <1> | element | blue_red_single_substation_ge_23270_passage_1, blue_red_single_substation_ge_23270_passage_2, blue_red_single_substation_ge_23270_passage_3, blue_red_single_substation_ge_23270_passage_4 |
 | Red Stage Gamed Pieces <1> | skip | - |
 | Scoring Table-side Field Wall (FE-2023-02) <1> | perimeter | - |
 | Staging Mark Tape <1> | tape | staging_mark_tape_1, staging_mark_tape_2 |
@@ -93,5 +93,5 @@ type and name (climbs and zones are never detected automatically), then change i
 | red_charge_station_bump_1 | bump | 0.2318 |  | ESTIMATE: modeled as a fixed bump with its top LEVEL; the real top tilts +/-15 deg (high edge 16 in) and the ramps move. |
 | red_barrier_1 | obstacle | 0.3112 |  |  |
 | blue_barrier_1 | obstacle | 0.3112 |  |  |
-| blue_double_substation_1 | obstacle | 1.9838 |  |  |
-| red_double_substation_1 | obstacle | 1.9838 |  |  |
+| blue_double_substation_1 | obstacle | 1.9836 |  |  |
+| red_double_substation_1 | obstacle | 1.9836 |  |  |

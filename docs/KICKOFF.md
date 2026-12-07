@@ -1,7 +1,17 @@
 # Kickoff runbook: a new field in about an hour
 
-Draft from the Phase 2 rehearsal (2023 CHARGED UP as the practice game; the importer was first
-checked on 2026 against the hand-built field). Write down how long each step really took.
+Rehearsed on 2023 CHARGED UP, 2024 CRESCENDO and 2025 REEFSCAPE (2026-12-06); the importer was
+first checked on 2026 against the hand-built field.
+
+## Rehearsal timings
+
+| Step | 2023 | 2024 | 2025 |
+| --- | --- | --- | --- |
+| Onshape GLB export (you) | a few min | a few min | a few min |
+| Import (computer) | 36 s (32 M triangles) | 16 s | 23 s |
+| Review file written (Claude, manual open) | ~25 min (first time, new tooling) | ~30 min | ~20 min |
+
+Kickoff day target: about 30 minutes from GLB to a reviewed field.
 
 ## 1. Download (10 min)
 
@@ -27,7 +37,17 @@ It writes `seasons/<year>/field.json` (every element marked `review: auto`) and
 `seasons/<year>/import_report.md`. Read the report's first section: blue must be at x = 0 and the
 scoring table on the y = 0 side.
 
-## 4. Review (30–40 min)
+## 4. Review (20–30 min): write `seasons/<year>/field_review.json`
+
+Decisions go in the review file, never into field.json by hand: the importer applies the review
+file every time, so importing again (a CAD update, an importer fix) keeps every decision. One rule
+per CAD assembly (`match` is a regex on its name): `merge`, `type`, `name`, `height`,
+`clearance`, `size`, `profile`, `alliance`, `note`, `source` (manual page), `expect` (manual
+numbers to check: `x_len`, `y_len`, `height`, `clearance`, `from_wall`), or `drop`. Format at
+the bottom of `sim/field_import.py`; examples in `seasons/2023`, `2024`, `2025`.
+
+Then re-run the import with `--force` and read the report's "CAD vs manual" lines: **DIFF**
+means look again, **CHECK merged** means a merge probably joined separate pieces.
 
 Open `http://localhost:8000/?season=<year>`, turn on Gray areas, and compare with the drawings:
 - Each obstacle in the right place and size (the report flags shapes that are mostly empty).
@@ -37,6 +57,21 @@ Open `http://localhost:8000/?season=<year>`, turn on Gray areas, and compare wit
   from the manual; rename elements to the manual's words (HUB, TRENCH, ...).
 - A field that isn't a rectangle (e.g. angled corners): add `perimeter.boundary`.
 - When an element is checked, change `review: auto` to `review: checked`.
+
+## Lessons from the rehearsal (what went wrong, so it won't on kickoff day)
+
+- CAD trees differ every year: extra wrapper assemblies (2023), carpet + scoring table + tape in
+  one assembly (2024), robots left in the CAD (2024). The importer now handles all of these.
+- The floor is found as the largest level surface (2024 put the scoring table top in the "carpet").
+- Red/blue end: each one-color assembly votes; mixed ones (2025 BARGE) don't.
+- Passages are split by clearance (2024 STAGE: legs 0.45 m, core 0.71 m = manual 0.708 m).
+- Elements at one end can belong to the other alliance (2023 SINGLE SUBSTATION, 2024 SOURCE):
+  `"alliance": "opposite"`.
+- Never `merge` separate pieces (2025 BARGE supports): the merged outline blocked the whole
+  center line. The report now flags it.
+- Check manual numbers mean what you think: a hexagon's size is across the flats (2025 REEF).
+- Things the importer can't know: climbs, zones, tilting or moving parts (2023 CHARGE STATION is
+  modeled as a fixed bump, marked ESTIMATE), game-dependent positions (2025 CAGE depth).
 
 ## 5. Rules (a few hours, later)
 

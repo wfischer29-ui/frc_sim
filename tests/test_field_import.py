@@ -106,3 +106,28 @@ def test_2026_import_matches_hand_built_field():
     assert (a & b).sum() / a.sum() > 0.95
     trench = [e for e in field["elements"] if e["type"] == "passage" and "Trench" in e["name"]]
     assert trench and all(e["clearance"] == pytest.approx(0.5651, abs=0.005) for e in trench)
+
+
+def test_review_file_decisions(tiny_field):
+    from sim.field_import import apply_review
+
+    field, _ = import_field(tiny_field, season=2099, game="TEST", length=L, width=W)
+    checks = apply_review(field, {"assemblies": [
+        {"match": "Blue Block", "merge": True, "name": "TOWER", "alliance": "opposite",
+         "expect": {"x_len": 1.0, "height": 1.5, "from_wall": 2.0}},
+        {"match": "Red Arch", "merge": "passage", "name": "ARCH", "clearance": 0.61, "expect": {"clearance": 0.6}},
+        {"match": "Ramp", "drop": True},
+        {"match": "Nothing like this", "drop": True},
+    ], "add": [{"id": "z", "type": "zone", "name": "ZONE", "shape": {"polygon": [[0, 0], [1, 0], [1, 1]]}}]})
+    assert validate_field(field) == []
+    names = {e["name"] for e in field["elements"]}
+    assert "Ramp" not in names and {"TOWER", "ARCH", "ZONE"} <= names
+    tower = next(e for e in field["elements"] if e["name"] == "TOWER")
+    assert tower["alliance"] == "red" and tower["review"] == "checked"  # blue end, opponent's element
+    arch = [e for e in field["elements"] if e["name"] == "ARCH"]
+    assert {e["type"] for e in arch} == {"passage", "obstacle"}  # legs stay obstacles, renamed
+    assert next(e for e in arch if e["type"] == "passage")["clearance"] == 0.61
+    assert any(c.startswith("OK") and "x_len" in c for c in checks)
+    assert any(c.startswith("DIFF") and "height" in c for c in checks)  # 1.2 m vs 1.5 m
+    assert any(c.startswith("OK") and "clearance" in c for c in checks)
+    assert any("matched no CAD assembly" in c for c in checks)

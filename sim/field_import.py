@@ -43,7 +43,7 @@ TAPE_MAX_M2 = 20.0   # a "tape" piece bigger than this is the carpet
 
 DEFAULT_RULES = {
     "perimeter": r"perimeter|guardrail|border|alliance wall|driver station|field wall",
-    "skip": r"carpet|drivetrain|robot|scoring table(?![- ]side)|field management|fuel|cargo|cone|cube|note|coral|algae|ball|game piece|staged|gamed pieces|seaming",
+    "skip": r"carpet|drivetrain|robot|scoring table(?![- ]side)|field management|fuel|cargo|cone|cube|note|coral(?! station)|algae|ball|game piece|staged|coral holder|gamed pieces|seaming",
     "tape": r"tape",
 }
 
@@ -141,20 +141,26 @@ def field_transform(groups: dict, length: float, width: float) -> tuple:
             x, y = -x, -y
         return np.stack([x + length / 2, y + width / 2, p[..., 2] - lo[2] * 0], axis=-1)
 
-    # Which end is blue? Average x of blue-colored and red-colored parts.
+    # Which end is blue? Each assembly that is clearly one alliance color (90% of its red/blue
+    # triangles) votes once with its average x; assemblies with both colors (2025 BARGE, tape) don't.
     side = {"blue": [], "red": []}
     for g in groups.values():
         if g["role"] == "skip":
             continue
+        count = {"blue": 0, "red": 0}
         for inst in g["instances"]:
             kind = _color_kind(inst["color"])
-            if kind and len(inst["tris"]):
-                side[kind].append(turn(inst["tris"].reshape(-1, 3), False)[:, 0].mean())
+            if kind:
+                count[kind] += len(inst["tris"])
+        total = count["blue"] + count["red"]
+        for kind in ("blue", "red"):
+            if total and count[kind] >= 0.9 * total:
+                side[kind].append(turn(g["tris"].reshape(-1, 3), False)[:, 0].mean())
     blue = np.mean(side["blue"]) if side["blue"] else None
     red = np.mean(side["red"]) if side["red"] else None
     if blue is not None and red is not None:
         flip = blue > red
-        notes.append(f"blue parts average x {blue:.2f} m, red {red:.2f} m before turning: "
+        notes.append(f"blue assemblies average x {blue:.2f} m ({len(side['blue'])}), red {red:.2f} m ({len(side['red'])}) before turning: "
                      + ("turned 180 degrees so blue is at x = 0" if flip else "already blue at x = 0"))
     else:
         flip = False
@@ -420,6 +426,7 @@ def _area(poly):
 #    "add": [ full elements, e.g. zones from the manual ]}
 # Every element a rule touches becomes review: "checked"; the rest stay "auto".
 
+MERGE_MIN_FILL = 0.25  # below this, merging probably joined separate pieces
 EXPECT_TOLERANCE_M = 2 * CELL_M + 0.01  # the grid can add up to one cell on each side
 
 
@@ -451,6 +458,11 @@ def apply_review(field: dict, review: dict) -> list[str]:
                     "source": source, "review": "checked",
                     "shape": {"polygon": [list(p) for p in convex_hull(corners)]},
                 }
+                parts_area = sum(_area(e["shape"]["polygon"]) for e in solid)
+                hull_area = _area(merged["shape"]["polygon"])
+                if hull_area > 0 and parts_area / hull_area < MERGE_MIN_FILL:
+                    checks.append(f"CHECK merged {merged['name']} ({source.removeprefix('CAD: ')}): the parts fill only "
+                                  f"{parts_area / hull_area:.0%} of the merged outline; separate pieces may have been joined")
                 if merged["type"] == "passage":
                     merged["clearance"] = min(e.get("clearance", merged["height"]) for e in solid)
                 elements[:] = [e for e in elements if e not in solid]

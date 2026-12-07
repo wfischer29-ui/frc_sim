@@ -245,7 +245,7 @@ sessions.
 - Simple 2026 field from a hand-made field file; **2D ⇄ 3D toggle**.
 - **Done when:** you can toggle views and orbit in 3D, and a teammate can start it from the README.
 
-### Phase 2 — Real field from CAD ★ (2 sessions) — kickoff rehearsal — in progress: importer built and checked on 2026; 2023 rehearsal next
+### Phase 2 — Real field from CAD ★ (2 sessions) — kickoff rehearsal — rehearsed on 2023, 2024, 2025 (2026-12-06); left: the site's Kickoff page, 2026 CAD differences
 - `import_field` from GLB (Onshape export; STEP would need an extra library). Checked on 2026:
   matches the hand-built field (>95% of blocked area, TRENCH clearance to 1 mm). Rehearsal game: 2023.
 - Walls, obstacles, bump, trench, climb structure detected and reviewed in the overlay.

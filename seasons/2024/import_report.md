@@ -5,7 +5,7 @@ CAD: `cad/2024/field_2024.glb`. Size 16.5418 x 8.2105 m.
 ## How the CAD was placed
 
 - field center = middle of the perimeter assembly
-- blue parts average x 11.55 m, red 4.33 m before turning: turned 180 degrees so blue is at x = 0
+- blue assemblies average x 14.43 m (3), red 2.11 m (3) before turning: turned 180 degrees so blue is at x = 0
 - floor (largest level surface, 226 m² of triangles) at z = 0.005 m in the CAD
 - scoring table at y = -1.77 m: OK (y = 0 side)
 

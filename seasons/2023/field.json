@@ -1296,7 +1296,7 @@
    "id": "blue_double_substation_1",
    "name": "DOUBLE SUBSTATION",
    "type": "obstacle",
-   "height": 1.9838,
+   "height": 1.9836,
    "alliance": "blue",
    "source": "CAD: Double Substation (GE-23100) <1>; p30: 6 ft 6 in tall, 8 ft wide, extends 1 ft 2 in into the FIELD",
    "review": "checked",
@@ -1337,7 +1337,7 @@
    "id": "red_double_substation_1",
    "name": "DOUBLE SUBSTATION",
    "type": "obstacle",
-   "height": 1.9838,
+   "height": 1.9836,
    "alliance": "red",
    "source": "CAD: Double Substation (GE-23100) <2>; p30: 6 ft 6 in tall, 8 ft wide, extends 1 ft 2 in into the FIELD",
    "review": "checked",
@@ -1357,6 +1357,10 @@
      ],
      [
       16.5418,
+      7.96
+     ],
+     [
+      16.52,
       8.0
      ],
      [

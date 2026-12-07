@@ -70,7 +70,9 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   script, not the JSON.
 - Field import (Phase 2): `tools/import_field.py` → `sim/field_import.py` (grid of lowest/highest
   surface per CAD assembly → obstacle / passage / bump drafts) using `sim/glb.py` (plain GLB reader).
-  Runbook: `docs/KICKOFF.md`. `blocked_map` compares two field files.
+  Review decisions live in `seasons/<year>/field_review.json` (re-applied on every import; never
+  hand-edit an imported field.json). Runbook: `docs/KICKOFF.md`. `blocked_map` compares two field files.
+- Seasons 2023–2025 are imported from CAD (`tools/import_field.py`); 2026 is hand-built.
 - Field coordinates: origin at the blue alliance wall / scoring-table guardrail corner, +x toward
   red, +y away from the scoring table (FIRST AprilTag drawing convention).
 - Layout follows the user's sketch: `docs/LAYOUT.md`.
