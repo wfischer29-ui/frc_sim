@@ -42,7 +42,8 @@ let nextId = 1;
 const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
 export class PlanEditor {
-  constructor(fieldView, { getSeason, onStatus, onAnalysis, onPlanList, onSaveState, onChange, onGrayHeading }) {
+  constructor(fieldView, { getSeason, onStatus, onAnalysis, onPlanList, onSaveState, onChange, onGrayHeading, onPlanSeason }) {
+    this.onPlanSeason = onPlanSeason ?? (() => {});
     this.onGrayHeading = onGrayHeading ?? (() => {});
     this.view = fieldView;
     this.getSeason = getSeason;
@@ -113,6 +114,8 @@ export class PlanEditor {
     this.selection = null;
     this.drawing = null;
     this.analysis = [];
+    // A plan belongs to the season it was drawn on: show that field.
+    if (plan.season != null && String(plan.season) !== this.getSeason()) this.onPlanSeason(String(plan.season));
     this.redraw();
     this.scheduleAnalyze(0);
     this.fetchList();
@@ -472,7 +475,7 @@ export class PlanEditor {
         this.commit(() => this.plan.zones.push({
           id: newId('z'), type: 'defense', polygon: drawing.points, speed_cap_fraction: 0.6, delay_s: 0,
         }));
-        this.onStatus('Defense zone added. Robots will drive slower inside it (used by the physics in Phase 5).');
+        this.onStatus('Defense zone added. Robots will drive slower inside it (see the time it costs in Charts & data).');
       } else this.onStatus('Zone cancelled: it needs at least 3 corners.');
     }
     this.redraw();

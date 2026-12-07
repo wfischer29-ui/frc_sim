@@ -126,7 +126,7 @@ export class Playback {
     this.group.rotation.z = (heading * Math.PI) / 180;
     const u = units();
     const speed = u.speed.unit === 'm/s' ? `${v.toFixed(2)} m/s` : `${(v * 3.28084).toFixed(1)} ft/s`;
-    const what = { accel: 'speeding up', brake: 'braking', cruise: `held back by ${LIMIT_TEXT[a.limit] ?? a.limit}` }[a.phase] ?? '';
+    const what = a.limit === 'start' ? 'starting' : { accel: 'speeding up', brake: 'braking', cruise: `held back by ${LIMIT_TEXT[a.limit] ?? a.limit}` }[a.phase] ?? '';
     this.el.time.textContent = `${this.time.toFixed(2)} / ${total.toFixed(2)} s`;
     const laps = samples.at(-1).lap;
     const lap = laps != null ? `lap ${a.lap + 1} of ${laps + 1} · ` : '';

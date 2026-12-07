@@ -30,6 +30,7 @@ const saveStateEl = document.getElementById('save-state');
 const planInfoEl = document.getElementById('plan-info');
 let toolMessage = TOOLS.select;
 let lastPlanSummary = null;
+let seasonLocked = false;
 
 const editor = new PlanEditor(fieldView, {
   getSeason: () => seasonSelect.value || '2026',
@@ -45,12 +46,22 @@ const editor = new PlanEditor(fieldView, {
     planSelect.replaceChildren(...list.map((p) => new Option(p.name, p.name)));
     if (current) planSelect.value = current;
   },
+  // Opening a plan shows the field it was drawn on (a ?season= link wins while the page starts).
+  onPlanSeason: async (season) => {
+    if (seasonLocked || ![...seasonSelect.options].some((o) => o.value === season)) return;
+    seasonSelect.value = season;
+    await loadSeason(season);
+    editor.redraw();
+    editor.scheduleAnalyze();
+    editor.markGrayStale();
+  },
   onSaveState: (text) => {
     saveStateEl.textContent = text;
     saveStateEl.classList.toggle('error', text.startsWith('Not saved'));
   },
 });
 fieldView.controls2d.addEventListener('change', () => editor.redraw()); // handles keep their size on screen
+
 const playback = new Playback(fieldView, editor, {
   bar: document.getElementById('play-bar'),
   play: document.getElementById('play-button'),
@@ -239,6 +250,10 @@ async function start() {
   button3d.addEventListener('click', () => setView('3d'));
   seasonSelect.addEventListener('change', async () => {
     await loadSeason(seasonSelect.value);
+    if (editor.plan) {
+      editor.plan.season = Number(seasonSelect.value); // the plan now belongs to this season
+      editor.scheduleSave();
+    }
     editor.redraw();
     editor.scheduleAnalyze();
     editor.markGrayStale();
@@ -254,8 +269,10 @@ async function start() {
     // Link option ?season=2023 opens that season's field (newest otherwise).
     const linkedSeason = new URLSearchParams(location.search).get('season');
     if (seasons.includes(linkedSeason)) seasonSelect.value = linkedSeason;
+    seasonLocked = seasons.includes(linkedSeason);
     await loadSeason(seasonSelect.value);
     await editor.start().catch((err) => setStatus(`Could not load plans: ${err.message}`));
+    seasonLocked = false;
     if (new URLSearchParams(location.search).get('gray') === '1') document.getElementById('gray-toggle').click();
     // Optional: open straight into 3D with ?view=3d
     // Optional link options: ?view=3d  and  ?view=3d&look=x,y,distance[,azimuth,tilt]

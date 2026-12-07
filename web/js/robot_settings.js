@@ -109,7 +109,7 @@ export class RobotSettings {
     this.row(`Center of gravity height (${u.length.unit})`, cg, null,
       s.cg_height_in == null ? 'Estimate from the profile; type a CAD value to override' : 'Your value');
     this.row(`Robot height (${u.length.unit})`, len('robot_height_in'), null,
-      `Decides what it fits under (2026 TRENCH: ${tidy(u.length.fromIn(22.25), 2)} ${u.length.unit})`);
+      'Decides which overhangs it can drive under (for example the 2026 TRENCH)');
 
     // Advanced settings, folded away by default.
     const advanced = document.createElement('details');

@@ -47,11 +47,14 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   display: grid; grid-template-columns: 1fr 6px var(--side-width);
 }
 
-.field-window { position: relative; min-width: 0; display: flex; }
+/* Column: the field canvas fills what is left above the Play bar; the bottom strip holds the
+   status and help text, so nothing floats over the field on small laptops. */
+.field-window { position: relative; min-width: 0; display: flex; flex-direction: column; padding-bottom: 52px; }
+.field-window > .field-canvas { min-height: 0; }
 /* Floating tool bar across the top of the field, as in the layout sketch. */
 /* Toolbar and legend stack in one column, so a wrapped toolbar pushes the legend down. */
 .field-top {
-  position: absolute; top: 10px; left: 8px; right: 8px; z-index: 2;
+  position: relative; margin: 10px 8px 6px; z-index: 2;
   display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
 }
 .field-top > * { pointer-events: auto; }
@@ -98,7 +101,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .settings-label { display: flex; flex-direction: column; gap: 2px; }
 .settings-label small { color: var(--muted); font-size: 11px; }
-.settings-row select { min-width: 120px; max-width: 190px; }
+.settings-row select { min-width: 120px; max-width: 230px; }
 .settings-row input[type=number] {
   width: 80px; font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px;
@@ -157,7 +160,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .gray-key i { background: repeating-linear-gradient(45deg, #c9d2df 0 2px, #2a2f38 2px 5px) !important; height: 10px !important; width: 14px; }
 .toolbar kbd { font: 10px/1 ui-monospace, monospace; opacity: 0.6; margin-left: 2px; }
 .play-bar {
-  position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 2;
+  align-self: center; margin: 6px 8px 0; z-index: 2;
   display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 18px;
   background: rgba(27, 32, 41, 0.92); border: 1px solid var(--border); font-size: 12px;
   max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center;
@@ -168,7 +171,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .play-time { font-variant-numeric: tabular-nums; min-width: 96px; }
 .play-readout { color: var(--muted); min-width: 170px; }
 .field-coords {
-  position: absolute; right: 8px; bottom: 40px; padding: 3px 8px; border-radius: 4px; font-size: 11px;
+  position: absolute; right: 8px; bottom: 60px; padding: 3px 8px; border-radius: 4px; font-size: 11px;
   color: var(--muted); background: rgba(18, 21, 27, 0.8); pointer-events: none;
 }
 .field-coords:empty { display: none; }
