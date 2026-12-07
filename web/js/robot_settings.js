@@ -1,8 +1,12 @@
 // Robot settings window: builds the rows from the parts library, keeps the settings in the
 // browser between visits, and calls onChange(settings) whenever something changes.
-// Units in this window are inches and pounds, as teams use them; the server converts to SI.
+// Settings are stored in inches and pounds (what the server takes); the units toggle only
+// changes what is shown and typed. Only settings the user changed are saved, so improved
+// defaults still reach everyone.
 
-const STORAGE_KEY = '5924sim.robot';
+import { onUnitsChange, tidy, units } from './units.js';
+
+const STORAGE_KEY = '5924sim.robot.v2'; // v1 saved every setting, which froze old defaults
 
 export class RobotSettings {
   constructor(container, parts, { onChange }) {
@@ -10,9 +14,12 @@ export class RobotSettings {
     this.parts = parts;
     this.defaults = parts.defaults.robot;
     this.onChange = onChange;
-    this.settings = { ...this.defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') };
+    localStorage.removeItem('5924sim.robot');
+    this.changed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    this.settings = { ...this.defaults, ...this.changed };
     if (!parts.modules[this.settings.module]) this.settings.module = this.defaults.module;
     this.render();
+    onUnitsChange(() => this.render());
   }
 
   get module() {
@@ -21,13 +28,18 @@ export class RobotSettings {
 
   update(patch, { rerender = false } = {}) {
     Object.assign(this.settings, patch);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings));
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === this.defaults[key] || value == null) delete this.changed[key];
+      else this.changed[key] = value;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.changed));
     if (rerender) this.render();
     this.onChange({ ...this.settings });
   }
 
   reset() {
     localStorage.removeItem(STORAGE_KEY);
+    this.changed = {};
     this.settings = { ...this.defaults };
     this.render();
     this.onChange({ ...this.settings });
@@ -41,6 +53,12 @@ export class RobotSettings {
     const motors = this.parts.motors;
     const profiles = this.parts.defaults.height_profiles;
     const why = this.parts.defaults.why ?? {};
+    const u = units();
+    // Inputs for lengths and weights, shown in the chosen units, stored in in / lb.
+    const len = (key, fallback) => number(tidy(u.length.fromIn(s[key] ?? fallback)), u.length.step,
+      (v) => this.update({ [key]: u.length.toIn(v) }));
+    const wt = (key) => number(tidy(u.weight.fromLb(s[key])), u.weight.step,
+      (v) => this.update({ [key]: u.weight.toLb(v) }));
     this.container.replaceChildren();
 
     this.row('Swerve module', select(
@@ -71,25 +89,24 @@ export class RobotSettings {
       (v) => this.update({ motor_mode: v }),
     ));
 
-    this.row('Robot weight (lb)', number(s.robot_weight_lb, 0.5, (v) => this.update({ robot_weight_lb: v })),
+    this.row(`Robot weight (${u.weight.unit})`, wt('robot_weight_lb'),
       null, 'Without bumpers and battery (how the rules measure it)');
 
     const frame = document.createElement('div');
     frame.className = 'pair';
     frame.append(
-      number(s.frame_length_in, 0.25, (v) => this.update({ frame_length_in: v })),
+      len('frame_length_in'),
       Object.assign(document.createElement('span'), { textContent: '×' }),
-      number(s.frame_width_in, 0.25, (v) => this.update({ frame_width_in: v })),
+      len('frame_width_in'),
     );
-    this.row('Frame L × W (in)', frame);
+    this.row(`Frame L × W (${u.length.unit})`, frame);
 
     this.row('Robot height profile', select(
       Object.entries(profiles).map(([id, p]) => [id, p.label]), s.height_profile,
       (v) => this.update({ height_profile: v, cg_height_in: null }, { rerender: true }),
     ));
-    const cg = number(s.cg_height_in ?? profiles[s.height_profile].cg_height_in, 0.25,
-      (v) => this.update({ cg_height_in: v }));
-    this.row('Center of gravity height (in)', cg, null,
+    const cg = len('cg_height_in', profiles[s.height_profile].cg_height_in);
+    this.row(`Center of gravity height (${u.length.unit})`, cg, null,
       s.cg_height_in == null ? 'Estimate from the profile; type a CAD value to override' : 'Your value');
 
     // Advanced settings, folded away by default.
@@ -98,17 +115,19 @@ export class RobotSettings {
     advanced.open = localStorage.getItem('5924sim.advancedOpen') === '1';
     advanced.addEventListener('toggle', () => localStorage.setItem('5924sim.advancedOpen', advanced.open ? '1' : '0'));
     advanced.append(Object.assign(document.createElement('summary'), { textContent: 'Advanced' }));
-    const adv = (label, key, step, extra) =>
-      this.row(label, number(s[key], step, (v) => this.update({ [key]: v })), null, extra ?? why[key], advanced);
-    if (module.custom_wheel) adv('Wheel diameter (in)', 'wheel_diameter_in', 0.125, 'Custom module');
-    adv('Bumper thickness (in)', 'bumper_thickness_in', 0.125);
-    adv('Bumper weight (lb)', 'bumper_weight_lb', 0.5);
-    adv('Battery weight (lb)', 'battery_weight_lb', 0.5);
-    adv('Drive current limit (A)', 'stator_current_limit_a', 5);
-    adv('Wheel grip (μ)', 'wheel_cof', 0.05);
-    adv('Drivetrain efficiency', 'drivetrain_efficiency', 0.01);
-    adv('Top speed efficiency', 'speed_efficiency', 0.01);
-    adv('Wheel inset from frame (in)', 'wheel_inset_in', 0.125);
+    const adv = (label, key, control, extra) => this.row(label, control, null, extra ?? why[key], advanced);
+    const plain = (key, step) => number(s[key], step, (v) => this.update({ [key]: v }));
+    const L = u.length.unit;
+    const W = u.weight.unit;
+    if (module.custom_wheel) adv(`Wheel diameter (${L})`, 'wheel_diameter_in', len('wheel_diameter_in', module.wheel_diameter_in), 'Custom module');
+    adv(`Bumper thickness (${L})`, 'bumper_thickness_in', len('bumper_thickness_in'));
+    adv(`Bumper weight (${W})`, 'bumper_weight_lb', wt('bumper_weight_lb'));
+    adv(`Battery weight (${W})`, 'battery_weight_lb', wt('battery_weight_lb'));
+    adv('Drive current limit (A)', 'stator_current_limit_a', plain('stator_current_limit_a', 5));
+    adv('Wheel grip (μ)', 'wheel_cof', plain('wheel_cof', 0.05));
+    adv('Drivetrain efficiency', 'drivetrain_efficiency', plain('drivetrain_efficiency', 0.01));
+    adv('Top speed efficiency', 'speed_efficiency', plain('speed_efficiency', 0.01));
+    adv(`Wheel inset from frame (${L})`, 'wheel_inset_in', len('wheel_inset_in'));
     const resetButton = Object.assign(document.createElement('button'), { textContent: 'Reset all to defaults' });
     resetButton.className = 'reset';
     resetButton.addEventListener('click', () => this.reset());

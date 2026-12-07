@@ -4,7 +4,7 @@
   "robot": {
     "module": "sds_mk5n",
     "drive_motor": "kraken_x60",
-    "motor_mode": "trapezoidal",
+    "motor_mode": "foc",
     "frame_length_in": 27.0,
     "frame_width_in": 27.0,
     "bumper_thickness_in": 3.25,
@@ -15,8 +15,8 @@
     "cg_height_in": null,
     "stator_current_limit_a": 80,
     "wheel_cof": 1.1,
-    "drivetrain_efficiency": 0.90,
-    "speed_efficiency": 0.90,
+    "drivetrain_efficiency": 0.9,
+    "speed_efficiency": 0.9,
     "wheel_inset_in": 2.75
   },
   "why": {
@@ -29,12 +29,22 @@
     "wheel_cof": "ESTIMATE. Typical FRC tread on carpet is about 1.0-1.2. Calibrate with a push test or robot logs.",
     "drivetrain_efficiency": "ESTIMATE. Fraction of motor torque that reaches the wheel (gear and bearing losses), typically 0.85-0.95.",
     "speed_efficiency": "ESTIMATE. Real top speed as a fraction of theoretical free speed (friction, voltage sag); robots typically reach 80-90%.",
-    "wheel_inset_in": "ESTIMATE. Distance from the frame edge to the wheel's contact point. Replace with your module's CAD."
+    "wheel_inset_in": "ESTIMATE. Distance from the frame edge to the wheel's contact point. Replace with your module's CAD.",
+    "motor_mode": "FOC is the default because 5924 uses it (decided 2026-12-06). FOC needs a Phoenix Pro license; pick Trapezoidal if your team doesn't have one."
   },
   "height_profiles": {
-    "short": {"label": "Short (like 1690 Orbit, 2024)", "cg_height_in": 6.0},
-    "medium": {"label": "Medium (like 1114 Simbotics, 2026)", "cg_height_in": 10.0},
-    "tall": {"label": "Tall / top-heavy (like many 2025 elevator robots)", "cg_height_in": 18.0}
+    "short": {
+      "label": "Short (like 1690 Orbit, 2024)",
+      "cg_height_in": 6.0
+    },
+    "medium": {
+      "label": "Medium (like 1114 Simbotics, 2026)",
+      "cg_height_in": 10.0
+    },
+    "tall": {
+      "label": "Tall / top-heavy (like many 2025 elevator robots)",
+      "cg_height_in": 18.0
+    }
   },
   "height_profiles_note": "ESTIMATES of center-of-gravity height above the carpet, picked to span low to top-heavy robots. Replace with a CAD measurement for a real robot."
 }

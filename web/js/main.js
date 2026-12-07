@@ -4,8 +4,7 @@ import { FieldView } from './field_view.js';
 import { setupLayout } from './layout.js';
 import { RobotSettings } from './robot_settings.js';
 import { renderLimits, renderLimitsError } from './robot_limits_view.js';
-
-const M_TO_IN = 39.3701;
+import { onUnitsChange, setUnitSystem, unitSystem, units } from './units.js';
 
 const statusEl = document.getElementById('field-status');
 const seasonSelect = document.getElementById('season-select');
@@ -25,8 +24,7 @@ function showHover(info) {
     setStatus('Hover over the field to see coordinates.');
     return;
   }
-  const { x, y } = info.point;
-  const where = `x ${x.toFixed(2)} m, y ${y.toFixed(2)} m  (${(x * M_TO_IN).toFixed(1)} in, ${(y * M_TO_IN).toFixed(1)} in)`;
+  const where = units().point(info.point.x, info.point.y);
   const name = info.element ? `${info.element.name ?? info.element.type}  ·  ` : '';
   setStatus(name + where);
 }
@@ -82,6 +80,7 @@ async function loadSeason(season) {
 const limitsEl = document.getElementById('robot-limits');
 let limitsTimer = null;
 let limitsRequest = 0;
+let lastLimits = null;
 
 function requestLimits(settings) {
   clearTimeout(limitsTimer);
@@ -96,7 +95,7 @@ function requestLimits(settings) {
       const body = await response.json();
       if (id !== limitsRequest) return; // a newer change is already on its way
       if (!response.ok) renderLimitsError(limitsEl, body.detail);
-      else renderLimits(limitsEl, body);
+      else renderLimits(limitsEl, (lastLimits = body));
     } catch (err) {
       renderLimitsError(limitsEl, `Could not reach the server: ${err.message}`);
     }
@@ -113,7 +112,26 @@ async function startRobotSettings() {
   }
 }
 
+function setupUnitsToggle() {
+  const buttons = { imperial: document.getElementById('units-imperial'), metric: document.getElementById('units-metric') };
+  const show = (name) => {
+    for (const [key, button] of Object.entries(buttons)) {
+      button.classList.toggle('active', key === name);
+      button.setAttribute('aria-pressed', String(key === name));
+    }
+  };
+  for (const [key, button] of Object.entries(buttons)) button.addEventListener('click', () => setUnitSystem(key));
+  onUnitsChange((name) => {
+    show(name);
+    if (lastLimits) renderLimits(limitsEl, lastLimits);
+  });
+  show(unitSystem());
+}
+
 async function start() {
+  const unitsParam = new URLSearchParams(location.search).get('units');
+  if (unitsParam) setUnitSystem(unitsParam); // ?units=metric or ?units=imperial
+  setupUnitsToggle();
   startRobotSettings();
   button2d.addEventListener('click', () => setView('2d'));
   button3d.addEventListener('click', () => setView('3d'));

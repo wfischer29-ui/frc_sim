@@ -104,7 +104,7 @@ def test_bad_inputs_are_rejected_with_a_message():
 
 def test_default_robot_matches_independent_hand_calculation():
     """Numbers from the physics-expert's hand calculation (docs/VALIDATION.md, Phase 3)."""
-    r = compute_limits({"drive_ratio": 6.03})
+    r = compute_limits({"drive_ratio": 6.03, "motor_mode": "trapezoidal"})
     assert r["mass_kg"] == pytest.approx(64.86, abs=0.01)
     assert r["theoretical_top_speed_m_s"] == pytest.approx(5.293, abs=0.001)
     assert r["top_speed_m_s"] == pytest.approx(4.764, abs=0.001)
@@ -117,10 +117,10 @@ def test_default_robot_matches_independent_hand_calculation():
 def test_sprint_without_weight_transfer_matches_hand_integration():
     # The physics-expert integrated a 5 m sprint with torque falling with speed and no weight
     # transfer: 1.298 s. A near-zero CG height turns weight transfer off here.
-    r = compute_limits({"drive_ratio": 6.03, "cg_height_in": 0.01})
+    r = compute_limits({"drive_ratio": 6.03, "cg_height_in": 0.01, "motor_mode": "trapezoidal"})
     assert r["sprint_5m_s"] == pytest.approx(1.298, abs=0.01)
 
 
 def test_weight_transfer_slows_the_sprint():
-    with_transfer = compute_limits({"drive_ratio": 6.03})["sprint_5m_s"]
+    with_transfer = compute_limits({"drive_ratio": 6.03, "motor_mode": "trapezoidal"})["sprint_5m_s"]
     assert 1.35 < with_transfer < 1.55  # physics-expert's estimate: 1.40-1.50 s

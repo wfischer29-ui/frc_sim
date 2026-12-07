@@ -1,6 +1,7 @@
 // Shows the robot's limits from /api/robot/limits in the Charts & data window.
 
-const M_TO_FT = 3.28084;
+import { units } from './units.js';
+
 const G = 9.80665;
 const LIMIT_LABELS = { motor: 'Motors', traction: 'Wheel grip', tipping: 'Tipping', combined: 'Real max' };
 const LIMITING_TEXT = {
@@ -20,15 +21,17 @@ export function renderLimits(el, result) {
   const top = result.top_speed_m_s;
   const theory = result.theoretical_top_speed_m_s;
   const accel = result.max_accel_m_s2;
+  const u = units();
+  const speed = (v) => `${u.speed.fromMs(v).toFixed(u.speed.unit === 'm/s' ? 2 : 1)} ${u.speed.unit}`;
 
   el.replaceChildren(
     statRow([
-      stat('Top speed', `${(top * M_TO_FT).toFixed(1)} ft/s`, `${top.toFixed(2)} m/s · theoretical ${(theory * M_TO_FT).toFixed(1)} ft/s`),
+      stat('Top speed', speed(top), `theoretical ${speed(theory)}`),
       stat('Max acceleration', `${(accel / G).toFixed(2)} g`,
-        `${(accel * M_TO_FT).toFixed(1)} ft/s² · ${LIMITING_TEXT[result.limiting_factor]}`),
+        `${u.accel.fromMs2(accel).toFixed(1)} ${u.accel.unit} · ${LIMITING_TEXT[result.limiting_factor]}`),
     ]),
     statRow([
-      stat('Robot mass', `${(result.mass_kg / 0.45359237).toFixed(1)} lb`, 'with bumpers and battery'),
+      stat('Robot mass', `${u.mass.fromKg(result.mass_kg).toFixed(1)} ${u.mass.unit}`, 'with bumpers and battery'),
       stat('5 m sprint', `${result.sprint_5m_s.toFixed(2)} s`,
         `95% of top speed after ${result.time_to_95pct_s?.toFixed(2) ?? '—'} s · best case, no battery sag yet`),
     ]),

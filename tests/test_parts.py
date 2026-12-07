@@ -20,3 +20,7 @@ def test_5924_default_is_mk5n_with_x44_steering():
     parts = load_parts()
     assert parts["defaults"]["robot"]["module"] == "sds_mk5n"
     assert parts["modules"]["sds_mk5n"]["default_steer_motor"] == "kraken_x44"
+
+
+def test_default_motor_control_is_foc():
+    assert load_parts()["defaults"]["robot"]["motor_mode"] == "foc"
