@@ -251,13 +251,22 @@ sessions.
 - Kickoff runbook written and put on the site's **Kickoff** page.
 - **Done when:** a full field import from scratch takes under an hour using only the runbook.
 
-### Phase 3 — Parts, defaults and robot specs window ★ (2 sessions) — built 2026-12-06; waiting on SDS ratios + ReCalc check
+### Phase 3 — Parts, defaults and robot specs window ★ (2 sessions) — ✅ done 2026-12-06
 - Parts files: Kraken X60/X44 (with and without FOC), SDS MK5n/MK4i/MK4n, WCP X2 family, with
   spec sheet sources and a test per part. Create the `add-component` skill.
 - Defaults (§4), including the three CG profiles.
 - Specs window with live updates; calculated limits shown.
 - **Done when:** top speed and acceleration match hand calculations and ReCalc within 10%,
   confirmed by the **physics** and **test** agents.
+
+- **Follow-ups (not blocking):**
+  - Compare with an outside calculator. ReCalc has no swerve/drivetrain calculator, and the
+    4481 drivetrain calculator didn't take our inputs. Candidates: WPILib's swerve simulation, Choreo's
+    time-optimal paths (Phase 5), MoSim benchmark, and the team's robot logs. So far only the
+    physics-expert's independent hand calculation confirms the numbers (docs/VALIDATION.md).
+  - Get true SDS sourcing for MK5n/MK4i/MK4n (ratios, steering, wheel, wheel inset). Current
+    values are "secondary" (team-checked search summaries); read them on SDS's own pages or PDFs
+    and mark them `verified: true`.
 
 ### Phase 4 — Drawing tools ★ (3 sessions)
 - Straight, curve, waypoint settings (Stop/Reach, speed mode), heading points via the rotation

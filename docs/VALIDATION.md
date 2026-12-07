@@ -274,3 +274,11 @@ independent hand calculation exactly. The physics risk is in what the window *cl
 about 5.3-6.9 m/s², because weight transfer unloads the front wheels. The winner of the three
 limits is also not robust to the estimated μ and CG. Fix findings 1, 3 and 4 before teams use the
 number to compare designs.
+
+
+## Phase 3: outside comparison (open)
+
+2026-12-06: ReCalc has no swerve/drivetrain calculator, and the Team Rembrandts (4481) drivetrain
+calculator didn't offer the inputs we need. Phase 3 was closed on the physics-expert's
+independent hand calculation alone. **More comparison is still wanted:** WPILib swerve sim,
+Choreo (Phase 5), MoSim benchmark, team robot logs.

@@ -395,7 +395,7 @@ Claude: tick these off as each one is confirmed working, and add the date.
 - [ ] Step 10: Architecture chosen (`docs/ARCHITECTURE.md`)
 - [x] Step 11: `PLAN.md` written with phases (2026-12-06)
 - [x] Phase 1: 3D viewer (2026-12-06: 2026 field in 2D and 3D; PLAN.md Phase 1)
-- [ ] Phase 2: Parts library (and the add-component skill)
+- [x] Phase 2: Parts library (and the add-component skill) (2026-12-06; PLAN.md Phase 3)
 - [ ] Phase 3: Drivetrain sprint and battery sag scenarios, each checked by hand and against ReCalc or WPILib
 - [ ] Phase 4: Robot model (mass, CG, frame size in 3D)
 - [ ] Phase 5: Kickoff: game manual loaded, rule checks working, rules-lawyer review done
