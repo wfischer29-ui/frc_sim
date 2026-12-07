@@ -14,3 +14,4 @@ plans/*.json
 .claude/settings.local.json
 *.glb
 *.gltf
+cad/**/*.zip

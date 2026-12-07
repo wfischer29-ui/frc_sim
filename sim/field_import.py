@@ -1,0 +1,333 @@
+"""Field import: turn official field CAD (GLB) into a draft field file (format_version 1).
+
+How it works (PLAN.md Phase 2, docs/KICKOFF.md):
+1. Read every mesh with sim/glb.py and group them by top-level CAD assembly (HUB, TRENCH, ...).
+2. Put the CAD into field coordinates: the field center is the middle of the perimeter, the long
+   side becomes x, and the field is turned 180 degrees if needed so blue-colored parts end up at
+   x = 0 (FIRST convention). Turning (never mirroring) keeps the scoring table on the y = 0 side
+   automatically; the report checks it.
+3. Lay a grid over the field (4 cm cells). In each cell, for each assembly, find the lowest and
+   highest surface. That decides what a robot meets there:
+     solid    lowest point near the floor and taller than a bump  -> obstacle (wall if perimeter)
+     overhead nothing near the floor, something above            -> passage, clearance = lowest
+     low      everything below 0.20 m                             -> bump (a ramp to review)
+     flat     everything below 3 cm                               -> drivable, ignored
+4. Each connected patch of one kind becomes one element; its shape is the convex hull of the
+   patch. Tape strips become painted lines.
+
+Everything it writes is a DRAFT: names, types and climbs must be reviewed by a person against the
+drawings and the manual (the report lists what to check).
+"""
+
+import math
+import re
+from collections import defaultdict
+
+import numpy as np
+from scipy import ndimage
+
+from sim.geometry import convex_hull
+from sim.glb import mesh_instances
+
+CELL_M = 0.04
+FLOOR_M = 0.008      # below this a surface is the carpet itself
+FLAT_M = 0.03        # all surfaces below this: drivable plate or tape
+LOW_M = 0.20         # all surfaces below this: bump / ramp candidate (taller blocks robots)
+OVERHEAD_M = 0.10    # lowest surface above this: robots may pass underneath
+PERIMETER_INSET_M = 0.06  # perimeter parts this close to the field edge are the edge itself
+MIN_CELLS = 4        # smaller patches are noise (bolts, brackets)
+
+DEFAULT_RULES = {
+    "perimeter": r"perimeter|guardrail|border|alliance wall|driver station",
+    "skip": r"carpet|scoring table|field management|fuel|cargo|cone|cube|note|coral|algae|ball|game piece|seaming",
+    "tape": r"tape",
+}
+
+
+def _color_kind(color) -> str | None:
+    if not color:
+        return None
+    r, g, b = color
+    if b > 0.6 and r < 0.35 and g < 0.45:
+        return "blue"
+    if r > 0.6 and g < 0.3 and b < 0.3:
+        return "red"
+    return None
+
+
+def _clean_name(name: str) -> str:
+    name = re.sub(r"^occurrence of\s+", "", name, flags=re.I)
+    name = re.sub(r"\s*<\d+>\s*$", "", name)
+    name = re.sub(r"^[A-Z]{2,3}-[\d-]+:\s*", "", name)  # part numbers like GE-26300: or FE-2026-02:
+    return name.strip() or "part"
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "part"
+
+
+def _sample_triangles(tris: np.ndarray, spacing: float) -> np.ndarray:
+    """Points on every triangle, no farther apart than `spacing` (so vertical walls count too)."""
+    if not len(tris):
+        return np.zeros((0, 3))
+    a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+    longest = np.max([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1)], axis=0)
+    steps = np.clip(np.ceil(longest / spacing), 1, 400).astype(int)
+    out = [tris.reshape(-1, 3)]
+    for n in np.unique(steps):
+        pick = steps == n
+        i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1), indexing="ij")
+        keep = i + j <= n
+        u, v = i[keep] / n, j[keep] / n
+        pa, pb, pc = a[pick], b[pick], c[pick]
+        pts = pa[:, None, :] + u[None, :, None] * (pb - pa)[:, None, :] + v[None, :, None] * (pc - pa)[:, None, :]
+        out.append(pts.reshape(-1, 3))
+    return np.concatenate(out)
+
+
+def load_groups(path, rules=None) -> dict:
+    """CAD meshes grouped by top-level assembly: {name: {"tris": (n,3,3) array, "colors": {...}, "instances": [...]}}."""
+    rules = {**DEFAULT_RULES, **(rules or {})}
+    groups: dict = defaultdict(lambda: {"tris": [], "colors": defaultdict(int), "instances": []})
+    for inst in mesh_instances(path):
+        key = inst["path"][1] if len(inst["path"]) > 1 else inst["name"]
+        tris = np.frombuffer(inst["triangles"], dtype=float).reshape(-1, 3, 3)
+        g = groups[key]
+        g["tris"].append(tris)
+        g["colors"][inst["color"]] += len(tris)
+        g["instances"].append({"name": inst["name"], "tris": tris, "color": inst["color"]})
+    for name, g in groups.items():
+        g["tris"] = np.concatenate(g["tris"]) if g["tris"] else np.zeros((0, 3, 3))
+        g["role"] = ("tape" if re.search(rules["tape"], name, re.I)
+                     else "skip" if re.search(rules["skip"], name, re.I)
+                     else "perimeter" if re.search(rules["perimeter"], name, re.I)
+                     else "element")
+    return dict(groups)
+
+
+def field_transform(groups: dict, length: float, width: float) -> tuple:
+    """A function CAD xyz -> field xyz, plus notes on how it was decided."""
+    notes = []
+    perimeter = [g["tris"] for g in groups.values() if g["role"] == "perimeter"]
+    if perimeter:
+        pts = np.concatenate(perimeter).reshape(-1, 3)
+        notes.append("field center = middle of the perimeter assembly")
+    else:
+        pts = np.concatenate([g["tris"] for g in groups.values() if g["role"] != "skip"]).reshape(-1, 3)
+        notes.append("WARNING: no perimeter assembly found; field center = middle of everything")
+    lo, hi = pts.min(axis=0), pts.max(axis=0)
+    center = (lo + hi) / 2
+    swap = (hi[1] - lo[1]) > (hi[0] - lo[0])
+    if swap:
+        notes.append("the CAD's long side is along y; turned 90 degrees")
+
+    def turn(p, flip):
+        x, y = p[..., 0] - center[0], p[..., 1] - center[1]
+        if swap:
+            x, y = y, -x
+        if flip:
+            x, y = -x, -y
+        return np.stack([x + length / 2, y + width / 2, p[..., 2] - lo[2] * 0], axis=-1)
+
+    # Which end is blue? Average x of blue-colored and red-colored parts.
+    side = {"blue": [], "red": []}
+    for g in groups.values():
+        if g["role"] == "skip":
+            continue
+        for inst in g["instances"]:
+            kind = _color_kind(inst["color"])
+            if kind and len(inst["tris"]):
+                side[kind].append(turn(inst["tris"].reshape(-1, 3), False)[:, 0].mean())
+    blue = np.mean(side["blue"]) if side["blue"] else None
+    red = np.mean(side["red"]) if side["red"] else None
+    if blue is not None and red is not None:
+        flip = blue > red
+        notes.append(f"blue parts average x {blue:.2f} m, red {red:.2f} m before turning: "
+                     + ("turned 180 degrees so blue is at x = 0" if flip else "already blue at x = 0"))
+    else:
+        flip = False
+        notes.append("WARNING: couldn't find red and blue colored parts; check which end is blue")
+    # The floor is the top of the carpet (or the lowest point if there's no carpet).
+    carpet = [g["tris"] for name, g in groups.items() if re.search("carpet", name, re.I) and len(g["tris"])]
+    floor = float(np.concatenate(carpet)[..., 2].max()) if carpet else float(lo[2])
+    notes.append(f"floor (top of the carpet) at z = {floor:.3f} m in the CAD" if carpet
+                 else "WARNING: no carpet found; floor = lowest point")
+
+    def transform(p):
+        q = turn(p, flip)
+        q[..., 2] = p[..., 2] - floor
+        return q
+
+    return transform, notes
+
+
+def import_field(path, *, season: int, game: str, length: float, width: float, rules=None, source=None) -> tuple[dict, dict]:
+    """Draft field file + a report for the person reviewing it."""
+    groups = load_groups(path, rules)
+    transform, notes = field_transform(groups, length, width)
+    nx, ny = int(math.ceil(length / CELL_M)), int(math.ceil(width / CELL_M))
+    elements, report_groups = [], []
+
+    for name, g in sorted(groups.items()):
+        entry = {"name": name, "role": g["role"], "triangles": int(len(g["tris"])), "made": []}
+        report_groups.append(entry)
+        if g["role"] == "skip" or not len(g["tris"]):
+            continue
+        if g["role"] == "tape":
+            for k, inst in enumerate(g["instances"]):
+                pts = transform(inst["tris"].reshape(-1, 3))
+                xs, ys = pts[:, 0], pts[:, 1]
+                if xs.max() < 0 or ys.max() < 0 or xs.min() > length or ys.min() > width:
+                    continue
+                x0, x1 = max(xs.min(), 0.0), min(xs.max(), length)
+                y0, y1 = max(ys.min(), 0.0), min(ys.max(), width)
+                color = inst["color"] or (1, 1, 1)
+                element = {
+                    "id": f"{_slug(_clean_name(name))}_{k + 1}", "type": "line", "name": _clean_name(name),
+                    "color": "#%02x%02x%02x" % tuple(int(255 * c) for c in color),
+                    "source": f"CAD: {name}", "review": "auto",
+                    "shape": {"polygon": _rect(x0, y0, x1, y1)},
+                }
+                elements.append(element)
+                entry["made"].append(element["id"])
+            continue
+
+        pts = transform(_sample_triangles(g["tris"], CELL_M / 2))
+        pts = pts[pts[:, 2] > FLOOR_M]
+        inset = PERIMETER_INSET_M if g["role"] == "perimeter" else 0.0
+        inside = ((pts[:, 0] >= inset) & (pts[:, 0] < length - inset) & (pts[:, 1] >= inset) & (pts[:, 1] < width - inset))
+        pts = pts[inside]
+        if not len(pts):
+            entry["note"] = "outside the field"
+            continue
+        ix = np.clip((pts[:, 0] / CELL_M).astype(int), 0, nx - 1)
+        iy = np.clip((pts[:, 1] / CELL_M).astype(int), 0, ny - 1)
+        low = np.full((nx, ny), np.inf)
+        top = np.full((nx, ny), -np.inf)
+        np.minimum.at(low, (ix, iy), pts[:, 2])
+        np.maximum.at(top, (ix, iy), pts[:, 2])
+        has = np.isfinite(low)
+        kinds = {
+            "flat": has & (top < FLAT_M),
+            "low": has & (top >= FLAT_M) & (top < LOW_M),
+            "overhead": has & (low >= OVERHEAD_M) & (top >= LOW_M),
+            "solid": has & (low < OVERHEAD_M) & (top >= LOW_M),
+        }
+        base = _clean_name(name)
+        for kind in ("solid", "overhead", "low"):
+            labels, count = ndimage.label(kinds[kind], structure=np.ones((3, 3)))
+            for region in range(1, count + 1):
+                cells = labels == region
+                n = int(cells.sum())
+                if n < MIN_CELLS:
+                    continue
+                cx, cy = np.nonzero(cells)
+                corners = [(x * CELL_M + dx, y * CELL_M + dy) for x, y in zip(cx, cy) for dx in (0, CELL_M) for dy in (0, CELL_M)]
+                hull = [[round(min(max(x, 0), length), 4), round(min(max(y, 0), width), 4)] for x, y in convex_hull(corners)]
+                fill = n * CELL_M * CELL_M / max(_area(hull), 1e-9)
+                height = round(float(top[cells].max()), 4)
+                mid_x = float(np.mean(cx)) * CELL_M
+                element = {
+                    "id": "", "name": base,
+                    "type": {"solid": "wall" if g["role"] == "perimeter" else "obstacle", "overhead": "passage", "low": "bump"}[kind],
+                    "height": height,
+                    "alliance": "blue" if mid_x < length / 2 - 0.5 else "red" if mid_x > length / 2 + 0.5 else None,
+                    "source": f"CAD: {name}", "review": "auto",
+                    "shape": {"polygon": hull},
+                }
+                if kind == "overhead":
+                    element["clearance"] = round(float(low[cells].min()), 4)
+                if fill < 0.8:
+                    element["note"] = f"shape is only {fill:.0%} filled (L-shaped or hollow?): check"
+                elements.append(element)
+                entry["made"].append(element)
+        flat_cells = int(kinds["flat"].sum())
+        if flat_cells:
+            entry["flat_m2"] = round(flat_cells * CELL_M * CELL_M, 2)
+
+    elements = _drop_enclosed(elements)
+
+    # Unique ids: alliance + name + kind, numbered when there's more than one.
+    counts = defaultdict(int)
+    for e in elements:
+        if e["id"]:
+            continue
+        stem = "_".join(filter(None, [e.get("alliance"), _slug(e["name"]), e["type"] if e["type"] != "obstacle" else ""]))
+        counts[stem] += 1
+        e["id"] = f"{stem}_{counts[stem]}"
+        if e.get("alliance") is None:
+            e.pop("alliance")
+    for entry in report_groups:
+        entry["made"] = [m if isinstance(m, str) else m["id"] for m in entry["made"]]
+
+    table = [g for g in groups.values() if re.search("scoring table", next(k for k, v in groups.items() if v is g), re.I)]
+    if table:
+        ty = transform(table[0]["tris"].reshape(-1, 3))[:, 1].mean()
+        notes.append(f"scoring table at y = {ty:.2f} m: " + ("OK (y = 0 side)" if ty < width / 2 else "WRONG SIDE: check the turn"))
+
+    field = {
+        "format_version": 1, "season": season, "game": game, "build": "draft from CAD", "units": "m",
+        "coordinates": "Origin at the blue alliance wall / scoring-table guardrail corner; +x toward red, +y away from the scoring table, +z up.",
+        "size": {"length": length, "width": width},
+        "perimeter": {"wall_height": 0.508, "wall_thickness": 0.05},
+        "sources": {"cad": str(source or path), "notes": "Imported by tools/import_field.py; every element has review: auto until a person checks it."},
+        "elements": elements,
+    }
+    return field, {"notes": notes, "groups": report_groups}
+
+
+def _drop_enclosed(elements: list) -> list:
+    """A passage or bump fully inside an obstacle of the same assembly is its hollow inside:
+    robots can't get there, so it's dropped (the obstacle's outline already covers it)."""
+    from sim.geometry import _overlap  # noqa: PLC0415 (SAT polygon test)
+    solids = [e for e in elements if e["type"] in ("obstacle", "wall")]
+    keep = []
+    for e in elements:
+        inside = e["type"] in ("passage", "bump") and any(
+            s["source"] == e["source"] and all(_inside(p, s["shape"]["polygon"]) for p in e["shape"]["polygon"])
+            for s in solids)
+        if not inside:
+            keep.append(e)
+    return keep
+
+
+def _inside(p, poly, eps=1e-6):
+    """Point inside (or on the edge of) a convex polygon, either winding."""
+    signs = set()
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        cross = (x1 - x0) * (p[1] - y0) - (y1 - y0) * (p[0] - x0)
+        if abs(cross) > eps:
+            signs.add(cross > 0)
+    return len(signs) <= 1
+
+
+def blocked_map(field: dict, robot_height: float, cell: float = 0.05) -> np.ndarray:
+    """True where an element blocks a robot of this height (used to compare two field files)."""
+    length, width = field["size"]["length"], field["size"]["width"]
+    xs = (np.arange(int(length / cell)) + 0.5) * cell
+    ys = (np.arange(int(width / cell)) + 0.5) * cell
+    gx, gy = np.meshgrid(xs, ys, indexing="ij")
+    out = np.zeros(gx.shape, bool)
+    for e in field["elements"]:
+        t = e["type"]
+        if t in ("zone", "line", "bump") or (t == "passage" and e.get("clearance", 0) >= robot_height):
+            continue
+        poly = np.array(e["shape"]["polygon"])
+        inside = np.zeros(gx.shape, bool)
+        j = len(poly) - 1
+        for i in range(len(poly)):  # even-odd ray casting
+            xi, yi = poly[i]
+            xj, yj = poly[j]
+            cross = ((yi > gy) != (yj > gy)) & (gx < (xj - xi) * (gy - yi) / ((yj - yi) or 1e-12) + xi)
+            inside ^= cross
+            j = i
+        out |= inside
+    return out
+
+
+def _rect(x0, y0, x1, y1):
+    return [[round(x0, 4), round(y0, 4)], [round(x1, 4), round(y0, 4)], [round(x1, 4), round(y1, 4)], [round(x0, 4), round(y1, 4)]]
+
+
+def _area(poly):
+    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]))) / 2
