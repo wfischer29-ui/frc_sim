@@ -397,6 +397,7 @@ Claude: tick these off as each one is confirmed working, and add the date.
 - [x] Phase 1: 3D viewer (2026-12-06: 2026 field in 2D and 3D; PLAN.md Phase 1)
 - [x] Phase 2: Parts library (and the add-component skill) (2026-12-06; PLAN.md Phase 3)
 - [x] Drawing tools and motion profile (2026-12-06; PLAN.md Phases 4 and 5, Phase 5 waiting on MoSim/BLine checks)
+- [x] GitHub: public repository, privacy checks, first push (2026-12-06; docs/GITHUB.md)
 - [x] Kickoff rehearsal: field import from CAD for 2023–2025, Kickoff page (2026-12-06; PLAN.md Phase 2)
 - [ ] Phase 3: Drivetrain sprint and battery sag scenarios, each checked by hand and against ReCalc or WPILib
 - [ ] Phase 4: Robot model (mass, CG, frame size in 3D)

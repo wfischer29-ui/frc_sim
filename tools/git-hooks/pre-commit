@@ -1,0 +1,19 @@
+#!/bin/sh
+# Privacy check before every commit (CLAUDE.md "Core rule: privacy"). Install: sh tools/install_git_hooks.sh
+# 1. The commit email must be GitHub's private noreply address.
+# 2. Added lines must not match any pattern in .git/hooks/personal_patterns (one regex per line;
+#    that file holds the personal details to block, so it stays on this computer, never in git).
+email=$(git config user.email)
+case "$email" in
+  *@users.noreply.github.com) ;;
+  *) echo "pre-commit: git user.email must be the GitHub noreply address (see docs/GITHUB.md), not $email" >&2; exit 1;;
+esac
+patterns="$(git rev-parse --git-dir)/hooks/personal_patterns"
+[ -s "$patterns" ] || { echo "pre-commit: warning: $patterns is missing; only the email is checked (docs/GITHUB.md)" >&2; exit 0; }
+hits=$(git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++' | grep -v 'wfischer29-ui' | grep -i -E -f "$patterns")
+if [ -n "$hits" ]; then
+  echo "pre-commit: personal information in the staged changes. Remove it before committing:" >&2
+  echo "$hits" | head -5 >&2
+  exit 1
+fi
+exit 0

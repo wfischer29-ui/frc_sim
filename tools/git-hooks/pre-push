@@ -1,0 +1,17 @@
+#!/bin/sh
+# Privacy check before every push (CLAUDE.md "Core rule: privacy"). Install: sh tools/install_git_hooks.sh
+# Refuses commits whose author/committer email isn't a noreply address, and commit text or changes
+# that match .git/hooks/personal_patterns (local only).
+patterns="$(git rev-parse --git-dir)/hooks/personal_patterns"
+zero=0000000000000000000000000000000000000000
+while read local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha" 2>/dev/null; then range="$local_sha"; else range="$remote_sha..$local_sha"; fi
+  bad=$(git log --format='%ae%n%ce' $range | grep -v '@users.noreply.github.com$' | grep -v '^noreply@anthropic.com$' | sort -u)
+  if [ -n "$bad" ]; then echo "pre-push: commits with a personal email: $bad" >&2; exit 1; fi
+  if [ -s "$patterns" ]; then
+    hits=$(git log -p --format='%an %B' $range | grep -v 'wfischer29-ui' | grep -i -E -f "$patterns" | head -5)
+    if [ -n "$hits" ]; then echo "pre-push: personal information in the commits being pushed:" >&2; echo "$hits" >&2; exit 1; fi
+  fi
+done
+exit 0

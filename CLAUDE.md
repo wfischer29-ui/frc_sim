@@ -19,7 +19,8 @@ be read by anyone, forever, even after it is deleted in a later commit.
   Other files that must stay local and may hold personal data: add them to `.gitignore` first.
 - **Before every commit and push:** check the staged changes (`git diff --cached`) and new files
   for personal information. The local hooks `.git/hooks/pre-commit` and `.git/hooks/pre-push` also
-  block known personal details; never bypass them (`--no-verify`).
+  block known personal details; never bypass them (`--no-verify`). If they're missing (new
+  computer), run `sh tools/install_git_hooks.sh` first. Pushing and recovery: `docs/GITHUB.md`.
 - **Screenshots, uploaded files and pasted text** can contain personal details: never commit them
   unless the user confirms they're clean.
 - If personal information was committed by mistake and not yet pushed, fix the history before
@@ -29,6 +30,7 @@ be read by anyone, forever, even after it is deleted in a later commit.
 
 **5924 Simulator** — a website for FRC team 5924 (Golden Gate Robotics). The first tool simulates a
 swerve robot driving across the game field. Requirements: `REQUIREMENTS.md`. Plan: `PLAN.md`. How we work: `docs/GUIDE.md`.
+Where things stand and what's next: `docs/STATUS.md` (read it when resuming; update it at the end of a session).
 
 Architecture (decided): a local FastAPI server runs the physics (Python package `sim/`) and
 serves a plain-JavaScript page (three.js, vendored, no build step). Phones are not a target.

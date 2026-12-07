@@ -227,7 +227,7 @@ Kickoff is in early January (~4–5 weeks). **★ = goal before kickoff.** Sizes
 sessions.
 
 ### Phase 0 — Foundations ★ (2 sessions, no app code) — mostly done 2026-12-06
-- Git ✅ installed 2026-12-06. GitHub: later (decision D).
+- Git ✅ installed 2026-12-06. GitHub ✅ public repository, first push 2026-12-06 (`docs/GITHUB.md`).
 - Download the 2024, 2025 and 2026 game manuals and 2026 field files into `rules/past/` and `cad/2026/`.
 - **Past games study** → `docs/PAST_GAMES.md`: field sizes, auto/match length, robot limits,
   bumpers, obstacle types (bumps, trenches, stages), climbs, zones, game pieces, driving penalties,
