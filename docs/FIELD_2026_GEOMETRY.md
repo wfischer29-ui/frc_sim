@@ -225,11 +225,29 @@ per build.
 
 ## 8. Open questions for this geometry
 
+Checked against the official CAD (`cad/2026/field_2026.glb`, imported with
+`tools/import_field.py`) on 2026-12-06. Answers in **bold**.
+
 1. NEUTRAL ZONE depth: manual 283 in (p21, p164) vs drawings 240 in. Which is right?
+   **The CAD can't settle it: the NEUTRAL ZONE has no tape line. 240 in is the gap between the
+   HUB/BUMP/TRENCH faces (what the zone is "formed by"); 283 in matches no CAD edge. Kept 240 in;
+   ask the official Q&A before this matters for rules.**
 2. TRENCH opening: 50.34 (manual, controlled) vs 50.67 / 50.35 (sheet 4). The 65.65-in overall
    TRENCH width (p25) does not fit inside 50.34 + 12.00 = 62.34 on the field side.
+   **CAD: both openings 1.2788 m = 50.35 in, posts exactly 12.00 in. 50.67 is a drawing error.
+   (The CAD TRENCH runs from y -0.22 to 8.15 m, i.e. into the guardrail: that explains 65.65.)**
 3. BUMP x position: centred on the HUB (**INFERRED**), leaving about 1.3 in between the starting
-   line and the BUMP.
+   line and the BUMP. **Confirmed: CAD 4.0618-5.1894 m, ours 4.062-5.189 m. The CAD BUMP is
+   87.9 in long, not 73: the extra runs under the TRENCH post and the HUB (not drivable either way).**
 4. Exact plan-view footprint of the TOWER support arms and rungs (**INFERRED** above).
-5. Can robots drive over the DEPOT barriers (about 1.125 in) on purpose?
+   **CAD: two 1.75-in tubes at 35.12 in, gussets at the wall to 28.39 in, braces to 35.0 in;
+   open between the tubes. Rungs x 40.98-42.64 in, LOW RUNG bottom 26.18 in (ours 26.17).
+   tools/build_field_2026.py now uses these (robots up to 30 in fit between the tubes).**
+5. Can robots drive over the DEPOT barriers (about 1.125 in) on purpose? **CAD: 1.14-in tubes,
+   footprint as drawn. The rule question stays open.**
 6. Confirm that WPILib's 2026 AprilTag layout uses the same origin and numbers as sheet 11.
+
+Also checked: HUB footprint is the 47-in box; nothing outside it is lower than the ball
+deflectors (0.762 m = 30 in) and net poles (1.31 m). After the TOWER fix, what blocks a 22 in or
+29.5 in robot in the CAD and in this file differs only by slivers under 5 cm along shared faces
+(grid rounding and TRENCH hinge hardware).

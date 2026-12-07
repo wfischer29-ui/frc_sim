@@ -70,17 +70,32 @@ BLUE = [
          source="p25; sheets 4, 8; GE-26201 (game-specific dwgs p43)", note="arm height INFERRED"),
     dict(id="tower_base", type="zone", name="TOWER BASE (floor plate, 0.2-0.3 in edges)",
          poly=rect(0, 45.18, 127.97, 166.97), source="p27; sheets 3, 7, 11"),
-    dict(id="tower_arms", type="passage", name="TOWER support arms", poly=rect(0, 40.0, 129.85, 165.09),
-         height=43.38, clearance=28.40, source="p27; sheet 28", note="plan-view footprint INFERRED"),
+    # TOWER support arms, measured in the official CAD (Phase 2 check, 2026-12-06): two 1.75-in
+    # tubes (GE-26510) from the wall to the UPRIGHTS, bottom 35.12 in; small gussets at the wall
+    # end (GE-26509) reach down to 28.39 in; two diagonal braces near the wall (GE-26507), bottom
+    # 35.0 in. Between the tubes it is open. (Before: one 28.40-in ceiling over the whole TOWER.)
+    dict(id="tower_arm_table", type="passage", name="TOWER support tube (scoring-table side)",
+         poly=rect(0, 40.0, 129.61, 131.57), height=36.89, clearance=35.12,
+         source="CAD GE-26510; p27; sheet 28"),
+    dict(id="tower_arm_audience", type="passage", name="TOWER support tube (audience side)",
+         poly=rect(0, 40.0, 163.35, 165.35), height=36.89, clearance=35.12,
+         source="CAD GE-26510; p27; sheet 28"),
+    dict(id="tower_gusset_table", type="passage", name="TOWER support gussets (scoring-table side)",
+         poly=rect(0, 8.07, 129.49, 131.69), height=36.89, clearance=28.39, source="CAD GE-26509"),
+    dict(id="tower_gusset_audience", type="passage", name="TOWER support gussets (audience side)",
+         poly=rect(0, 8.07, 163.23, 165.35), height=36.89, clearance=28.39, source="CAD GE-26509"),
+    dict(id="tower_braces", type="passage", name="TOWER braces (near the wall)",
+         poly=rect(0, 15.59, 129.72, 165.24), height=37.0, clearance=35.0, source="CAD GE-26507"),
     dict(id="tower_upright_table", type="obstacle", name="TOWER UPRIGHT (scoring-table side)",
          poly=rect(40.0, 43.51, 129.85, 131.35), height=72.1, source="p27; sheet 28"),
     dict(id="tower_upright_audience", type="obstacle", name="TOWER UPRIGHT (audience side)",
          poly=rect(40.0, 43.51, 163.59, 165.09), height=72.1, source="p27; sheet 28"),
     dict(id="tower_rungs", type="climb", name="TOWER RUNGS (LOW 27 / MID 45 / HIGH 63 in)",
-         poly=rect(40.0, 43.51, 123.97, 170.97), z_base=26.17, height=63.83,
-         levels_in=[27.0, 45.0, 63.0], source="p27; sheet 28", note="x band and LOW RUNG bottom INFERRED"),
+         poly=rect(40.98, 42.64, 123.97, 170.97), z_base=26.17, height=63.83,
+         levels_in=[27.0, 45.0, 63.0], source="p27; sheet 28; CAD GE-26503 (rungs x 40.98-42.64 in, LOW bottom 26.18 in)"),
     dict(id="depot", type="zone", name="DEPOT (1 in barrier; drive-over unclear)", poly=rect(0, 27.0, 213.85, 255.85),
-         source="p26; sheets 3, 7", note="Treated as a zone until we know if robots may drive over the barrier"),
+         source="p26; sheets 3, 7; CAD GE-26601 tubes 1.14 in tall, same footprint",
+         note="Treated as a zone until we know if robots may drive over the barrier"),
 ]
 
 # Field-wide elements (not mirrored).

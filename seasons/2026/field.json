@@ -459,31 +459,146 @@
       }
     },
     {
-      "id": "blue_tower_arms",
+      "id": "blue_tower_arm_table",
       "type": "passage",
-      "name": "TOWER support arms",
-      "height": 1.1019,
-      "clearance": 0.7214,
-      "source": "p27; sheet 28",
-      "note": "plan-view footprint INFERRED",
+      "name": "TOWER support tube (scoring-table side)",
+      "height": 0.937,
+      "clearance": 0.892,
+      "source": "CAD GE-26510; p27; sheet 28",
       "alliance": "blue",
       "shape": {
         "polygon": [
           [
             0.0,
-            3.2982
+            3.2921
           ],
           [
             1.016,
-            3.2982
+            3.2921
           ],
           [
             1.016,
-            4.1933
+            3.3419
           ],
           [
             0.0,
-            4.1933
+            3.3419
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_tower_arm_audience",
+      "type": "passage",
+      "name": "TOWER support tube (audience side)",
+      "height": 0.937,
+      "clearance": 0.892,
+      "source": "CAD GE-26510; p27; sheet 28",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            0.0,
+            4.1491
+          ],
+          [
+            1.016,
+            4.1491
+          ],
+          [
+            1.016,
+            4.1999
+          ],
+          [
+            0.0,
+            4.1999
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_tower_gusset_table",
+      "type": "passage",
+      "name": "TOWER support gussets (scoring-table side)",
+      "height": 0.937,
+      "clearance": 0.7211,
+      "source": "CAD GE-26509",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            0.0,
+            3.289
+          ],
+          [
+            0.205,
+            3.289
+          ],
+          [
+            0.205,
+            3.3449
+          ],
+          [
+            0.0,
+            3.3449
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_tower_gusset_audience",
+      "type": "passage",
+      "name": "TOWER support gussets (audience side)",
+      "height": 0.937,
+      "clearance": 0.7211,
+      "source": "CAD GE-26509",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            0.0,
+            4.146
+          ],
+          [
+            0.205,
+            4.146
+          ],
+          [
+            0.205,
+            4.1999
+          ],
+          [
+            0.0,
+            4.1999
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_tower_braces",
+      "type": "passage",
+      "name": "TOWER braces (near the wall)",
+      "height": 0.9398,
+      "clearance": 0.889,
+      "source": "CAD GE-26507",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            0.0,
+            3.2949
+          ],
+          [
+            0.396,
+            3.2949
+          ],
+          [
+            0.396,
+            4.1971
+          ],
+          [
+            0.0,
+            4.1971
           ]
         ]
       }
@@ -550,25 +665,24 @@
       "name": "TOWER RUNGS (LOW 27 / MID 45 / HIGH 63 in)",
       "z_base": 0.6647,
       "height": 1.6213,
-      "source": "p27; sheet 28",
-      "note": "x band and LOW RUNG bottom INFERRED",
+      "source": "p27; sheet 28; CAD GE-26503 (rungs x 40.98-42.64 in, LOW bottom 26.18 in)",
       "alliance": "blue",
       "shape": {
         "polygon": [
           [
-            1.016,
+            1.0409,
             3.1488
           ],
           [
-            1.1052,
+            1.0831,
             3.1488
           ],
           [
-            1.1052,
+            1.0831,
             4.3426
           ],
           [
-            1.016,
+            1.0409,
             4.3426
           ]
         ]
@@ -583,7 +697,7 @@
       "id": "blue_depot",
       "type": "zone",
       "name": "DEPOT (1 in barrier; drive-over unclear)",
-      "source": "p26; sheets 3, 7",
+      "source": "p26; sheets 3, 7; CAD GE-26601 tubes 1.14 in tall, same footprint",
       "note": "Treated as a zone until we know if robots may drive over the barrier",
       "alliance": "blue",
       "shape": {
@@ -992,31 +1106,146 @@
       }
     },
     {
-      "id": "red_tower_arms",
+      "id": "red_tower_arm_table",
       "type": "passage",
-      "name": "TOWER support arms",
-      "height": 1.1019,
-      "clearance": 0.7214,
-      "source": "p27; sheet 28",
-      "note": "plan-view footprint INFERRED",
+      "name": "TOWER support tube (scoring-table side)",
+      "height": 0.937,
+      "clearance": 0.892,
+      "source": "CAD GE-26510; p27; sheet 28",
       "alliance": "red",
       "shape": {
         "polygon": [
           [
             16.541,
-            4.7711
+            4.7772
           ],
           [
             15.525,
-            4.7711
+            4.7772
           ],
           [
             15.525,
-            3.876
+            4.7274
           ],
           [
             16.541,
-            3.876
+            4.7274
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_tower_arm_audience",
+      "type": "passage",
+      "name": "TOWER support tube (audience side)",
+      "height": 0.937,
+      "clearance": 0.892,
+      "source": "CAD GE-26510; p27; sheet 28",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            16.541,
+            3.9202
+          ],
+          [
+            15.525,
+            3.9202
+          ],
+          [
+            15.525,
+            3.8694
+          ],
+          [
+            16.541,
+            3.8694
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_tower_gusset_table",
+      "type": "passage",
+      "name": "TOWER support gussets (scoring-table side)",
+      "height": 0.937,
+      "clearance": 0.7211,
+      "source": "CAD GE-26509",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            16.541,
+            4.7803
+          ],
+          [
+            16.336,
+            4.7803
+          ],
+          [
+            16.336,
+            4.7244
+          ],
+          [
+            16.541,
+            4.7244
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_tower_gusset_audience",
+      "type": "passage",
+      "name": "TOWER support gussets (audience side)",
+      "height": 0.937,
+      "clearance": 0.7211,
+      "source": "CAD GE-26509",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            16.541,
+            3.9233
+          ],
+          [
+            16.336,
+            3.9233
+          ],
+          [
+            16.336,
+            3.8694
+          ],
+          [
+            16.541,
+            3.8694
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_tower_braces",
+      "type": "passage",
+      "name": "TOWER braces (near the wall)",
+      "height": 0.9398,
+      "clearance": 0.889,
+      "source": "CAD GE-26507",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            16.541,
+            4.7744
+          ],
+          [
+            16.145,
+            4.7744
+          ],
+          [
+            16.145,
+            3.8722
+          ],
+          [
+            16.541,
+            3.8722
           ]
         ]
       }
@@ -1083,25 +1312,24 @@
       "name": "TOWER RUNGS (LOW 27 / MID 45 / HIGH 63 in)",
       "z_base": 0.6647,
       "height": 1.6213,
-      "source": "p27; sheet 28",
-      "note": "x band and LOW RUNG bottom INFERRED",
+      "source": "p27; sheet 28; CAD GE-26503 (rungs x 40.98-42.64 in, LOW bottom 26.18 in)",
       "alliance": "red",
       "shape": {
         "polygon": [
           [
-            15.525,
+            15.5001,
             4.9205
           ],
           [
-            15.4358,
+            15.4579,
             4.9205
           ],
           [
-            15.4358,
+            15.4579,
             3.7267
           ],
           [
-            15.525,
+            15.5001,
             3.7267
           ]
         ]
@@ -1116,7 +1344,7 @@
       "id": "red_depot",
       "type": "zone",
       "name": "DEPOT (1 in barrier; drive-over unclear)",
-      "source": "p26; sheets 3, 7",
+      "source": "p26; sheets 3, 7; CAD GE-26601 tubes 1.14 in tall, same footprint",
       "note": "Treated as a zone until we know if robots may drive over the barrier",
       "alliance": "red",
       "shape": {
