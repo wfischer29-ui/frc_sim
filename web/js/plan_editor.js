@@ -26,7 +26,7 @@ const NAME_PATTERN = /^[A-Za-z0-9 _-]{1,60}$/;
 const LAST_PLAN_KEY = '5924sim.plan';
 
 export const TOOLS = {
-  select: 'Select: drag points, curve handles and zone corners. Delete removes the selected item.',
+  select: 'Select: drag points, curve handles and zone corners; click a path\'s line to pick the whole path. Delete removes what is selected.',
   straight: 'Point to point: click to add points. Click the last point again, press Enter or double-click to finish.',
   curve: 'Curved: click to add points; each new segment bends. Drag the diamond handle to shape the curve.',
   stopreach: 'Stop / Reach: click a point to switch it. Square = Stop (comes to rest), ring = Reach (rolls through).',
@@ -319,6 +319,11 @@ export class PlanEditor {
     switch (this.tool) {
       case 'select': {
         this.selection = hit && ['waypoint', 'control', 'heading', 'zone', 'zoneVertex'].includes(hit.kind) ? hit : null;
+        if (!hit) {
+          // Clicking the line itself picks the whole path (Delete removes it all).
+          const line = this.nearestOnPaths(p, tol * 0.8);
+          if (line) this.selection = { kind: 'path', path: line.path };
+        }
         if (hit) {
           this.beginChange();
           this.drag = { ...hit, start: p, moved: false, original: hit.kind === 'zone' ? structuredClone(this.plan.zones[hit.zone].polygon) : null };
@@ -555,11 +560,16 @@ export class PlanEditor {
 
   // ---------- Delete ----------
 
-  deleteSelection() {
+  // Delete: the selected item; with whole = true (Shift+Delete) the whole path it belongs to.
+  // With nothing selected, the trash button offers to clear the field (undo brings it back).
+  deleteSelection(whole = false) {
     const sel = this.selection;
-    if (!sel) return;
+    if (!sel) return this.clearAll();
     this.commit(() => {
-      if (sel.kind === 'waypoint') removeWaypoint(this.plan, sel.path, sel.index);
+      if (sel.kind === 'path' || (whole && sel.path != null)) {
+        this.plan.paths.splice(sel.path, 1);
+        this.analysis.splice(sel.path, 1);
+      } else if (sel.kind === 'waypoint') removeWaypoint(this.plan, sel.path, sel.index);
       else if (sel.kind === 'heading') {
         const path = this.plan.paths[sel.path];
         path.heading_points = path.heading_points.filter((k) => k.id !== sel.id);
@@ -575,18 +585,33 @@ export class PlanEditor {
     this.redraw();
   }
 
+  clearAll() {
+    const count = this.plan.paths.length + this.plan.zones.length;
+    if (!count) return this.onStatus('Nothing to delete.');
+    if (!window.confirm(`Delete all ${this.plan.paths.length} paths and ${this.plan.zones.length} zones in this plan? (Undo brings them back.)`)) return;
+    this.commit(() => {
+      this.plan.paths = [];
+      this.plan.zones = [];
+      this.analysis = [];
+    });
+    this.selection = null;
+    this.redraw();
+    this.onStatus('Cleared. Cmd/Ctrl+Z to undo.');
+  }
+
   describeSelection() {
     const sel = this.selection;
     if (!sel) return this.onStatus(TOOLS[this.tool]);
     const texts = {
       waypoint: () => {
         const w = this.plan.paths[sel.path].waypoints[sel.index];
-        return `Path ${sel.path + 1}, point ${sel.index + 1}: ${w.stop ? 'Stop' : 'Reach'}${w.heading_deg != null ? `, facing ${w.heading_deg}°` : ''}. Drag to move, Delete to remove.`;
+        return `Path ${sel.path + 1}, point ${sel.index + 1}: ${w.stop ? 'Stop' : 'Reach'}${w.heading_deg != null ? `, facing ${w.heading_deg}°` : ''}. Drag to move, Delete to remove, Shift+Delete removes the whole path.`;
       },
       control: () => 'Curve handle: drag to bend the curve. Delete makes the segment straight.',
       heading: () => 'Heading point: Delete removes it. Use the Orientation tool to turn it.',
       zone: () => 'Defense zone: drag to move, Delete to remove.',
       zoneVertex: () => 'Zone corner: drag to move, Delete to remove the corner.',
+      path: () => `Path ${sel.path + 1} selected: Delete removes the whole path.`,
     };
     this.onStatus(texts[sel.kind]());
   }
@@ -616,7 +641,7 @@ export class PlanEditor {
       }
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.selection) {
       e.preventDefault();
-      this.deleteSelection();
+      this.deleteSelection(e.shiftKey);
     }
   }
 
@@ -653,17 +678,8 @@ export class PlanEditor {
   nearestOnPaths(p, maxDist = Infinity) {
     let best = null;
     this.plan.paths.forEach((path, pi) => {
-      // Draw what the robot really drives (rounded corners) once the server has worked it out;
-      // while dragging, draw the quick local shape so it follows the mouse instantly.
-      const served = !this.drag && this.analysis[pi]?.samples;
       path.segments.forEach((seg, si) => {
-        let pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
-        if (served) {
-          const own = served.filter((p) => p.segment === si).map((p) => [p.x, p.y]);
-          const next = served.find((p) => p.segment === si + 1);
-          if (next) own.push([next.x, next.y]);
-          if (own.length >= 2) pts = own;
-        }
+        const pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
         const lengths = cumulative(pts);
         const total = lengths.at(-1) || 1;
         for (let k = 0; k < pts.length - 1; k++) {
@@ -834,6 +850,9 @@ export class PlanEditor {
           if (own.length >= 2) pts = own;
         }
         const mode = SPEED_MODES[seg.speed_mode] ?? SPEED_MODES.normal;
+        if (this.selection?.kind === 'path' && this.selection.path === pi) {
+          this.add(new THREE.Mesh(ribbon(pts, lineWidth * 3.2), flatMaterial(0xf2b632, 0.6)), LAYER.path);
+        }
         this.add(new THREE.Mesh(ribbon(pts, lineWidth * mode.width), flatMaterial(mode.color, 0.95)), LAYER.path);
         if (seg.type === 'curve' && seg.control && ['select', 'curve'].includes(this.tool)) {
           const [cx, cy] = seg.control;

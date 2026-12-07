@@ -81,7 +81,7 @@ function setupToolbar() {
   grayButton.addEventListener('click', toggleGray);
   document.getElementById('undo').addEventListener('click', () => editor.undo());
   document.getElementById('redo').addEventListener('click', () => editor.redo());
-  document.getElementById('delete').addEventListener('click', () => editor.deleteSelection());
+  document.getElementById('delete').addEventListener('click', (e) => editor.deleteSelection(e.shiftKey));
 
   const keys = { v: 'select', p: 'straight', c: 'curve', s: 'stopreach', z: 'zone', o: 'orientation', d: 'speed' };
   window.addEventListener('keydown', (e) => {

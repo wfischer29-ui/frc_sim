@@ -140,6 +140,27 @@ try {
   await wait(700);
   check('plan auto-saved', puts.includes('My plan') && saved['My plan'].paths[0].waypoints.length === 2);
   check('saved plan has the zone', saved['My plan'].zones.length === 1);
+
+  // Whole path: click the line between two points, Delete removes the path in one step.
+  const [p0, p1] = path().waypoints;
+  click((p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
+  check('clicking a path line selects the whole path', editor.selection?.kind === 'path', JSON.stringify(editor.selection));
+  key('Delete');
+  check('Delete removes the whole path', plan().paths.length === 0);
+  key('z', { metaKey: true });
+  check('undo brings the path back', plan().paths.length === 1 && path().waypoints.length === 2);
+  // Shift+Delete on a point removes its whole path.
+  click(path().waypoints[0].x, path().waypoints[0].y);
+  key('Delete', { shiftKey: true });
+  check('Shift+Delete on a point removes the path', plan().paths.length === 0);
+  // Trash with nothing selected clears the plan after asking.
+  key('z', { metaKey: true });
+  editor.selection = null;
+  window.confirm = () => true;
+  editor.deleteSelection();
+  check('clear all empties paths and zones', plan().paths.length === 0 && plan().zones.length === 0);
+  key('z', { metaKey: true });
+  check('undo after clear all restores everything', plan().paths.length === 1 && plan().zones.length === 1);
 } catch (err) {
   check('no errors', false, `${err.message}\n${err.stack}`);
 }

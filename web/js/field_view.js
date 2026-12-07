@@ -328,11 +328,28 @@ export class FieldView {
 
   // Trackpads: two-finger scroll pans and pinch zooms (the browser reports a pinch as a wheel
   // event with ctrlKey). A mouse wheel still zooms. Holding Space turns the left button into pan.
+  // Trackpad two-finger scroll pans; a mouse wheel zooms. Chrome and Safari report wheelDeltaY,
+  // which a mouse wheel sends in steps of 120 (even when macOS smooths and speeds up the wheel and
+  // deltaY becomes fractional, which fooled the old check); a trackpad sends any number. Firefox
+  // has no wheelDeltaY: line-based or big whole steps mean a wheel. One gesture keeps its answer.
+  isTrackpadScroll(e) {
+    const now = performance.now();
+    if (this.wheelGesture && now - this.wheelGesture.at < 120) {
+      this.wheelGesture.at = now;
+      return this.wheelGesture.trackpad;
+    }
+    let trackpad;
+    if (e.deltaX !== 0) trackpad = true; // sideways movement: only trackpads do that
+    else if (e.wheelDeltaY) trackpad = Math.abs(e.wheelDeltaY) % 120 !== 0;
+    else trackpad = e.deltaMode === 0 && (!Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 40);
+    this.wheelGesture = { at: now, trackpad };
+    return trackpad;
+  }
+
   setupTrackpadAndSpacePan(canvas) {
     this.container.addEventListener('wheel', (e) => {
       if (this.mode !== '2d' || this.transition || e.ctrlKey) return; // pinch: OrbitControls zooms
-      const looksLikeTrackpad = e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 40);
-      if (!looksLikeTrackpad) return;
+      if (!this.isTrackpadScroll(e)) return; // a mouse wheel zooms (OrbitControls)
       e.preventDefault();
       e.stopPropagation(); // keep OrbitControls from zooming
       const mpp = this.metersPerPixel();
