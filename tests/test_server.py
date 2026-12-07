@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+import pytest
 
 from server.app import app
 
@@ -53,3 +54,31 @@ def test_limits_endpoint_flags_rule_breaks():
 
 def test_limits_endpoint_rejects_bad_input():
     assert client.post("/api/robot/limits", json={"module": "nope"}).status_code == 400
+
+
+def test_plans_round_trip(tmp_path, monkeypatch):
+    from sim import plans
+    monkeypatch.setattr(plans, "PLANS_DIR", tmp_path)
+    plan = {"format_version": 1, "name": "Test plan", "paths": [], "zones": []}
+    assert client.put("/api/plans/Test plan", json=plan).status_code == 200
+    assert client.get("/api/plans").json()[0]["name"] == "Test plan"
+    assert client.get("/api/plans/Test plan").json() == plan
+    assert client.put("/api/plans/Other", json=plan).status_code == 400  # name mismatch
+    assert client.get("/api/plans/..%2Fsecrets").status_code in (400, 404)
+    assert client.delete("/api/plans/Test plan").json() == {"deleted": True}
+    assert client.get("/api/plans/Test plan").status_code == 404
+
+
+def test_analyze_path_through_the_hub():
+    # Blue HUB is around x = 4.6 m, y = 4.0 m: driving straight across the field hits it.
+    path = {"waypoints": [{"id": "a", "x": 2.0, "y": 4.03, "stop": True, "heading_deg": 0},
+                          {"id": "b", "x": 7.0, "y": 4.03, "stop": True, "heading_deg": None}],
+            "segments": [{"type": "straight", "speed_mode": "normal", "control": None}]}
+    body = client.post("/api/path/analyze", json={"path": path, "robot": {}}).json()
+    assert body["length_m"] == pytest.approx(5.0)
+    assert any("HUB" in h["element"].upper() for h in body["collisions"])
+
+
+def test_gray_areas_endpoint():
+    body = client.post("/api/gray-areas?heading=0", json={}).json()
+    assert body["polygons"] and len(body["wall_bands"]) == 4

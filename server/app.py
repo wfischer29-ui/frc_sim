@@ -11,8 +11,11 @@ from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from sim.drivetrain import check_rules, compute_limits
+from sim import plans
+from sim.drivetrain import check_rules, compute_limits, resolve_robot
+from sim.geometry import find_collisions, gray_areas
 from sim.parts import load_parts, load_robot_limits
+from sim.path import sample_path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
@@ -54,6 +57,13 @@ def get_field(season: str) -> dict:
     return json.loads(path.read_text())
 
 
+def _robot(settings: dict) -> dict:
+    try:
+        return resolve_robot(settings)
+    except (ValueError, KeyError, TypeError) as err:
+        raise HTTPException(status_code=400, detail=f"Bad robot settings: {err}") from err
+
+
 @app.get("/api/parts")
 def get_parts() -> dict:
     """Motors, swerve modules, default robot settings and height profiles."""
@@ -79,6 +89,64 @@ def robot_limits(settings: dict = Body(default={}), season: str = "2026") -> dic
     return result
 
 
+# ---------- Plans (drawn paths and zones), saved in plans/ ----------
+
+@app.get("/api/plans")
+def list_plans() -> list[dict]:
+    return plans.list_plans(plans.PLANS_DIR)
+
+
+@app.get("/api/plans/{name}")
+def get_plan(name: str) -> dict:
+    try:
+        plan = plans.load_plan(name, plans.PLANS_DIR)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+    if plan is None:
+        raise HTTPException(status_code=404, detail=f"No plan named {name}")
+    return plan
+
+
+@app.put("/api/plans/{name}")
+def put_plan(name: str, plan: dict = Body(...)) -> dict:
+    if plan.get("name") != name:
+        raise HTTPException(status_code=400, detail="The plan's name must match the address")
+    try:
+        plans.save_plan(plan, plans.PLANS_DIR)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+    return {"saved": name}
+
+
+@app.delete("/api/plans/{name}")
+def delete_plan(name: str) -> dict:
+    try:
+        return {"deleted": plans.delete_plan(name, plans.PLANS_DIR)}
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+
+
+@app.post("/api/path/analyze")
+def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
+    """Sample a drawn path (with headings) and find where the robot would hit something.
+    Body: {"path": {...}, "robot": {robot settings}}."""
+    field = get_field(season)
+    robot = _robot(body.get("robot") or {})
+    try:
+        sampled = sample_path(body["path"])
+    except (KeyError, TypeError, IndexError) as err:
+        raise HTTPException(status_code=400, detail=f"Bad path: {err}") from err
+    sampled["collisions"] = find_collisions(field, robot, sampled["samples"])
+    return sampled
+
+
+@app.post("/api/gray-areas")
+def get_gray_areas(robot: dict = Body(default={}), season: str = "2026", heading: float = 0.0) -> dict:
+    """Where the robot's center can't go when it faces `heading` degrees."""
+    return gray_areas(get_field(season), _robot(robot), heading)
+
+
+# The page itself. Keep this last: the static mount at "/" answers every path not matched above.
 @app.get("/")
 def index() -> FileResponse:
     return FileResponse(WEB_DIR / "index.html")
