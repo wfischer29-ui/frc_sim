@@ -268,7 +268,7 @@ sessions.
     values are "secondary" (team-checked search summaries); read them on SDS's own pages or PDFs
     and mark them `verified: true`.
 
-### Phase 4 — Drawing tools ★ (3 sessions)
+### Phase 4 — Drawing tools ★ (3 sessions) — ✅ done 2026-12-06 (ux-reviewer fixes in)
 - Straight, curve, waypoint settings (Stop/Reach, speed mode), heading points via the rotation
   ring, **drag-along-path scrubbing**, defense zones, delete, undo/redo.
 - Paths painted on the 3D field.
@@ -277,7 +277,7 @@ sessions.
 - **Done when:** you can draw a 3-segment path with a curve, a stop and a heading change, close the
   browser, reopen it, and find it still there.
 
-### Phase 5 — Physics engine ★ (3 sessions)
+### Phase 5 — Physics engine ★ (3 sessions) — engine + physics review done 2026-12-06; waiting on MoSim recordings and a curved-path reference
 - Fastest-motion profile with all limits, bumps, defense zones and rotation.
 - Accel/brake points on the path; **Play** button with real-time and slow motion.
 - All §5.6 checks pass; MoSim benchmark recorded; skeptic review done.
