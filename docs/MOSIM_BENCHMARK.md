@@ -20,6 +20,20 @@ decision C). MoSim is only a benchmark you drive by hand: we never read or copy 
 6. **Labels:** before each test, say its number out loud (if the mic is on), or write it down
    with the time on the video.
 
+## If there's no overhead camera (3rd or 1st person only)
+
+That still works: we measure **time between landmarks** instead of distances on screen.
+- Use **3rd person** (camera behind the robot), so you can see the bumpers cross the lines.
+- **Wall to wall** (16.54 m on the 2026 field) is the main test. Along the way, the video gives
+  split times at the blue **ROBOT STARTING LINE** (about 4.0 m from the blue wall), the
+  **CENTER LINE** (8.27 m) and the red **ROBOT STARTING LINE** (12.54 m), and the finish when the
+  bumpers touch the red wall. The distance driven is 16.54 m minus the robot's length, so note
+  the robot's size if the game shows it.
+- Splits give the speed between landmarks, so they show both acceleration and top speed.
+- Runs 5 (spin), 7 (circle: time per lap), 8 (bump: splits before and after) and 4 (sideways,
+  wall to wall across 8.07 m) also work this way. Run 3 (stop) is rough without a top view: note
+  which landmark the robot stops nearest.
+
 ## The runs (do each 3–5 times)
 
 | # | Test | Start | What to do | What it measures |
