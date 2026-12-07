@@ -36,10 +36,11 @@ LOW_M = 0.20         # all surfaces below this: bump / ramp candidate (taller bl
 OVERHEAD_M = 0.10    # lowest surface above this: robots may pass underneath
 PERIMETER_INSET_M = 0.06  # perimeter parts this close to the field edge are the edge itself
 MIN_CELLS = 4        # smaller patches are noise (bolts, brackets)
+TAPE_CELL_M = 0.02   # tape is 2-3 in wide: a finer grid
 
 DEFAULT_RULES = {
-    "perimeter": r"perimeter|guardrail|border|alliance wall|driver station",
-    "skip": r"carpet|scoring table|field management|fuel|cargo|cone|cube|note|coral|algae|ball|game piece|seaming",
+    "perimeter": r"perimeter|guardrail|border|alliance wall|driver station|field wall",
+    "skip": r"carpet|scoring table(?!-side)|field management|fuel|cargo|cone|cube|note|coral|algae|ball|game piece|staged|gamed pieces|seaming",
     "tape": r"tape",
 }
 
@@ -89,8 +90,13 @@ def load_groups(path, rules=None) -> dict:
     """CAD meshes grouped by top-level assembly: {name: {"tris": (n,3,3) array, "colors": {...}, "instances": [...]}}."""
     rules = {**DEFAULT_RULES, **(rules or {})}
     groups: dict = defaultdict(lambda: {"tris": [], "colors": defaultdict(int), "instances": []})
-    for inst in mesh_instances(path):
-        key = inst["path"][1] if len(inst["path"]) > 1 else inst["name"]
+    instances = mesh_instances(path)
+    # Skip wrapper assemblies (one child each): group at the first level where names differ.
+    depth = 0
+    while all(len(i["path"]) > depth for i in instances) and len({i["path"][depth] for i in instances}) == 1:
+        depth += 1
+    for inst in instances:
+        key = inst["path"][depth] if len(inst["path"]) > depth else inst["name"]
         tris = np.frombuffer(inst["triangles"], dtype=float).reshape(-1, 3, 3)
         g = groups[key]
         g["tris"].append(tris)
@@ -99,8 +105,8 @@ def load_groups(path, rules=None) -> dict:
     for name, g in groups.items():
         g["tris"] = np.concatenate(g["tris"]) if g["tris"] else np.zeros((0, 3, 3))
         g["role"] = ("tape" if re.search(rules["tape"], name, re.I)
-                     else "skip" if re.search(rules["skip"], name, re.I)
                      else "perimeter" if re.search(rules["perimeter"], name, re.I)
+                     else "skip" if re.search(rules["skip"], name, re.I)
                      else "element")
     return dict(groups)
 
@@ -174,22 +180,20 @@ def import_field(path, *, season: int, game: str, length: float, width: float, r
         if g["role"] == "skip" or not len(g["tris"]):
             continue
         if g["role"] == "tape":
-            for k, inst in enumerate(g["instances"]):
-                pts = transform(inst["tris"].reshape(-1, 3))
-                xs, ys = pts[:, 0], pts[:, 1]
-                if xs.max() < 0 or ys.max() < 0 or xs.min() > length or ys.min() > width:
-                    continue
-                x0, x1 = max(xs.min(), 0.0), min(xs.max(), length)
-                y0, y1 = max(ys.min(), 0.0), min(ys.max(), width)
+            # Tape: trace the strips themselves (one tape piece can be L-shaped or a frame), as
+            # rectangles on a 2 cm grid. A bounding box would paint the whole area inside.
+            for inst in g["instances"]:
+                pts = transform(_sample_triangles(inst["tris"], TAPE_CELL_M / 2))
                 color = inst["color"] or (1, 1, 1)
-                element = {
-                    "id": f"{_slug(_clean_name(name))}_{k + 1}", "type": "line", "name": _clean_name(name),
-                    "color": "#%02x%02x%02x" % tuple(int(255 * c) for c in color),
-                    "source": f"CAD: {name}", "review": "auto",
-                    "shape": {"polygon": _rect(x0, y0, x1, y1)},
-                }
-                elements.append(element)
-                entry["made"].append(element["id"])
+                for x0, y0, x1, y1 in _tape_rectangles(pts, length, width):
+                    element = {
+                        "id": "", "type": "line", "name": _clean_name(name),
+                        "color": "#%02x%02x%02x" % tuple(int(255 * c) for c in color),
+                        "source": f"CAD: {name}", "review": "auto",
+                        "shape": {"polygon": _rect(x0, y0, x1, y1)},
+                    }
+                    elements.append(element)
+                    entry["made"].append(element)
             continue
 
         pts = transform(_sample_triangles(g["tris"], CELL_M / 2))
@@ -252,15 +256,16 @@ def import_field(path, *, season: int, game: str, length: float, width: float, r
     for e in elements:
         if e["id"]:
             continue
-        stem = "_".join(filter(None, [e.get("alliance"), _slug(e["name"]), e["type"] if e["type"] != "obstacle" else ""]))
+        kind = "" if e["type"] in ("obstacle", "line") else e["type"]
+        stem = "_".join(filter(None, [e.get("alliance"), _slug(e["name"]), kind]))
         counts[stem] += 1
         e["id"] = f"{stem}_{counts[stem]}"
         if e.get("alliance") is None:
-            e.pop("alliance")
+            e.pop("alliance", None)
     for entry in report_groups:
         entry["made"] = [m if isinstance(m, str) else m["id"] for m in entry["made"]]
 
-    table = [g for g in groups.values() if re.search("scoring table", next(k for k, v in groups.items() if v is g), re.I)]
+    table = [g for g in groups.values() if re.search("scoring table(?!-side)", next(k for k, v in groups.items() if v is g), re.I)]
     if table:
         ty = transform(table[0]["tris"].reshape(-1, 3))[:, 1].mean()
         notes.append(f"scoring table at y = {ty:.2f} m: " + ("OK (y = 0 side)" if ty < width / 2 else "WRONG SIDE: check the turn"))
@@ -323,6 +328,31 @@ def blocked_map(field: dict, robot_height: float, cell: float = 0.05) -> np.ndar
             j = i
         out |= inside
     return out
+
+
+def _tape_rectangles(pts: np.ndarray, length: float, width: float) -> list[tuple]:
+    """Cover the tape's cells with as few rectangles as a simple greedy pass finds."""
+    c = TAPE_CELL_M
+    nx, ny = int(math.ceil(length / c)), int(math.ceil(width / c))
+    keep = (pts[:, 0] >= 0) & (pts[:, 0] < length) & (pts[:, 1] >= 0) & (pts[:, 1] < width)
+    pts = pts[keep]
+    mask = np.zeros((nx, ny), bool)
+    mask[(pts[:, 0] / c).astype(int), (pts[:, 1] / c).astype(int)] = True
+    mask = ndimage.binary_closing(mask, np.ones((2, 2)))  # fill 1-cell gaps between samples
+    rects = []
+    for i, j in zip(*np.nonzero(mask)):
+        if not mask[i, j]:
+            continue
+        j1 = j
+        while j1 + 1 < ny and mask[i, j1 + 1]:
+            j1 += 1
+        i1 = i
+        while i1 + 1 < nx and mask[i1 + 1, j:j1 + 1].all():
+            i1 += 1
+        mask[i:i1 + 1, j:j1 + 1] = False
+        if (i1 - i + 1) * (j1 - j + 1) >= 2:
+            rects.append((i * c, j * c, min((i1 + 1) * c, length), min((j1 + 1) * c, width)))
+    return rects
 
 
 def _rect(x0, y0, x1, y1):

@@ -51,7 +51,7 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   user changed (`5924sim.robot.v2`), so changed defaults still reach everyone.
 - `web/js/units.js`: Imperial/Metric toggle is display-only. Settings stay in inches/pounds
   (what the API takes) and results come back in SI; convert only in the UI.
-- Link options: `?view=3d`, `?look=x,y,distance[,azimuth,tilt]`, `?units=metric`, `?gray=1`.
+- Link options: `?view=3d`, `?look=x,y,distance[,azimuth,tilt]`, `?units=metric`, `?gray=1`, `?season=2023`.
 - Drawing (Phase 4): `web/js/plan_editor.js` holds the plan, tools, undo/redo and auto-save
   (PUT `/api/plans/{name}` → gitignored `plans/`). It draws its own shapes on
   `FieldView.overlay` for instant dragging; the server is the source of truth for samples,

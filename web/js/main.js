@@ -251,7 +251,10 @@ async function start() {
       return;
     }
     seasonSelect.replaceChildren(...seasons.map((s) => new Option(s, s)));
-    await loadSeason(seasons[0]);
+    // Link option ?season=2023 opens that season's field (newest otherwise).
+    const linkedSeason = new URLSearchParams(location.search).get('season');
+    if (seasons.includes(linkedSeason)) seasonSelect.value = linkedSeason;
+    await loadSeason(seasonSelect.value);
     await editor.start().catch((err) => setStatus(`Could not load plans: ${err.message}`));
     if (new URLSearchParams(location.search).get('gray') === '1') document.getElementById('gray-toggle').click();
     // Optional: open straight into 3D with ?view=3d
