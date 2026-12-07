@@ -156,6 +156,17 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .speed-legend i.hit { background: repeating-linear-gradient(90deg, #ff2d2d 0 4px, transparent 4px 6px); height: 6px; }
 .gray-key i { background: repeating-linear-gradient(45deg, #c9d2df 0 2px, #2a2f38 2px 5px) !important; height: 10px !important; width: 14px; }
 .toolbar kbd { font: 10px/1 ui-monospace, monospace; opacity: 0.6; margin-left: 2px; }
+.play-bar {
+  position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 2;
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 18px;
+  background: rgba(27, 32, 41, 0.92); border: 1px solid var(--border); font-size: 12px;
+  max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center;
+}
+.play-bar.empty { display: none; }
+.play-bar #play-button { min-width: 84px; border-radius: 999px; }
+.play-bar input[type=range] { width: 260px; accent-color: var(--accent); }
+.play-time { font-variant-numeric: tabular-nums; min-width: 96px; }
+.play-readout { color: var(--muted); min-width: 170px; }
 .field-coords {
   position: absolute; right: 8px; bottom: 40px; padding: 3px 8px; border-radius: 4px; font-size: 11px;
   color: var(--muted); background: rgba(18, 21, 27, 0.8); pointer-events: none;
@@ -179,4 +190,5 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .plan-summary h3 { margin: 0 0 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .plan-summary .path-line { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0; }
 .plan-summary .hit { color: #f3b0b0; font-size: 12px; }
+.plan-summary .time { font-size: 15px; font-weight: 600; color: var(--accent); }
 .plan-summary .ok { color: #8fdcb4; font-size: 12px; }

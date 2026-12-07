@@ -82,10 +82,20 @@
         <span class="shape">○ Reach</span>
         <span class="shape">◆ Curve handle</span>
         <span class="shape">▲ Facing</span>
+        <span><i style="background:#3ecf8e;width:4px;height:10px"></i>Stop speeding up</span>
+        <span><i style="background:#ff4d4d;width:4px;height:10px"></i>Start braking</span>
         <span id="gray-legend" class="gray-key" hidden><i></i><span></span></span>
       </div>
       </div>
       <div id="field-canvas" class="field-canvas"></div>
+      <div id="play-bar" class="play-bar empty" aria-label="Play the path">
+        <button id="play-button" title="Play / pause (K)">▶ Play</button>
+        <select id="play-path" aria-label="Which path" hidden></select>
+        <select id="play-speed" aria-label="Playback speed"></select>
+        <input id="play-slider" type="range" min="0" max="1000" value="0" aria-label="Time along the path">
+        <span id="play-time" class="play-time"></span>
+        <span id="play-readout" class="play-readout"></span>
+      </div>
       <div id="field-status" class="field-status">Loading field…</div>
       <div id="field-coords" class="field-coords"></div>
       <div class="field-hint">2D: two-finger scroll, Space+drag or right-drag to pan · pinch or mouse wheel to zoom · double-click (Select) to reset &nbsp;|&nbsp; 3D: drag to orbit · draw in 2D</div>

@@ -4,6 +4,7 @@ import { FieldView } from './field_view.js';
 import { setupLayout } from './layout.js';
 import { PlanEditor, TOOLS } from './plan_editor.js';
 import { renderPlanSummary } from './plan_summary_view.js';
+import { Playback } from './playback.js';
 import { RobotSettings } from './robot_settings.js';
 import { renderLimits, renderLimitsError } from './robot_limits_view.js';
 import { onUnitsChange, setUnitSystem, unitSystem, units } from './units.js';
@@ -36,7 +37,10 @@ const editor = new PlanEditor(fieldView, {
     document.querySelector('#gray-legend span').textContent = `Gray = robot center can't go here (facing ${deg}°)`;
   },
   onStatus: (text) => { toolMessage = text; setStatus(text); },
-  onAnalysis: (summary) => renderPlanSummary(planInfoEl, (lastPlanSummary = summary)),
+  onAnalysis: (summary) => {
+    renderPlanSummary(planInfoEl, (lastPlanSummary = summary));
+    playback?.update();
+  },
   onPlanList: (list, current) => {
     planSelect.replaceChildren(...list.map((p) => new Option(p.name, p.name)));
     if (current) planSelect.value = current;
@@ -47,6 +51,15 @@ const editor = new PlanEditor(fieldView, {
   },
 });
 fieldView.controls2d.addEventListener('change', () => editor.redraw()); // handles keep their size on screen
+const playback = new Playback(fieldView, editor, {
+  bar: document.getElementById('play-bar'),
+  play: document.getElementById('play-button'),
+  speed: document.getElementById('play-speed'),
+  slider: document.getElementById('play-slider'),
+  time: document.getElementById('play-time'),
+  path: document.getElementById('play-path'),
+  readout: document.getElementById('play-readout'),
+});
 
 function setupToolbar() {
   const toolButtons = [...document.querySelectorAll('.toolbar [data-tool]')];

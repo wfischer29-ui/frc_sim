@@ -32,7 +32,10 @@
     "speed_efficiency": "ESTIMATE. Real top speed as a fraction of theoretical free speed (friction, voltage sag); robots typically reach 80-90%.",
     "wheel_inset_in": "ESTIMATE. Distance from the frame edge to the wheel's contact point. Replace with your module's CAD.",
     "motor_mode": "FOC is the default because 5924 uses it (decided 2026-12-06). FOC needs a Phoenix Pro license; pick Trapezoidal if your team doesn't have one.",
-    "robot_height_in": "2026 maximum robot height (30 in, R104/R107 in robot_limits.json). Lower it to your robot's real height: under 22.25 in it fits under the TRENCH, so the gray areas and collision checks let it through."
+    "robot_height_in": "2026 maximum robot height (30 in, R104/R107 in robot_limits.json). Lower it to your robot's real height: under 22.25 in it fits under the TRENCH, so the gray areas and collision checks let it through.",
+    "speed_mode_fraction": "Planning choices, not physics: Slow caps the path at 50% of top speed, Normal at 75%, Max at 100%.",
+    "corner_cut_m": "ESTIMATE. At a sharp corner on a Reach point, path-following code rounds the corner slightly. We assume it starts turning 0.15 m before the corner, which sets how fast it can take the corner (a 90 degree corner gets a 0.15 m radius).",
+    "bump_safe_speed_m_s": "ESTIMATE, to be calibrated with the MoSim BUMP runs and robot logs. Fastest speed to cross a bump while staying in control, for a 10 in CG robot; a higher CG lowers it (scaled by the square root of 10 in / CG height)."
   },
   "height_profiles": {
     "short": {
@@ -48,5 +51,15 @@
       "cg_height_in": 18.0
     }
   },
-  "height_profiles_note": "ESTIMATES of center-of-gravity height above the carpet, picked to span low to top-heavy robots. Replace with a CAD measurement for a real robot."
+  "height_profiles_note": "ESTIMATES of center-of-gravity height above the carpet, picked to span low to top-heavy robots. Replace with a CAD measurement for a real robot.",
+  "motion": {
+    "speed_mode_fraction": {
+      "slow": 0.5,
+      "normal": 0.75,
+      "max": 1.0
+    },
+    "corner_cut_m": 0.15,
+    "bump_safe_speed_m_s": 2.0,
+    "bump_reference_cg_in": 10.0
+  }
 }

@@ -690,7 +690,7 @@ export class PlanEditor {
         if (path.waypoints.length < 2) return null;
         const response = await fetch(`/api/path/analyze?season=${season}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path, robot: this.robot }),
+          body: JSON.stringify({ path, robot: this.robot, zones: this.plan.zones }),
         });
         return response.ok ? response.json() : null;
       }));
@@ -712,6 +712,9 @@ export class PlanEditor {
         points: path.waypoints.length,
         stops: path.waypoints.filter((w, j) => w.stop || j === 0 || j === path.waypoints.length - 1).length,
         length_m: this.analysis[i]?.length_m ?? 0,
+        time_s: this.analysis[i]?.motion?.time_s ?? null,
+        peak_m_s: this.analysis[i]?.motion?.top_speed_reached_m_s ?? null,
+        zone_delay_s: this.analysis[i]?.motion?.zone_delay_s ?? 0,
         collisions: this.analysis[i]?.collisions ?? [],
       })),
     };
@@ -834,6 +837,18 @@ export class PlanEditor {
         this.add(new THREE.Mesh(polygonGeometry([[wx, wy + r], [wx - r * 0.9, wy - r * 0.6], [wx + r * 0.9, wy - r * 0.6]]), flatMaterial(0xff2d2d, 1)), LAYER.handle);
       }
 
+      // Where to stop speeding up (green bar) and where to start braking (red bar).
+      for (const e of this.analysis[pi]?.motion?.events ?? []) {
+        const color = e.to === 'brake' ? 0xff4d4d : e.from === 'accel' ? 0x3ecf8e : null;
+        if (color == null) continue;
+        const sample = this.analysis[pi].samples.find((s) => s.s >= e.s) ?? e;
+        const angle = Math.atan2(sample.y - e.y, sample.x - e.x) || this.pathAngle(pi, e.s);
+        const half = lineWidth * 3.2;
+        const nx = -Math.sin(angle) * half;
+        const ny = Math.cos(angle) * half;
+        this.add(new THREE.Mesh(ribbon([[e.x - nx, e.y - ny], [e.x + nx, e.y + ny]], lineWidth * 1.3), flatMaterial(color, 1)), LAYER.handle);
+      }
+
       // Robot outlines where the heading is set, and at the start.
       const size = this.robotSize();
       const start = path.waypoints[0];
@@ -882,6 +897,15 @@ export class PlanEditor {
       holder.add(turn);
       this.add(holder, LAYER.ghost);
     }
+  }
+
+  // Direction of travel on path pi at distance s (for drawing the event bars across the path).
+  pathAngle(pi, s) {
+    const samples = this.analysis[pi]?.samples ?? [];
+    const i = samples.findIndex((p) => p.s >= s);
+    const a = samples[Math.max(0, i - 1)];
+    const b = samples[Math.min(samples.length - 1, i + 1)];
+    return a && b ? Math.atan2(b.y - a.y, b.x - a.x) : 0;
   }
 
   isSelected(kind, path, key) {

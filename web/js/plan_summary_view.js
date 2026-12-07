@@ -13,6 +13,10 @@ export function renderPlanSummary(el, summary) {
   }
   for (const path of summary.paths) {
     box.append(line(`Path ${path.number}`, `${length(path.length_m)} · ${path.points} points · ${path.stops} stops`));
+    if (path.time_s != null) {
+      const delay = path.zone_delay_s ? ` (incl. ${path.zone_delay_s.toFixed(1)} s defense delay)` : '';
+      box.append(line(`⏱ ${path.time_s.toFixed(2)} s${delay}`, `top ${speed(path.peak_m_s)}`, 'time'));
+    }
     if (!path.collisions.length) box.append(line('✓ Robot fits along the whole path', null, 'ok'));
     for (const hit of path.collisions) box.append(line(collisionText(hit), null, 'hit'));
   }
@@ -27,6 +31,10 @@ function collisionText(hit) {
   }
   if (hit.reason === 'wall') return `⚠ Robot hits the field wall, ${where}. Move the path away from the wall.`;
   return `⚠ Runs into the ${hit.element}, ${where}. Move the path (turn on Gray areas to see where the robot fits).`;
+}
+
+function speed(v) {
+  return units().speed.unit === 'm/s' ? `${v.toFixed(2)} m/s` : `${(v * 3.28084).toFixed(1)} ft/s`;
 }
 
 function height(m) {

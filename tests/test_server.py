@@ -77,6 +77,7 @@ def test_analyze_path_through_the_hub():
     body = client.post("/api/path/analyze", json={"path": path, "robot": {}}).json()
     assert body["length_m"] == pytest.approx(5.0)
     assert any("HUB" in h["element"].upper() for h in body["collisions"])
+    assert body["motion"]["time_s"] > 0 and body["samples"][-1]["v"] == 0
 
 
 def test_gray_areas_endpoint():

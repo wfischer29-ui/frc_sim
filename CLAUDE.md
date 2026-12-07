@@ -58,6 +58,9 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   headings and collisions (`sim/path.py`, `sim/geometry.py`, POST `/api/path/analyze`,
   POST `/api/gray-areas`). Plan format is documented at the top of `sim/path.py`.
   In 2D the left button belongs to the tools; right-drag pans.
+- Motion (Phase 5): `sim/profile.py` (forward/backward passes over the path samples) runs inside
+  `/api/path/analyze` (`motion` + per-sample `v`, `t`, `phase`, `limit`); `web/js/playback.js` is the
+  Play bar (`?t=1.5` opens at 1.5 s). Motion estimates live in `parts/defaults.json` → `motion`.
 - `server/app.py`: the static mount at `/` must stay last, or it swallows API routes.
 - Browser test: `tests/test_browser.py` runs `web/tests/plan_editor_test.html` in headless
   Chrome (fake field + fake server); skipped without Chrome.

@@ -24,11 +24,25 @@ the wheel. Real robots also fall about 10% short of free speed, mostly from batt
 friction that grows with speed. Explaining that 10% with drag alone would take about 300 N, which
 isn't realistic, so it gets its own factor until the battery model exists.
 
+## Phase 5: driving a path (`sim/profile.py`)
+
+| Step | What happens | Estimates used |
+| --- | --- | --- |
+| Speed cap at every 2 cm | lowest of: top speed × speed mode (Slow 50%, Normal 75%, Max 100%); curves √(grip ÷ curvature); sharp corners at Reach points (rounded with a 0.15 m corner cut); spinning (module speed = robot speed + turn rate × 0.46 m); BUMP safe speed; defense zone cap; 0 at the start, end and Stop points | corner cut 0.15 m; BUMP 2.0 m/s for a 10 in CG, lower for higher CG (both ESTIMATES in `parts/defaults.json`) |
+| Forward pass | speed up as hard as allowed: motor torque falls with speed, weight transfer, and grip shared with turning (√(a_forward² + a_sideways²) ≤ min(μg, tipping)) | |
+| Backward pass | the same going backwards, braking with full current-limited torque | |
+| Result | the lower of the two at each point; the switches are the green "stop speeding up" and red "start braking" bars on the path | |
+| Time | Δs ÷ average speed, summed; plus each defense zone's delay | |
+
+Checks: `tests/test_profile.py` (trapezoid and triangle by hand, circle, 90° corner, Stop vs
+Reach, spinning, matches the Phase 3 sprint, spacing halved changes < 0.5%, speed modes, bump,
+defense zone, heavier never faster).
+
 **Not modeled yet (later phases):**
 - Battery sag (Phase 6). When it arrives, lower or remove *top speed efficiency*, or the voltage
   loss gets counted twice. Near top speed, four drive motors at 80 A can pull about 320 A from
   the battery.
-- Rotation sharing module speed (Phase 5).
+- How fast the robot can *change* its turning speed, and the time to steer the modules.
 - A center of gravity that isn't centered. A CG 2 in off-center lowers the tipping limit by
   about 19%.
 

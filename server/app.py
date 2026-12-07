@@ -16,6 +16,7 @@ from sim.drivetrain import check_rules, compute_limits, resolve_robot
 from sim.geometry import find_collisions, gray_areas
 from sim.parts import load_parts, load_robot_limits
 from sim.path import sample_path
+from sim.profile import simulate_path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
@@ -128,8 +129,9 @@ def delete_plan(name: str) -> dict:
 
 @app.post("/api/path/analyze")
 def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
-    """Sample a drawn path (with headings) and find where the robot would hit something.
-    Body: {"path": {...}, "robot": {robot settings}}."""
+    """Sample a drawn path (with headings), find where the robot would hit something, and
+    work out the fastest way to drive it (speed and time at every sample).
+    Body: {"path": {...}, "robot": {robot settings}, "zones": [defense zones]}."""
     field = get_field(season)
     robot = _robot(body.get("robot") or {})
     try:
@@ -137,6 +139,10 @@ def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
     except (KeyError, TypeError, IndexError) as err:
         raise HTTPException(status_code=400, detail=f"Bad path: {err}") from err
     sampled["collisions"] = find_collisions(field, robot, sampled["samples"])
+    try:
+        sampled["motion"] = simulate_path(sampled, body["path"], body.get("robot") or {}, field, body.get("zones") or [])
+    except (ValueError, KeyError, TypeError) as err:
+        raise HTTPException(status_code=400, detail=f"Can't simulate this path: {err}") from err
     return sampled
 
 
