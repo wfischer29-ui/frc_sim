@@ -1,0 +1,59 @@
+"""5924 Simulator local web server.
+
+Serves the page in web/ and a small JSON API. Start it with ./start.command (Mac),
+start.bat (Windows), or:  .venv/bin/uvicorn server.app:app --reload
+"""
+
+import json
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB_DIR = ROOT / "web"
+SEASONS_DIR = ROOT / "seasons"
+
+app = FastAPI(title="5924 Simulator")
+
+
+@app.middleware("http")
+async def always_revalidate(request, call_next):
+    """Make browsers check for newer page files on every load, so updates show up
+    immediately (files that haven't changed are still served from the browser's cache)."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.get("/api/seasons")
+def list_seasons() -> list[str]:
+    """Seasons that have a field file, newest first."""
+    return sorted(
+        (p.name for p in SEASONS_DIR.iterdir() if (p / "field.json").is_file()),
+        reverse=True,
+    )
+
+
+@app.get("/api/seasons/{season}/field")
+def get_field(season: str) -> dict:
+    if not season.isdigit():
+        raise HTTPException(status_code=400, detail="Season must be a year, e.g. 2026")
+    path = SEASONS_DIR / season / "field.json"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail=f"No field file for season {season}")
+    return json.loads(path.read_text())
+
+
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(WEB_DIR / "index.html")
+
+
+app.mount("/", StaticFiles(directory=WEB_DIR), name="web")

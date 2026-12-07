@@ -1,0 +1,103 @@
+:root {
+  --bg: #12151b;
+  --panel: #1b2029;
+  --panel-2: #232a35;
+  --border: #2f3846;
+  --text: #e6e9ef;
+  --muted: #9aa4b2;
+  --accent: #f2b632; /* 5924 gold */
+  --side-width: 380px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; height: 100%; overflow: hidden; }
+
+body { display: flex; flex-direction: column; }
+
+/* ---------- Top bar ---------- */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 600; font-size: 17px; }
+.brand-number { color: var(--accent); }
+.tool-name { margin-left: 12px; color: var(--muted); font-weight: 400; font-size: 14px; }
+.topbar-controls { display: flex; gap: 16px; align-items: center; }
+.season { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+select, button {
+  font: inherit; color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px;
+}
+button { cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.segmented { display: flex; }
+.segmented button { border-radius: 0; min-width: 48px; }
+.segmented button:first-child { border-radius: 6px 0 0 6px; }
+.segmented button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+.segmented button.active { background: var(--accent); color: #1a1a1a; font-weight: 600; }
+
+/* ---------- Workspace: field window | splitter | side windows ---------- */
+.workspace {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 1fr 6px var(--side-width);
+}
+
+.field-window { position: relative; min-width: 0; display: flex; }
+/* Floating tool bar across the top of the field, as in the layout sketch. */
+.toolbar {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2;
+  display: flex; gap: 6px; padding: 6px 10px; border-radius: 999px;
+  background: rgba(27, 32, 41, 0.92); border: 1px solid var(--border);
+}
+.toolbar button { font-size: 13px; border-radius: 999px; white-space: nowrap; }
+.field-canvas { flex: 1; position: relative; min-width: 0; }
+.field-canvas canvas { display: block; width: 100%; height: 100%; }
+.field-status {
+  position: absolute; left: 8px; bottom: 8px; padding: 4px 8px; border-radius: 4px;
+  font-size: 12px; color: var(--muted); background: rgba(18, 21, 27, 0.8); pointer-events: none;
+}
+
+.splitter { background: var(--border); cursor: col-resize; }
+.splitter:hover, .splitter.dragging { background: var(--accent); }
+
+.side-windows {
+  display: flex; flex-direction: column; gap: 8px; padding: 8px;
+  overflow-y: auto; background: var(--bg);
+}
+.window { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+.window-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 10px; border-bottom: 1px solid var(--border);
+}
+.window-header h2 { margin: 0; font-size: 14px; }
+.window-header .collapse { padding: 0 8px; }
+.window.collapsed .window-body { display: none; }
+.window.collapsed .window-header { border-bottom: none; }
+.window-body { padding: 10px; font-size: 13px; }
+.placeholder { color: var(--muted); margin: 0 0 10px; }
+
+.info-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.info-list dt { color: var(--muted); }
+.info-list dd { margin: 0; }
+
+.settings-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 6px 8px; margin-bottom: 6px; border-radius: 6px; background: var(--panel-2);
+}
+.settings-row select { min-width: 120px; }
+
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.chart-box {
+  min-height: 110px; display: flex; flex-direction: column; justify-content: center;
+  text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 6px;
+}
+.chart-box.wide { grid-column: 1 / -1; min-height: 90px; }
+.field-hint {
+  position: absolute; right: 8px; bottom: 8px; padding: 4px 8px; border-radius: 4px;
+  font-size: 11px; color: var(--muted); background: rgba(18, 21, 27, 0.8); pointer-events: none;
+}

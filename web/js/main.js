@@ -1,0 +1,98 @@
+// Entry point: loads the season's field, wires up the view toggle and the window layout.
+
+import { FieldView } from './field_view.js';
+import { setupLayout } from './layout.js';
+
+const M_TO_IN = 39.3701;
+
+const statusEl = document.getElementById('field-status');
+const seasonSelect = document.getElementById('season-select');
+const infoEl = document.getElementById('field-info');
+const button2d = document.getElementById('view-2d');
+const button3d = document.getElementById('view-3d');
+
+const fieldView = new FieldView(document.getElementById('field-canvas'), { onHover: showHover });
+setupLayout();
+
+function setStatus(text) {
+  statusEl.textContent = text;
+}
+
+function showHover(info) {
+  if (!info || !info.point) {
+    setStatus('Hover over the field to see coordinates.');
+    return;
+  }
+  const { x, y } = info.point;
+  const where = `x ${x.toFixed(2)} m, y ${y.toFixed(2)} m  (${(x * M_TO_IN).toFixed(1)} in, ${(y * M_TO_IN).toFixed(1)} in)`;
+  const name = info.element ? `${info.element.name ?? info.element.type}  ·  ` : '';
+  setStatus(name + where);
+}
+
+function setView(mode) {
+  fieldView.setMode(mode);
+  button2d.classList.toggle('active', mode === '2d');
+  button3d.classList.toggle('active', mode === '3d');
+  button2d.setAttribute('aria-pressed', String(mode === '2d'));
+  button3d.setAttribute('aria-pressed', String(mode === '3d'));
+}
+
+function showFieldInfo(field) {
+  const rows = [
+    ['Game', `${field.game} (${field.season})`],
+    ['Field', `${field.size.length.toFixed(2)} × ${field.size.width.toFixed(2)} m`],
+    ['Elements', String(field.elements?.length ?? 0)],
+  ];
+  infoEl.replaceChildren(
+    ...rows.flatMap(([k, v]) => {
+      const dt = document.createElement('dt');
+      dt.textContent = k;
+      const dd = document.createElement('dd');
+      dd.textContent = v;
+      return [dt, dd];
+    }),
+  );
+}
+
+async function getJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    const detail = await response.json().then((b) => b.detail).catch(() => response.statusText);
+    throw new Error(detail);
+  }
+  return response.json();
+}
+
+async function loadSeason(season) {
+  setStatus(`Loading ${season} field…`);
+  try {
+    const field = await getJson(`/api/seasons/${season}/field`);
+    fieldView.setField(field);
+    showFieldInfo(field);
+    setStatus('Hover over the field to see coordinates.');
+  } catch (err) {
+    setStatus(`Could not load the ${season} field: ${err.message}`);
+  }
+}
+
+async function start() {
+  button2d.addEventListener('click', () => setView('2d'));
+  button3d.addEventListener('click', () => setView('3d'));
+  seasonSelect.addEventListener('change', () => loadSeason(seasonSelect.value));
+
+  try {
+    const seasons = await getJson('/api/seasons');
+    if (seasons.length === 0) {
+      setStatus('No seasons found. Add seasons/<year>/field.json.');
+      return;
+    }
+    seasonSelect.replaceChildren(...seasons.map((s) => new Option(s, s)));
+    await loadSeason(seasons[0]);
+    // Optional: open straight into 3D with ?view=3d
+    if (new URLSearchParams(location.search).get('view') === '3d') setView('3d');
+  } catch (err) {
+    setStatus(`Could not reach the server: ${err.message}`);
+  }
+}
+
+start();

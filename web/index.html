@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>5924 Simulator</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <!-- three.js is stored in web/vendor so the simulator works with no internet. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/three.module.js",
+        "three/addons/": "/vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-number">5924</span> Simulator
+      <span class="tool-name">Drive Simulator</span>
+    </div>
+    <div class="topbar-controls">
+      <label class="season">
+        Season
+        <select id="season-select" aria-label="Season"></select>
+      </label>
+      <div class="segmented" role="group" aria-label="View mode">
+        <button id="view-2d" class="active" aria-pressed="true">2D</button>
+        <button id="view-3d" aria-pressed="false">3D</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="field-window" aria-label="Field">
+      <nav class="toolbar" aria-label="Drawing tools">
+        <!-- Tool order follows the layout sketch (docs/LAYOUT.md). Enabled in Phase 4. -->
+        <button disabled title="Point to point: straight path between two points (Phase 4)">Point to point</button>
+        <button disabled title="Curved point to point (Phase 4)">Curved</button>
+        <button disabled title="Waypoint type: Stop = slow down, stop at the point, then accelerate to the next one. Reach = roll through the point and carry speed into the next segment (Phase 4)">Stop / Reach</button>
+        <button disabled title="Zone setting: draw a defense zone (Phase 4)">Zone</button>
+        <button disabled title="Robot orientation: set which way the robot faces (Phase 4)">Orientation</button>
+        <button disabled title="Speed over distance chart (Phase 6)">Speed</button>
+      </nav>
+      <div id="field-canvas" class="field-canvas"></div>
+      <div id="field-status" class="field-status">Loading field…</div>
+      <div class="field-hint">2D: drag to pan · scroll to zoom · double-click to reset &nbsp;|&nbsp; 3D: drag to orbit · right-drag to pan</div>
+    </section>
+
+    <div id="splitter" class="splitter" role="separator" aria-orientation="vertical"
+         title="Drag to resize"></div>
+
+    <aside class="side-windows">
+      <section class="window" id="specs-window">
+        <header class="window-header">
+          <h2>Robot settings</h2>
+          <button class="collapse" aria-expanded="true" title="Collapse">–</button>
+        </header>
+        <div class="window-body">
+          <!-- Rows with dropdowns, filled in Phase 3. -->
+          <div class="settings-row"><span>Swerve module</span><select disabled><option>SDS MK5n</option></select></div>
+          <div class="settings-row"><span>Drive ratio</span><select disabled><option>—</option></select></div>
+          <div class="settings-row"><span>Robot weight</span><select disabled><option>—</option></select></div>
+          <div class="settings-row"><span>Robot height profile</span><select disabled><option>Medium</option></select></div>
+          <p class="placeholder">Robot settings become editable in Phase 3; changes will apply instantly.</p>
+        </div>
+      </section>
+      <section class="window" id="data-window">
+        <header class="window-header">
+          <h2>Charts &amp; data</h2>
+          <button class="collapse" aria-expanded="true" title="Collapse">–</button>
+        </header>
+        <div class="window-body">
+          <div class="chart-grid">
+            <div class="chart-box">Speed over distance<br><small>(Phase 6)</small></div>
+            <div class="chart-box">Battery voltage<br><small>(Phase 6)</small></div>
+            <div class="chart-box wide">Per-path comparison (bars)<br><small>(Phase 6)</small></div>
+          </div>
+          <dl id="field-info" class="info-list"></dl>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

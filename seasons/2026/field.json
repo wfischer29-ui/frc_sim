@@ -1,0 +1,948 @@
+{
+  "format_version": 1,
+  "season": 2026,
+  "game": "REBUILT",
+  "build": "welded",
+  "units": "m",
+  "coordinates": "Origin at the blue alliance wall / scoring-table guardrail corner; +x toward red, +y away from the scoring table, +z up (drawing sheet 11).",
+  "size": {
+    "length": 16.541,
+    "width": 8.0693
+  },
+  "perimeter": {
+    "wall_height": 0.508,
+    "wall_thickness": 0.05
+  },
+  "symmetry": "rotational_180",
+  "sources": {
+    "manual": "rules/past/2026GameManual.pdf (TU22); 'pN' = page",
+    "drawings": "cad/2026/2026-field-dimension-dwgs.pdf (FE-2026 Rev B); 'sheet N' = page",
+    "notes": "docs/FIELD_2026_GEOMETRY.md"
+  },
+  "elements": [
+    {
+      "id": "neutral_zone",
+      "type": "zone",
+      "name": "NEUTRAL ZONE",
+      "color": "#9aa4b2",
+      "source": "sheet 3 (INFERRED 240 in deep; manual says 283 in)",
+      "shape": {
+        "polygon": [
+          [
+            5.2225,
+            0.0
+          ],
+          [
+            11.3185,
+            0.0
+          ],
+          [
+            11.3185,
+            8.0693
+          ],
+          [
+            5.2225,
+            8.0693
+          ]
+        ]
+      }
+    },
+    {
+      "id": "center_line",
+      "type": "line",
+      "name": "CENTER LINE",
+      "color": "#ffffff",
+      "source": "sheet 7; p21",
+      "shape": {
+        "polygon": [
+          [
+            8.2451,
+            0.0
+          ],
+          [
+            8.2959,
+            0.0
+          ],
+          [
+            8.2959,
+            8.0693
+          ],
+          [
+            8.2451,
+            8.0693
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_alliance_zone",
+      "type": "zone",
+      "name": "ALLIANCE ZONE",
+      "source": "p21; sheet 3",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            4.0287,
+            0.0
+          ],
+          [
+            4.0287,
+            8.0693
+          ],
+          [
+            0.0,
+            8.0693
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_starting_line",
+      "type": "line",
+      "name": "ROBOT STARTING LINE",
+      "source": "sheet 3; p21",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            3.9779,
+            0.0
+          ],
+          [
+            4.0287,
+            0.0
+          ],
+          [
+            4.0287,
+            8.0693
+          ],
+          [
+            3.9779,
+            8.0693
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_hub",
+      "type": "obstacle",
+      "name": "HUB",
+      "height": 1.8288,
+      "source": "p22-23; sheets 3-4",
+      "note": "Height set to the 72 in opening edge; the true top is taller (INFERRED, display only)",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            4.0287,
+            3.4376
+          ],
+          [
+            5.2225,
+            3.4376
+          ],
+          [
+            5.2225,
+            4.6314
+          ],
+          [
+            4.0287,
+            4.6314
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_bump_table",
+      "type": "bump",
+      "name": "BUMP (scoring-table side)",
+      "height": 0.1654,
+      "ramp_angle_deg": 15,
+      "source": "p25; sheets 4, 8, 20",
+      "note": "x position INFERRED",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            4.0617,
+            1.5834
+          ],
+          [
+            5.1895,
+            1.5834
+          ],
+          [
+            5.1895,
+            3.4376
+          ],
+          [
+            4.0617,
+            3.4376
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_bump_audience",
+      "type": "bump",
+      "name": "BUMP (audience side)",
+      "height": 0.1654,
+      "ramp_angle_deg": 15,
+      "source": "p25; sheets 4, 8, 20",
+      "note": "x position INFERRED",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            4.0617,
+            4.6314
+          ],
+          [
+            5.1895,
+            4.6314
+          ],
+          [
+            5.1895,
+            6.4856
+          ],
+          [
+            4.0617,
+            6.4856
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_trench_post_table",
+      "type": "obstacle",
+      "name": "TRENCH post (scoring-table side)",
+      "height": 1.0223,
+      "source": "sheet 4; p25",
+      "note": "post depth in x INFERRED (full 47 in, conservative)",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            4.0287,
+            1.2786
+          ],
+          [
+            5.2225,
+            1.2786
+          ],
+          [
+            5.2225,
+            1.5834
+          ],
+          [
+            4.0287,
+            1.5834
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_trench_table",
+      "type": "passage",
+      "name": "TRENCH (scoring-table side)",
+      "height": 1.0223,
+      "clearance": 0.5651,
+      "source": "p25; sheet 8",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            4.0287,
+            0.0
+          ],
+          [
+            5.2225,
+            0.0
+          ],
+          [
+            5.2225,
+            1.2786
+          ],
+          [
+            4.0287,
+            1.2786
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_trench_post_audience",
+      "type": "obstacle",
+      "name": "TRENCH post (audience side)",
+      "height": 1.0223,
+      "source": "sheet 4; p25",
+      "note": "post depth in x INFERRED (full 47 in, conservative)",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            4.0287,
+            6.4856
+          ],
+          [
+            5.2225,
+            6.4856
+          ],
+          [
+            5.2225,
+            6.7904
+          ],
+          [
+            4.0287,
+            6.7904
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_trench_audience",
+      "type": "passage",
+      "name": "TRENCH (audience side)",
+      "height": 1.0223,
+      "clearance": 0.5651,
+      "source": "p25; sheets 4, 8",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            4.0287,
+            6.7904
+          ],
+          [
+            5.2225,
+            6.7904
+          ],
+          [
+            5.2225,
+            8.0693
+          ],
+          [
+            4.0287,
+            8.0693
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_tower_base",
+      "type": "zone",
+      "name": "TOWER BASE (floor plate, 0.2-0.3 in edges)",
+      "source": "p27; sheets 3, 7, 11",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            0.0,
+            3.2504
+          ],
+          [
+            1.1476,
+            3.2504
+          ],
+          [
+            1.1476,
+            4.241
+          ],
+          [
+            0.0,
+            4.241
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_tower_arms",
+      "type": "passage",
+      "name": "TOWER support arms",
+      "height": 1.1019,
+      "clearance": 0.7214,
+      "source": "p27; sheet 28",
+      "note": "plan-view footprint INFERRED",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            0.0,
+            3.2982
+          ],
+          [
+            1.016,
+            3.2982
+          ],
+          [
+            1.016,
+            4.1933
+          ],
+          [
+            0.0,
+            4.1933
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_tower_upright_table",
+      "type": "obstacle",
+      "name": "TOWER UPRIGHT (scoring-table side)",
+      "height": 1.8313,
+      "source": "p27; sheet 28",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            1.016,
+            3.2982
+          ],
+          [
+            1.1052,
+            3.2982
+          ],
+          [
+            1.1052,
+            3.3363
+          ],
+          [
+            1.016,
+            3.3363
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_tower_upright_audience",
+      "type": "obstacle",
+      "name": "TOWER UPRIGHT (audience side)",
+      "height": 1.8313,
+      "source": "p27; sheet 28",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            1.016,
+            4.1552
+          ],
+          [
+            1.1052,
+            4.1552
+          ],
+          [
+            1.1052,
+            4.1933
+          ],
+          [
+            1.016,
+            4.1933
+          ]
+        ]
+      }
+    },
+    {
+      "id": "blue_tower_rungs",
+      "type": "climb",
+      "name": "TOWER RUNGS (LOW 27 / MID 45 / HIGH 63 in)",
+      "z_base": 0.6647,
+      "height": 1.6213,
+      "source": "p27; sheet 28",
+      "note": "x band and LOW RUNG bottom INFERRED",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            1.016,
+            3.1488
+          ],
+          [
+            1.1052,
+            3.1488
+          ],
+          [
+            1.1052,
+            4.3426
+          ],
+          [
+            1.016,
+            4.3426
+          ]
+        ]
+      },
+      "levels": [
+        0.6858,
+        1.143,
+        1.6002
+      ]
+    },
+    {
+      "id": "blue_depot",
+      "type": "zone",
+      "name": "DEPOT (1 in barrier; drive-over unclear)",
+      "source": "p26; sheets 3, 7",
+      "note": "Treated as a zone until we know if robots may drive over the barrier",
+      "alliance": "blue",
+      "shape": {
+        "polygon": [
+          [
+            0.0,
+            5.4318
+          ],
+          [
+            0.6858,
+            5.4318
+          ],
+          [
+            0.6858,
+            6.4986
+          ],
+          [
+            0.0,
+            6.4986
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_alliance_zone",
+      "type": "zone",
+      "name": "ALLIANCE ZONE",
+      "source": "p21; sheet 3",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            16.541,
+            8.0693
+          ],
+          [
+            12.5123,
+            8.0693
+          ],
+          [
+            12.5123,
+            0.0
+          ],
+          [
+            16.541,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_starting_line",
+      "type": "line",
+      "name": "ROBOT STARTING LINE",
+      "source": "sheet 3; p21",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            12.5631,
+            8.0693
+          ],
+          [
+            12.5123,
+            8.0693
+          ],
+          [
+            12.5123,
+            0.0
+          ],
+          [
+            12.5631,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_hub",
+      "type": "obstacle",
+      "name": "HUB",
+      "height": 1.8288,
+      "source": "p22-23; sheets 3-4",
+      "note": "Height set to the 72 in opening edge; the true top is taller (INFERRED, display only)",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            12.5123,
+            4.6317
+          ],
+          [
+            11.3185,
+            4.6317
+          ],
+          [
+            11.3185,
+            3.4379
+          ],
+          [
+            12.5123,
+            3.4379
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_bump_table",
+      "type": "bump",
+      "name": "BUMP (scoring-table side)",
+      "height": 0.1654,
+      "ramp_angle_deg": 15,
+      "source": "p25; sheets 4, 8, 20",
+      "note": "x position INFERRED",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            12.4793,
+            6.4859
+          ],
+          [
+            11.3515,
+            6.4859
+          ],
+          [
+            11.3515,
+            4.6317
+          ],
+          [
+            12.4793,
+            4.6317
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_bump_audience",
+      "type": "bump",
+      "name": "BUMP (audience side)",
+      "height": 0.1654,
+      "ramp_angle_deg": 15,
+      "source": "p25; sheets 4, 8, 20",
+      "note": "x position INFERRED",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            12.4793,
+            3.4379
+          ],
+          [
+            11.3515,
+            3.4379
+          ],
+          [
+            11.3515,
+            1.5837
+          ],
+          [
+            12.4793,
+            1.5837
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_trench_post_table",
+      "type": "obstacle",
+      "name": "TRENCH post (scoring-table side)",
+      "height": 1.0223,
+      "source": "sheet 4; p25",
+      "note": "post depth in x INFERRED (full 47 in, conservative)",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            12.5123,
+            6.7907
+          ],
+          [
+            11.3185,
+            6.7907
+          ],
+          [
+            11.3185,
+            6.4859
+          ],
+          [
+            12.5123,
+            6.4859
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_trench_table",
+      "type": "passage",
+      "name": "TRENCH (scoring-table side)",
+      "height": 1.0223,
+      "clearance": 0.5651,
+      "source": "p25; sheet 8",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            12.5123,
+            8.0693
+          ],
+          [
+            11.3185,
+            8.0693
+          ],
+          [
+            11.3185,
+            6.7907
+          ],
+          [
+            12.5123,
+            6.7907
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_trench_post_audience",
+      "type": "obstacle",
+      "name": "TRENCH post (audience side)",
+      "height": 1.0223,
+      "source": "sheet 4; p25",
+      "note": "post depth in x INFERRED (full 47 in, conservative)",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            12.5123,
+            1.5837
+          ],
+          [
+            11.3185,
+            1.5837
+          ],
+          [
+            11.3185,
+            1.2789
+          ],
+          [
+            12.5123,
+            1.2789
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_trench_audience",
+      "type": "passage",
+      "name": "TRENCH (audience side)",
+      "height": 1.0223,
+      "clearance": 0.5651,
+      "source": "p25; sheets 4, 8",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            12.5123,
+            1.2789
+          ],
+          [
+            11.3185,
+            1.2789
+          ],
+          [
+            11.3185,
+            0.0
+          ],
+          [
+            12.5123,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_tower_base",
+      "type": "zone",
+      "name": "TOWER BASE (floor plate, 0.2-0.3 in edges)",
+      "source": "p27; sheets 3, 7, 11",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            16.541,
+            4.8189
+          ],
+          [
+            15.3934,
+            4.8189
+          ],
+          [
+            15.3934,
+            3.8283
+          ],
+          [
+            16.541,
+            3.8283
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_tower_arms",
+      "type": "passage",
+      "name": "TOWER support arms",
+      "height": 1.1019,
+      "clearance": 0.7214,
+      "source": "p27; sheet 28",
+      "note": "plan-view footprint INFERRED",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            16.541,
+            4.7711
+          ],
+          [
+            15.525,
+            4.7711
+          ],
+          [
+            15.525,
+            3.876
+          ],
+          [
+            16.541,
+            3.876
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_tower_upright_table",
+      "type": "obstacle",
+      "name": "TOWER UPRIGHT (scoring-table side)",
+      "height": 1.8313,
+      "source": "p27; sheet 28",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            15.525,
+            4.7711
+          ],
+          [
+            15.4358,
+            4.7711
+          ],
+          [
+            15.4358,
+            4.733
+          ],
+          [
+            15.525,
+            4.733
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_tower_upright_audience",
+      "type": "obstacle",
+      "name": "TOWER UPRIGHT (audience side)",
+      "height": 1.8313,
+      "source": "p27; sheet 28",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            15.525,
+            3.9141
+          ],
+          [
+            15.4358,
+            3.9141
+          ],
+          [
+            15.4358,
+            3.876
+          ],
+          [
+            15.525,
+            3.876
+          ]
+        ]
+      }
+    },
+    {
+      "id": "red_tower_rungs",
+      "type": "climb",
+      "name": "TOWER RUNGS (LOW 27 / MID 45 / HIGH 63 in)",
+      "z_base": 0.6647,
+      "height": 1.6213,
+      "source": "p27; sheet 28",
+      "note": "x band and LOW RUNG bottom INFERRED",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            15.525,
+            4.9205
+          ],
+          [
+            15.4358,
+            4.9205
+          ],
+          [
+            15.4358,
+            3.7267
+          ],
+          [
+            15.525,
+            3.7267
+          ]
+        ]
+      },
+      "levels": [
+        0.6858,
+        1.143,
+        1.6002
+      ]
+    },
+    {
+      "id": "red_depot",
+      "type": "zone",
+      "name": "DEPOT (1 in barrier; drive-over unclear)",
+      "source": "p26; sheets 3, 7",
+      "note": "Treated as a zone until we know if robots may drive over the barrier",
+      "alliance": "red",
+      "shape": {
+        "polygon": [
+          [
+            16.541,
+            2.6375
+          ],
+          [
+            15.8552,
+            2.6375
+          ],
+          [
+            15.8552,
+            1.5707
+          ],
+          [
+            16.541,
+            1.5707
+          ]
+        ]
+      }
+    }
+  ]
+}
