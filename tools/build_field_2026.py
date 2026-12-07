@@ -28,6 +28,12 @@ def rotate_red(points):
     return [[round(L_IN - x, 3), round(W_IN - y, 3)] for x, y in points]
 
 
+# Cross-sections ("profiles"): points (distance along x from the element's start, height),
+# in inches. The shape is extruded across the element's y-range.
+BUMP_PROFILE = [[0, 0], [0, 0.61], [22.20, 6.51], [44.40, 0.61], [44.40, 0]]
+ARM_TOP_IN = 26.25  # 22.25 in clearance + 4 in arm (INFERRED from the scaled elevation)
+TRENCH_POST_PROFILE = [[0, 0], [47.0, 0], [30.5, ARM_TOP_IN], [16.5, ARM_TOP_IN]]
+
 # Blue-half elements, inches. Heights in inches; converted below.
 BLUE = [
     dict(id="alliance_zone", type="zone", name="ALLIANCE ZONE", poly=rect(0, 158.61, 0, W_IN),
@@ -37,20 +43,31 @@ BLUE = [
     dict(id="hub", type="obstacle", name="HUB", poly=rect(158.61, 205.61, 135.34, 182.34),
          height=72.0, source="p22-23; sheets 3-4",
          note="Height set to the 72 in opening edge; the true top is taller (INFERRED, display only)"),
+    # BUMP cross-section along x (sheet 20, GE-26100): ramp toes 0.61 in high at each end of the
+    # 44.40 in base, 15 degree ramps up to the 6.51 in peak in the middle.
     dict(id="bump_table", type="bump", name="BUMP (scoring-table side)", poly=rect(159.91, 204.31, 62.34, 135.34),
-         height=6.513, ramp_angle_deg=15, source="p25; sheets 4, 8, 20", note="x position INFERRED"),
+         height=6.513, ramp_angle_deg=15, profile_in=BUMP_PROFILE,
+         source="p25; sheets 4, 8, 20", note="x position INFERRED"),
     dict(id="bump_audience", type="bump", name="BUMP (audience side)", poly=rect(159.91, 204.31, 182.34, 255.34),
-         height=6.513, ramp_angle_deg=15, source="p25; sheets 4, 8, 20", note="x position INFERRED"),
-    dict(id="trench_post_table", type="obstacle", name="TRENCH post (scoring-table side)",
-         poly=rect(158.61, 205.61, 50.34, 62.34), height=40.25, source="sheet 4; p25",
-         note="post depth in x INFERRED (full 47 in, conservative)"),
-    dict(id="trench_table", type="passage", name="TRENCH (scoring-table side)", poly=rect(158.61, 205.61, 0, 50.34),
-         height=40.25, clearance=22.25, source="p25; sheet 8"),
-    dict(id="trench_post_audience", type="obstacle", name="TRENCH post (audience side)",
-         poly=rect(158.61, 205.61, 255.34, 267.34), height=40.25, source="sheet 4; p25",
-         note="post depth in x INFERRED (full 47 in, conservative)"),
-    dict(id="trench_audience", type="passage", name="TRENCH (audience side)", poly=rect(158.61, 205.61, 267.34, W_IN),
-         height=40.25, clearance=22.25, source="p25; sheets 4, 8"),
+         height=6.513, ramp_angle_deg=15, profile_in=BUMP_PROFILE,
+         source="p25; sheets 4, 8, 20", note="x position INFERRED"),
+    # TRENCH post: 47 x 12 in footprint on the floor (GE-26201/26202 top views), tapering up to
+    # the block that holds the arm. The taper shape is INFERRED from the isometric (sheet 21).
+    dict(id="trench_post_table", type="obstacle", name="TRENCH post (scoring-table side, fixed)",
+         poly=rect(158.61, 205.61, 50.34, 62.34), height=ARM_TOP_IN, profile_in=TRENCH_POST_PROFILE,
+         source="sheet 4; GE-26202 (game-specific dwgs p45)", note="taper INFERRED"),
+    # TRENCH arm: one tube across the opening, centred on the post. Fixed arm 6.00 in wide
+    # (GE-26202), hinged arm 4.00 in (GE-26201). Underside at the 22.25 in clearance (p25,
+    # sheet 8); 4 in tall (INFERRED from the scaled elevation view).
+    dict(id="trench_table", type="passage", name="TRENCH arm (scoring-table side, fixed)",
+         poly=rect(182.11 - 3.0, 182.11 + 3.0, 0, 50.34), height=ARM_TOP_IN, clearance=22.25,
+         source="p25; sheet 8; GE-26202 (game-specific dwgs p45)", note="arm height INFERRED"),
+    dict(id="trench_post_audience", type="obstacle", name="TRENCH post (audience side, hinged)",
+         poly=rect(158.61, 205.61, 255.34, 267.34), height=ARM_TOP_IN, profile_in=TRENCH_POST_PROFILE,
+         source="sheet 4; GE-26201 (game-specific dwgs p43)", note="taper INFERRED"),
+    dict(id="trench_audience", type="passage", name="TRENCH arm (audience side, hinged)",
+         poly=rect(182.11 - 2.0, 182.11 + 2.0, 267.34, W_IN), height=ARM_TOP_IN, clearance=22.25,
+         source="p25; sheets 4, 8; GE-26201 (game-specific dwgs p43)", note="arm height INFERRED"),
     dict(id="tower_base", type="zone", name="TOWER BASE (floor plate, 0.2-0.3 in edges)",
          poly=rect(0, 45.18, 127.97, 166.97), source="p27; sheets 3, 7, 11"),
     dict(id="tower_arms", type="passage", name="TOWER support arms", poly=rect(0, 40.0, 129.85, 165.09),
@@ -85,6 +102,10 @@ def convert(element, alliance=None, red=False):
     for key in ("height", "clearance", "z_base"):
         if key in e:
             e[key] = round(e[key] * IN, 4)
+    if "profile_in" in e:
+        profile = e.pop("profile_in")
+        e["profile"] = {"along": "x", "reversed": red,
+                        "points": [[round(u * IN, 4), round(z * IN, 4)] for u, z in profile]}
     if "levels_in" in e:
         e["levels"] = [round(v * IN, 4) for v in e.pop("levels_in")]
     return e

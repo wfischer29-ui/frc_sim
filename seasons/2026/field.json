@@ -185,6 +185,32 @@
             3.4376
           ]
         ]
+      },
+      "profile": {
+        "along": "x",
+        "reversed": false,
+        "points": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0155
+          ],
+          [
+            0.5639,
+            0.1654
+          ],
+          [
+            1.1278,
+            0.0155
+          ],
+          [
+            1.1278,
+            0.0
+          ]
+        ]
       }
     },
     {
@@ -215,15 +241,41 @@
             6.4856
           ]
         ]
+      },
+      "profile": {
+        "along": "x",
+        "reversed": false,
+        "points": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0155
+          ],
+          [
+            0.5639,
+            0.1654
+          ],
+          [
+            1.1278,
+            0.0155
+          ],
+          [
+            1.1278,
+            0.0
+          ]
+        ]
       }
     },
     {
       "id": "blue_trench_post_table",
       "type": "obstacle",
-      "name": "TRENCH post (scoring-table side)",
-      "height": 1.0223,
-      "source": "sheet 4; p25",
-      "note": "post depth in x INFERRED (full 47 in, conservative)",
+      "name": "TRENCH post (scoring-table side, fixed)",
+      "height": 0.6667,
+      "source": "sheet 4; GE-26202 (game-specific dwgs p45)",
+      "note": "taper INFERRED",
       "alliance": "blue",
       "shape": {
         "polygon": [
@@ -244,32 +296,55 @@
             1.5834
           ]
         ]
+      },
+      "profile": {
+        "along": "x",
+        "reversed": false,
+        "points": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.1938,
+            0.0
+          ],
+          [
+            0.7747,
+            0.6667
+          ],
+          [
+            0.4191,
+            0.6667
+          ]
+        ]
       }
     },
     {
       "id": "blue_trench_table",
       "type": "passage",
-      "name": "TRENCH (scoring-table side)",
-      "height": 1.0223,
+      "name": "TRENCH arm (scoring-table side, fixed)",
+      "height": 0.6667,
       "clearance": 0.5651,
-      "source": "p25; sheet 8",
+      "source": "p25; sheet 8; GE-26202 (game-specific dwgs p45)",
+      "note": "arm height INFERRED",
       "alliance": "blue",
       "shape": {
         "polygon": [
           [
-            4.0287,
+            4.5494,
             0.0
           ],
           [
-            5.2225,
+            4.7018,
             0.0
           ],
           [
-            5.2225,
+            4.7018,
             1.2786
           ],
           [
-            4.0287,
+            4.5494,
             1.2786
           ]
         ]
@@ -278,10 +353,10 @@
     {
       "id": "blue_trench_post_audience",
       "type": "obstacle",
-      "name": "TRENCH post (audience side)",
-      "height": 1.0223,
-      "source": "sheet 4; p25",
-      "note": "post depth in x INFERRED (full 47 in, conservative)",
+      "name": "TRENCH post (audience side, hinged)",
+      "height": 0.6667,
+      "source": "sheet 4; GE-26201 (game-specific dwgs p43)",
+      "note": "taper INFERRED",
       "alliance": "blue",
       "shape": {
         "polygon": [
@@ -302,32 +377,55 @@
             6.7904
           ]
         ]
+      },
+      "profile": {
+        "along": "x",
+        "reversed": false,
+        "points": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.1938,
+            0.0
+          ],
+          [
+            0.7747,
+            0.6667
+          ],
+          [
+            0.4191,
+            0.6667
+          ]
+        ]
       }
     },
     {
       "id": "blue_trench_audience",
       "type": "passage",
-      "name": "TRENCH (audience side)",
-      "height": 1.0223,
+      "name": "TRENCH arm (audience side, hinged)",
+      "height": 0.6667,
       "clearance": 0.5651,
-      "source": "p25; sheets 4, 8",
+      "source": "p25; sheets 4, 8; GE-26201 (game-specific dwgs p43)",
+      "note": "arm height INFERRED",
       "alliance": "blue",
       "shape": {
         "polygon": [
           [
-            4.0287,
+            4.5748,
             6.7904
           ],
           [
-            5.2225,
+            4.6764,
             6.7904
           ],
           [
-            5.2225,
+            4.6764,
             8.0693
           ],
           [
-            4.0287,
+            4.5748,
             8.0693
           ]
         ]
@@ -620,6 +718,32 @@
             4.6317
           ]
         ]
+      },
+      "profile": {
+        "along": "x",
+        "reversed": true,
+        "points": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0155
+          ],
+          [
+            0.5639,
+            0.1654
+          ],
+          [
+            1.1278,
+            0.0155
+          ],
+          [
+            1.1278,
+            0.0
+          ]
+        ]
       }
     },
     {
@@ -650,15 +774,41 @@
             1.5837
           ]
         ]
+      },
+      "profile": {
+        "along": "x",
+        "reversed": true,
+        "points": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0155
+          ],
+          [
+            0.5639,
+            0.1654
+          ],
+          [
+            1.1278,
+            0.0155
+          ],
+          [
+            1.1278,
+            0.0
+          ]
+        ]
       }
     },
     {
       "id": "red_trench_post_table",
       "type": "obstacle",
-      "name": "TRENCH post (scoring-table side)",
-      "height": 1.0223,
-      "source": "sheet 4; p25",
-      "note": "post depth in x INFERRED (full 47 in, conservative)",
+      "name": "TRENCH post (scoring-table side, fixed)",
+      "height": 0.6667,
+      "source": "sheet 4; GE-26202 (game-specific dwgs p45)",
+      "note": "taper INFERRED",
       "alliance": "red",
       "shape": {
         "polygon": [
@@ -679,32 +829,55 @@
             6.4859
           ]
         ]
+      },
+      "profile": {
+        "along": "x",
+        "reversed": true,
+        "points": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.1938,
+            0.0
+          ],
+          [
+            0.7747,
+            0.6667
+          ],
+          [
+            0.4191,
+            0.6667
+          ]
+        ]
       }
     },
     {
       "id": "red_trench_table",
       "type": "passage",
-      "name": "TRENCH (scoring-table side)",
-      "height": 1.0223,
+      "name": "TRENCH arm (scoring-table side, fixed)",
+      "height": 0.6667,
       "clearance": 0.5651,
-      "source": "p25; sheet 8",
+      "source": "p25; sheet 8; GE-26202 (game-specific dwgs p45)",
+      "note": "arm height INFERRED",
       "alliance": "red",
       "shape": {
         "polygon": [
           [
-            12.5123,
+            11.9916,
             8.0693
           ],
           [
-            11.3185,
+            11.8392,
             8.0693
           ],
           [
-            11.3185,
+            11.8392,
             6.7907
           ],
           [
-            12.5123,
+            11.9916,
             6.7907
           ]
         ]
@@ -713,10 +886,10 @@
     {
       "id": "red_trench_post_audience",
       "type": "obstacle",
-      "name": "TRENCH post (audience side)",
-      "height": 1.0223,
-      "source": "sheet 4; p25",
-      "note": "post depth in x INFERRED (full 47 in, conservative)",
+      "name": "TRENCH post (audience side, hinged)",
+      "height": 0.6667,
+      "source": "sheet 4; GE-26201 (game-specific dwgs p43)",
+      "note": "taper INFERRED",
       "alliance": "red",
       "shape": {
         "polygon": [
@@ -737,32 +910,55 @@
             1.2789
           ]
         ]
+      },
+      "profile": {
+        "along": "x",
+        "reversed": true,
+        "points": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.1938,
+            0.0
+          ],
+          [
+            0.7747,
+            0.6667
+          ],
+          [
+            0.4191,
+            0.6667
+          ]
+        ]
       }
     },
     {
       "id": "red_trench_audience",
       "type": "passage",
-      "name": "TRENCH (audience side)",
-      "height": 1.0223,
+      "name": "TRENCH arm (audience side, hinged)",
+      "height": 0.6667,
       "clearance": 0.5651,
-      "source": "p25; sheets 4, 8",
+      "source": "p25; sheets 4, 8; GE-26201 (game-specific dwgs p43)",
+      "note": "arm height INFERRED",
       "alliance": "red",
       "shape": {
         "polygon": [
           [
-            12.5123,
+            11.9662,
             1.2789
           ],
           [
-            11.3185,
+            11.8646,
             1.2789
           ],
           [
-            11.3185,
+            11.8646,
             0.0
           ],
           [
-            12.5123,
+            11.9662,
             0.0
           ]
         ]

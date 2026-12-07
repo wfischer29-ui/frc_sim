@@ -29,8 +29,8 @@ function showHover(info) {
   setStatus(name + where);
 }
 
-function setView(mode) {
-  fieldView.setMode(mode);
+function setView(mode, options) {
+  fieldView.setMode(mode, options);
   button2d.classList.toggle('active', mode === '2d');
   button3d.classList.toggle('active', mode === '3d');
   button2d.setAttribute('aria-pressed', String(mode === '2d'));
@@ -89,7 +89,17 @@ async function start() {
     seasonSelect.replaceChildren(...seasons.map((s) => new Option(s, s)));
     await loadSeason(seasons[0]);
     // Optional: open straight into 3D with ?view=3d
-    if (new URLSearchParams(location.search).get('view') === '3d') setView('3d');
+    // Optional link options: ?view=3d  and  ?view=3d&look=x,y,distance[,azimuth,tilt]
+    // (meters / degrees), e.g. ?view=3d&look=4.6,1.0,4 looks at the blue scoring-table TRENCH.
+    const params = new URLSearchParams(location.search);
+    if (params.get('view') === '3d') {
+      setView('3d', { instant: true });
+      const look = params.get('look')?.split(',').map(Number);
+      if (look?.length >= 3 && look.every(Number.isFinite)) {
+        const [x, y, distance, azimuth = -90, tilt = 55] = look;
+        fieldView.focusOn(x, y, distance, azimuth, tilt, { instant: true });
+      }
+    }
   } catch (err) {
     setStatus(`Could not reach the server: ${err.message}`);
   }

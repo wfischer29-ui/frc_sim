@@ -73,8 +73,33 @@ def validate_field(field: dict) -> list[str]:
         if element.get("type") in {"obstacle", "wall", "bump", "passage", "climb"}:
             if not element.get("height", 0) > 0:
                 problems.append(f"{label}: needs a positive 'height' in meters")
+        if "profile" in element:
+            problems += _check_profile(label, element, polygon)
         if element.get("type") == "passage":
             clearance = element.get("clearance", 0)
             if not 0 < clearance < element.get("height", 0):
                 problems.append(f"{label}: passage needs 0 < clearance < height")
+    return problems
+
+
+def _check_profile(label: str, element: dict, polygon: list) -> list[str]:
+    """A profile is a cross-section: points (distance along the axis, height) that are
+    extruded across the element's rectangle in the other direction."""
+    profile = element["profile"]
+    axis = profile.get("along")
+    if axis not in ("x", "y"):
+        return [f"{label}: profile.along must be 'x' or 'y'"]
+    points = profile.get("points", [])
+    if len(points) < 3:
+        return [f"{label}: profile needs at least 3 points"]
+    i = 0 if axis == "x" else 1
+    span = max(p[i] for p in polygon) - min(p[i] for p in polygon)
+    problems = []
+    if any(not (-TOLERANCE_M <= u <= span + TOLERANCE_M) for u, _ in points):
+        problems.append(f"{label}: profile goes past the element's {span:.3f} m length along {axis}")
+    if any(z < 0 for _, z in points):
+        problems.append(f"{label}: profile goes below the floor")
+    top = max(z for _, z in points)
+    if abs(top - element.get("height", top)) > TOLERANCE_M:
+        problems.append(f"{label}: profile peak {top:.3f} m doesn't match height {element.get('height')}")
     return problems

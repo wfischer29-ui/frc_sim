@@ -51,7 +51,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 /* Floating tool bar across the top of the field, as in the layout sketch. */
 .toolbar {
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2;
-  display: flex; gap: 6px; padding: 6px 10px; border-radius: 999px;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px 10px;
+  border-radius: 18px; max-width: calc(100% - 16px); width: max-content;
   background: rgba(27, 32, 41, 0.92); border: 1px solid var(--border);
 }
 .toolbar button { font-size: 13px; border-radius: 999px; white-space: nowrap; }

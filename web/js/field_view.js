@@ -14,7 +14,7 @@ const ELEMENT_STYLE = {
   obstacle: { color: 0x6b7685, opacity: 1 },
   wall: { color: 0x8a94a3, opacity: 1 },
   bump: { color: 0xc9a227, opacity: 1 },
-  passage: { color: 0x7f8ea3, opacity: 0.55 },
+  passage: { color: 0x7f8ea3, opacity: 0.9 },
   climb: { color: 0x8e5cc9, opacity: 1 },
   zone: { flat: true, opacity: 0.18 },
   line: { flat: true, opacity: 0.9 },
@@ -139,12 +139,21 @@ export class FieldView {
 
   // ---------- Views and the 2D ⇄ 3D transition ----------
 
-  setMode(mode) {
+  setMode(mode, { instant = false } = {}) {
     if (mode === this.mode || !this.field) return;
     const from = this.currentPerspectiveState();
     this.mode = mode;
     const to = mode === '3d' ? this.default3dState() : this.overheadState(this.fieldCenter(), this.fit2dHeight());
-    this.startTransition(from, to);
+    if (instant) this.jumpTo(to);
+    else this.startTransition(from, to);
+  }
+
+  // Place the camera immediately, without animating.
+  jumpTo(state) {
+    this.transition = null;
+    this.placePerspective(state);
+    if (this.mode === '2d') this.fit2d();
+    this.setActiveControls();
   }
 
   // A perspective camera pose described as target + distance + angles (z-up spherical).
@@ -185,6 +194,19 @@ export class FieldView {
       polar: TILT_3D_RAD,
       azimuth: -Math.PI / 2,
     };
+  }
+
+  // 3D only: fly the camera to look at a spot on the field (meters), from `distance` away.
+  focusOn(x, y, distance, azimuthDeg = -90, tiltDeg = 55, { instant = false } = {}) {
+    if (this.mode !== '3d') return;
+    const to = {
+      target: new THREE.Vector3(x, y, 0),
+      radius: distance,
+      polar: THREE.MathUtils.degToRad(tiltDeg),
+      azimuth: THREE.MathUtils.degToRad(azimuthDeg),
+    };
+    if (instant) this.jumpTo(to);
+    else this.startTransition(this.currentPerspectiveState(), to);
   }
 
   startTransition(from, to) {
@@ -358,6 +380,19 @@ function makeElement(element) {
     return group;
   }
 
+  if (element.profile) {
+    const mesh = makeProfileMesh(element, points, color, style);
+    group.add(mesh);
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(mesh.geometry, 20),
+      new THREE.LineBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.6 }),
+    );
+    edges.matrixAutoUpdate = false;
+    edges.matrix.copy(mesh.matrix);
+    group.add(edges);
+    return group;
+  }
+
   // Solid elements are extruded straight up from z_base to z_base + height.
   // A passage (e.g. a trench) is drawn from its clearance height up, so robots fit under it.
   const base = element.type === 'passage' ? element.clearance ?? 0 : element.z_base ?? 0;
@@ -389,4 +424,40 @@ function makeElement(element) {
     group.add(footprint);
   }
   return group;
+}
+
+// A profiled element: its cross-section (distance along one axis, height) is extruded across
+// the element's rectangle in the other direction. Used for ramps (BUMP) and tapered posts.
+function makeProfileMesh(element, polygon, color, style) {
+  const { along, points, reversed } = element.profile;
+  const xs = polygon.map((p) => p[0]);
+  const ys = polygon.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const span = along === 'x' ? x1 - x0 : y1 - y0;
+  const width = along === 'x' ? y1 - y0 : x1 - x0;
+
+  const shape = new THREE.Shape(
+    points.map(([u, z]) => new THREE.Vector2(reversed ? span - u : u, z)),
+  );
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+
+  // The shape is drawn in its own (u, height) plane and extruded along its own z. Turn that
+  // into field coordinates: u -> along-axis, height -> z (up), extrusion -> the other axis.
+  const up = new THREE.Vector3(0, 0, 1);
+  const matrix = new THREE.Matrix4();
+  if (along === 'x') {
+    matrix.makeBasis(new THREE.Vector3(1, 0, 0), up, new THREE.Vector3(0, -1, 0));
+    matrix.setPosition(x0, y1, 0);
+  } else {
+    matrix.makeBasis(new THREE.Vector3(0, 1, 0), up, new THREE.Vector3(1, 0, 0));
+    matrix.setPosition(x0, y0, 0);
+  }
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ color, transparent: style.opacity < 1, opacity: style.opacity }),
+  );
+  mesh.matrixAutoUpdate = false;
+  mesh.matrix.copy(matrix);
+  mesh.userData.element = element;
+  return mesh;
 }
