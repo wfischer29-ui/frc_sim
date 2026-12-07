@@ -342,6 +342,13 @@ Sub-agents use more of your plan's usage, so we save them for decisions and revi
 - **A.** ✅ Local Python server (draft 1 design); phones not required.
 - **B.** ✅ 5924's MK5n steer motor is the **Kraken X44** (confirmed 2026-12-06); default for the MK5n.
 - **C.** Contact the MoSim developers? (open)
+  - 2026-12-06: MoSim publishes its Unity source at github.com/MoSimulator/MoSimulator-Public under the
+    "MoSimulator Public Repository License" (Cascade Studios LLP): use and modify **only to create
+    custom robots**; reverse engineering forbidden. So we still do **not** read its code to copy
+    physics. Its modding docs (docs.mosimulator.com) document no drivetrain parameters (mass,
+    ratio, speed), scripted driving routes or logging, so a mod can't yet run automatic tests.
+    Plan: benchmark by **screen recordings** of scripted-by-hand scenarios (Phase 5), and ask the
+    developers (this decision) whether a drivetrain-tuning or logging API exists.
 - **D.** GitHub account / sharing: later.
 - **MoSim:** the Reefscape (2025) build is also a compiled Unity game (`Reefscape.dll`,
   `MoSimCore.dll`, `RobotFramework.dll`) with no license allowing decompiling. Used only as a
