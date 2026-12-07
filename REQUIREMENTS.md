@@ -28,7 +28,7 @@ simulates a swerve robot driving across the FRC game field.
   WCP Swerve X2 family, and custom.
 - Gear ratio: chosen from the selected module's real ratios.
 - Motors: Kraken ecosystem by default (Kraken X60 drive). The steer motor comes from the module
-  variant, which can be X44 or X60 for some modules. **[?]** 5924's MK5n steer motor.
+  variant, which can be X44 or X60 for some modules. 5924's MK5n uses a **Kraken X44** to steer (default).
 - Robot height / center of gravity: choose a profile (short like 1690 Orbit 2024, medium like
   1114 Simbotics 2026, tall/top-heavy like many 2025 robots) or enter an exact value.
 - Weight and frame size; limits come from the season's rules file.

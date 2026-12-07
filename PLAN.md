@@ -72,7 +72,7 @@ You shouldn't have to know every number to start. The robot specs window starts 
 | Swerve module | **SDS MK5n** (5924's plan for 2027) | Also MK4i, MK4n, WCP Swerve X2 family, and "custom" |
 | Drive ratio | The module's most common ratio | Dropdown lists only that module's real ratios |
 | Drive motor | Kraken X60 | Team uses the Kraken ecosystem; changeable under "Advanced" |
-| Steer motor | Module's standard option | **Correction:** the module alone doesn't decide it. SDS lists both X44 and X60 as steering options for the MK5 family, so it's a variant choice with a default (X44 if 5924 confirms) |
+| Steer motor | Module's standard option | **Correction:** the module alone doesn't decide it. SDS lists both X44 and X60 as steering options for the MK5 family, so it's a variant choice with a default (5924 uses X44, confirmed) |
 | Wheel diameter, tread grip | The module's stock wheel and typical tread | From the module's spec sheet |
 | Bumper thickness, frame size limits | From the most recent game's rules | Updated automatically from the rules file at kickoff |
 | Weight | Typical competition weight (robot + battery + bumpers) | Max allowed comes from the rules file |
@@ -329,7 +329,7 @@ Sub-agents use more of your plan's usage, so we save them for decisions and revi
 ## 10. Decisions
 
 - **A.** ✅ Local Python server (draft 1 design); phones not required.
-- **B.** Default steer motor for the MK5n: X44 or X60? (open; defaults to X44 until confirmed)
+- **B.** ✅ 5924's MK5n steer motor is the **Kraken X44** (confirmed 2026-12-06); default for the MK5n.
 - **C.** Contact the MoSim developers? (open)
 - **D.** GitHub account / sharing: later.
 - **MoSim:** the Reefscape (2025) build is also a compiled Unity game (`Reefscape.dll`,
