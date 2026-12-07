@@ -101,6 +101,8 @@ export class PlanEditor {
 
   setPlan(plan) {
     this.plan = { paths: [], zones: [], ...plan };
+    // A path left with one point (drawing never finished) isn't a path.
+    this.plan.paths = this.plan.paths.filter((p) => p.waypoints.length >= 2);
     localStorage.setItem(LAST_PLAN_KEY, plan.name);
     this.undoStack = [];
     this.redoStack = [];
@@ -651,8 +653,17 @@ export class PlanEditor {
   nearestOnPaths(p, maxDist = Infinity) {
     let best = null;
     this.plan.paths.forEach((path, pi) => {
+      // Draw what the robot really drives (rounded corners) once the server has worked it out;
+      // while dragging, draw the quick local shape so it follows the mouse instantly.
+      const served = !this.drag && this.analysis[pi]?.samples;
       path.segments.forEach((seg, si) => {
-        const pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
+        let pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
+        if (served) {
+          const own = served.filter((p) => p.segment === si).map((p) => [p.x, p.y]);
+          const next = served.find((p) => p.segment === si + 1);
+          if (next) own.push([next.x, next.y]);
+          if (own.length >= 2) pts = own;
+        }
         const lengths = cumulative(pts);
         const total = lengths.at(-1) || 1;
         for (let k = 0; k < pts.length - 1; k++) {
@@ -707,7 +718,7 @@ export class PlanEditor {
     return {
       name: this.plan.name,
       zones: this.plan.zones.length,
-      paths: this.plan.paths.map((path, i) => ({
+      paths: this.plan.paths.filter((path) => path.waypoints.length >= 2).map((path) => [path, this.plan.paths.indexOf(path)]).map(([path, i]) => ({
         number: i + 1,
         points: path.waypoints.length,
         stops: path.waypoints.filter((w, j) => w.stop || j === 0 || j === path.waypoints.length - 1).length,
@@ -811,8 +822,17 @@ export class PlanEditor {
 
     this.plan.paths.forEach((path, pi) => {
       // Segments, colored by speed mode.
+      // Draw what the robot really drives (rounded corners) once the server has worked it out;
+      // while dragging, draw the quick local shape so it follows the mouse instantly.
+      const served = !this.drag && this.analysis[pi]?.samples;
       path.segments.forEach((seg, si) => {
-        const pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
+        let pts = segmentPolyline(path.waypoints[si], path.waypoints[si + 1], seg);
+        if (served) {
+          const own = served.filter((p) => p.segment === si).map((p) => [p.x, p.y]);
+          const next = served.find((p) => p.segment === si + 1);
+          if (next) own.push([next.x, next.y]);
+          if (own.length >= 2) pts = own;
+        }
         const mode = SPEED_MODES[seg.speed_mode] ?? SPEED_MODES.normal;
         this.add(new THREE.Mesh(ribbon(pts, lineWidth * mode.width), flatMaterial(mode.color, 0.95)), LAYER.path);
         if (seg.type === 'curve' && seg.control && ['select', 'curve'].includes(this.tool)) {
