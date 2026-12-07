@@ -57,7 +57,8 @@
 
   <main class="workspace">
     <section class="field-window" aria-label="Field">
-      <nav class="toolbar" aria-label="Drawing tools">
+      <div class="field-top">
+        <nav class="toolbar" aria-label="Drawing tools">
         <!-- Tool order follows the layout sketch (docs/LAYOUT.md); Select and the actions are extra. -->
         <button data-tool="select" class="active" title="Select (V): drag points, curve handles and zone corners">Select <kbd>V</kbd></button>
         <button data-tool="straight" title="Point to point (P): click to add points; a straight segment joins them">Point to point <kbd>P</kbd></button>
@@ -82,6 +83,7 @@
         <span class="shape">◆ Curve handle</span>
         <span class="shape">▲ Facing</span>
         <span id="gray-legend" class="gray-key" hidden><i></i><span></span></span>
+      </div>
       </div>
       <div id="field-canvas" class="field-canvas"></div>
       <div id="field-status" class="field-status">Loading field…</div>
