@@ -74,8 +74,11 @@ def _sample_triangles(tris: np.ndarray, spacing: float) -> np.ndarray:
     a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
     longest = np.max([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1)], axis=0)
     steps = np.clip(np.ceil(longest / spacing), 1, 400).astype(int)
-    out = [tris.reshape(-1, 3)]
-    for n in np.unique(steps):
+    # A triangle no bigger than the spacing (bolts, nuts: most of a field's triangles) needs
+    # only one corner; bigger ones get all corners plus points across them.
+    small = steps == 1
+    out = [a[small], tris[~small].reshape(-1, 3)]
+    for n in np.unique(steps[~small]):
         pick = steps == n
         i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1), indexing="ij")
         keep = i + j <= n
@@ -97,7 +100,7 @@ def load_groups(path, rules=None) -> dict:
         depth += 1
     for inst in instances:
         key = inst["path"][depth] if len(inst["path"]) > depth else inst["name"]
-        tris = np.frombuffer(inst["triangles"], dtype=float).reshape(-1, 3, 3)
+        tris = np.asarray(inst["triangles"], dtype=float).reshape(-1, 3, 3)
         g = groups[key]
         g["tris"].append(tris)
         g["colors"][inst["color"]] += len(tris)
@@ -361,3 +364,81 @@ def _rect(x0, y0, x1, y1):
 
 def _area(poly):
     return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]))) / 2
+
+
+# ---------- Review file: a person's decisions, applied after every import ----------
+#
+# seasons/<year>/field_review.json keeps the review, so importing again never loses it:
+#   {"assemblies": [ {"match": "<regex on the CAD assembly name>",
+#                     "drop": true}                              -> remove its elements
+#                  | {"match": ..., "merge": true,               -> one element per assembly
+#                     "type", "name", "height", "clearance", "profile", "note", "source",
+#                     "size": [x_len, y_len],                    -> rectangle of this size at the CAD center
+#                     "expect": {"x_len", "y_len", "height"}}    -> compare the CAD with the manual
+#                  ],
+#    "add": [ full elements, e.g. zones from the manual ]}
+# Every element a rule touches becomes review: "checked"; the rest stay "auto".
+
+EXPECT_TOLERANCE_M = 2 * CELL_M + 0.01  # the grid can add up to one cell on each side
+
+
+def apply_review(field: dict, review: dict) -> list[str]:
+    """Apply review decisions to the field (in place). Returns check lines for the report."""
+    checks = []
+    elements = field["elements"]
+    for rule in review.get("assemblies", []):
+        pattern = re.compile(rule["match"], re.I)
+        sources = sorted({e["source"] for e in elements if pattern.search(e["source"].removeprefix("CAD: "))})
+        if not sources:
+            checks.append(f"WARNING: review rule {rule['match']!r} matched no CAD assembly")
+            continue
+        for source in sources:
+            mine = [e for e in elements if e["source"] == source]
+            if rule.get("drop"):
+                elements[:] = [e for e in elements if e["source"] != source]
+                continue
+            if rule.get("merge"):
+                solid = [e for e in mine if e["type"] != "line"]
+                if not solid:
+                    continue
+                corners = [tuple(p) for e in solid for p in e["shape"]["polygon"]]
+                merged = {
+                    "id": "", "name": rule.get("name", solid[0]["name"]), "type": rule.get("type", "obstacle"),
+                    "height": max(e["height"] for e in solid), "alliance": solid[0].get("alliance"),
+                    "source": source, "review": "checked",
+                    "shape": {"polygon": [list(p) for p in convex_hull(corners)]},
+                }
+                elements[:] = [e for e in elements if e not in solid]
+                elements.append(merged)
+                mine = [merged]
+            for e in mine:
+                if e["type"] == "line":
+                    continue
+                xs = [p[0] for p in e["shape"]["polygon"]]
+                ys = [p[1] for p in e["shape"]["polygon"]]
+                found = {"x_len": max(xs) - min(xs), "y_len": max(ys) - min(ys), "height": e["height"]}
+                for key, want in rule.get("expect", {}).items():
+                    ok = abs(found[key] - want) <= EXPECT_TOLERANCE_M
+                    checks.append(f"{'OK  ' if ok else 'DIFF'} {e['name']} ({source.removeprefix('CAD: ')}): {key} CAD {found[key]:.3f} m, manual {want:.3f} m")
+                if "size" in rule:
+                    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+                    lx, ly = rule["size"]
+                    e["shape"]["polygon"] = _rect(cx - lx / 2, cy - ly / 2, cx + lx / 2, cy + ly / 2)
+                for key in ("type", "name", "height", "clearance", "profile", "note"):
+                    if key in rule:
+                        e[key] = rule[key]
+                if "source" in rule:
+                    e["source"] = f"{source}; {rule['source']}"
+                e["review"] = "checked"
+    # Fresh ids for merged elements and anything renamed.
+    counts: dict = defaultdict(int)
+    for e in elements:
+        kind = "" if e["type"] in ("obstacle", "line") else e["type"]
+        stem = "_".join(filter(None, [e.get("alliance"), _slug(e["name"]), kind]))
+        counts[stem] += 1
+        e["id"] = f"{stem}_{counts[stem]}"
+        if e.get("alliance") is None:
+            e.pop("alliance", None)
+    for extra in review.get("add", []):
+        elements.append({**extra, "review": "checked"})
+    return checks

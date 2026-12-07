@@ -17,16 +17,18 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from sim.field import validate_field  # noqa: E402
-from sim.field_import import import_field  # noqa: E402
+from sim.field_import import apply_review, import_field  # noqa: E402
 
 INCH = 0.0254
 
 
-def write_report(path: Path, field: dict, report: dict) -> None:
+def write_report(path: Path, field: dict, report: dict, checks: list[str]) -> None:
     lines = [f"# Field import report: {field['season']} {field['game']}", "",
              f"CAD: `{field['sources']['cad']}`. Size {field['size']['length']:.4f} x {field['size']['width']:.4f} m.", "",
              "## How the CAD was placed", ""]
     lines += [f"- {n}" for n in report["notes"]]
+    if checks:
+        lines += ["", "## Review file: CAD vs manual", ""] + [f"- {c}" for c in checks]
     lines += ["", "## Assemblies", "", "| CAD assembly | Used as | Elements made |", "| --- | --- | --- |"]
     for g in report["groups"]:
         made = ", ".join(g["made"][:6]) + (f" (+{len(g['made']) - 6})" if len(g["made"]) > 6 else "")
@@ -51,6 +53,7 @@ def main() -> int:
     ap.add_argument("--width-in", type=float, required=True, help="field width from the manual, inches")
     ap.add_argument("--out", type=Path, help="default seasons/<season>/field.json")
     ap.add_argument("--force", action="store_true", help="overwrite an existing field file")
+    ap.add_argument("--review", type=Path, help="review decisions; default seasons/<season>/field_review.json if it exists")
     args = ap.parse_args()
 
     out = args.out or ROOT / "seasons" / str(args.season) / "field.json"
@@ -61,6 +64,16 @@ def main() -> int:
     field, report = import_field(args.cad, season=args.season, game=args.game,
                                  length=round(args.length_in * INCH, 4), width=round(args.width_in * INCH, 4),
                                  source=args.cad.as_posix())
+    review_path = args.review or ROOT / "seasons" / str(args.season) / "field_review.json"
+    checks = []
+    if review_path.exists():
+        review = json.loads(review_path.read_text())
+        checks = apply_review(field, review)
+        field["sources"]["review"] = review_path.relative_to(ROOT).as_posix() if review_path.is_relative_to(ROOT) else str(review_path)
+        if "manual" in review.get("sources", {}):
+            field["sources"]["manual"] = review["sources"]["manual"]
+        print(f"Applied {review_path.name}:")
+        print("\n".join("  " + c for c in checks))
     problems = validate_field(field)
     if problems:
         print("The draft has problems:\n- " + "\n- ".join(problems))
@@ -68,9 +81,10 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(field, indent=1) + "\n")
     report_path = out.with_name("import_report.md")
-    write_report(report_path, field, report)
+    write_report(report_path, field, report, checks)
     print("\n".join(report["notes"]))
-    print(f"Wrote {out} ({len(field['elements'])} elements) and {report_path}.")
+    left = sum(e.get("review") == "auto" for e in field["elements"] if e["type"] != "line")
+    print(f"Wrote {out} ({len(field['elements'])} elements, {left} still to review) and {report_path}.")
     print(f"Next: open http://localhost:8000/?season={args.season} and review (docs/KICKOFF.md).")
     return 0
 

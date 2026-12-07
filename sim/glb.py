@@ -16,6 +16,8 @@ import struct
 from array import array
 from pathlib import Path
 
+import numpy as np
+
 GLB_MAGIC = 0x46546C67  # "glTF"
 CHUNK_JSON = 0x4E4F534A
 CHUNK_BIN = 0x004E4942
@@ -42,20 +44,17 @@ def read_glb(path: str | Path) -> tuple[dict, bytes]:
     return doc, binary
 
 
-def _accessor(doc: dict, binary: bytes, index: int) -> array:
+def _accessor(doc: dict, binary: bytes, index: int) -> np.ndarray:
+    """An accessor's numbers as a numpy array, shape (count, width)."""
     acc = doc["accessors"][index]
     code, size = COMPONENT[acc["componentType"]]
     width = COUNT[acc["type"]]
     view = doc["bufferViews"][acc["bufferView"]]
     start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
-    stride = view.get("byteStride", 0)
-    out = array(code)
-    if not stride or stride == size * width:
-        out.frombytes(binary[start: start + acc["count"] * width * size])
-    else:  # interleaved data
-        for i in range(acc["count"]):
-            out.frombytes(binary[start + i * stride: start + i * stride + width * size])
-    return out
+    stride = view.get("byteStride", 0) or size * width
+    dtype = np.dtype("<" + code)
+    rows = np.ndarray((acc["count"], width), dtype=dtype, buffer=binary, offset=start, strides=(stride, size))
+    return rows.astype(np.float64 if code == "f" else np.int64)
 
 
 def _matrix(node: dict) -> list[float]:
@@ -89,21 +88,18 @@ def mesh_instances(path: str | Path) -> list[dict]:
     def mesh_triangles(mesh_index):
         if mesh_index in cache:
             return cache[mesh_index]
-        positions, indices, colors = [], [], {}
+        corners, colors = [], {}
         for prim in doc["meshes"][mesh_index]["primitives"]:
             if prim.get("mode", 4) != 4 or "POSITION" not in prim["attributes"]:
                 continue
-            base = len(positions) // 3
-            positions.extend(_accessor(doc, binary, prim["attributes"]["POSITION"]))
-            before = len(indices)
+            positions = _accessor(doc, binary, prim["attributes"]["POSITION"])
             if "indices" in prim:
-                indices.extend(base + i for i in _accessor(doc, binary, prim["indices"]))
-            else:
-                indices.extend(range(base, len(positions) // 3))
+                positions = positions[_accessor(doc, binary, prim["indices"]).ravel()]
+            corners.append(positions)
             color = _color(doc, prim.get("material"))
-            colors[color] = colors.get(color, 0) + len(indices) - before
+            colors[color] = colors.get(color, 0) + len(positions)
         main = max(colors, key=colors.get) if colors else None
-        cache[mesh_index] = (positions, indices, main)
+        cache[mesh_index] = (np.concatenate(corners) if corners else np.zeros((0, 3)), main)
         return cache[mesh_index]
 
     def visit(index, parent_matrix, names):
@@ -111,15 +107,10 @@ def mesh_instances(path: str | Path) -> list[dict]:
         matrix = _multiply(parent_matrix, _matrix(node))
         name = node.get("name", f"node{index}")
         if "mesh" in node:
-            positions, indices, color = mesh_triangles(node["mesh"])
-            m = matrix
-            world = array("d")
-            for i in indices:
-                x, y, z = positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]
-                world.extend((m[0] * x + m[4] * y + m[8] * z + m[12],
-                              m[1] * x + m[5] * y + m[9] * z + m[13],
-                              m[2] * x + m[6] * y + m[10] * z + m[14]))
-            out.append({"name": name, "path": names, "triangles": world, "color": color})
+            corners, color = mesh_triangles(node["mesh"])
+            m = np.array(matrix).reshape(4, 4).T  # column-major -> row-major
+            world = corners @ m[:3, :3].T + m[:3, 3]
+            out.append({"name": name, "path": names, "triangles": world.ravel(), "color": color})
         for child in node.get("children", []):
             visit(child, matrix, names + [name])
 
@@ -137,10 +128,10 @@ def _color(doc: dict, material_index) -> tuple | None:
     return tuple(round(c, 2) for c in factor[:3]) if factor else None
 
 
-def bounds(points: array) -> tuple[float, ...]:
+def bounds(points) -> tuple[float, ...]:
     """(xmin, ymin, zmin, xmax, ymax, zmax) of a flat xyz list."""
-    xs, ys, zs = points[0::3], points[1::3], points[2::3]
-    return min(xs), min(ys), min(zs), max(xs), max(ys), max(zs)
+    p = np.asarray(points, dtype=float).reshape(-1, 3)
+    return (*p.min(axis=0), *p.max(axis=0))
 
 
 def is_finite(points: array) -> bool:

@@ -9,6 +9,27 @@ CAD: `cad/2023/field_2023.glb`. Size 16.5418 x 8.0137 m.
 - floor (top of the carpet) at z = 0.005 m in the CAD
 - scoring table at y = -1.87 m: OK (y = 0 side)
 
+## Review file: CAD vs manual
+
+- OK   GRID (Blue Grid (GE-23000) <1>): x_len CAD 1.400 m, manual 1.429 m
+- OK   GRID (Blue Grid (GE-23000) <1>): y_len CAD 5.520 m, manual 5.486 m
+- OK   GRID (Blue Grid (GE-23000) <1>): height CAD 1.227 m, manual 1.168 m
+- OK   GRID (Red Grid (GE-23000) <1>): x_len CAD 1.382 m, manual 1.429 m
+- OK   GRID (Red Grid (GE-23000) <1>): y_len CAD 5.520 m, manual 5.486 m
+- OK   GRID (Red Grid (GE-23000) <1>): height CAD 1.227 m, manual 1.168 m
+- DIFF CHARGE STATION (Charging Station (GE-23300) <1>): x_len CAD 1.640 m, manual 1.934 m
+- OK   CHARGE STATION (Charging Station (GE-23300) <1>): y_len CAD 2.520 m, manual 2.470 m
+- OK   CHARGE STATION (Charging Station (GE-23300) <2>): x_len CAD 1.880 m, manual 1.934 m
+- OK   CHARGE STATION (Charging Station (GE-23300) <2>): y_len CAD 2.520 m, manual 2.470 m
+- OK   BARRIER (Barrier (GE-23400) <1>): x_len CAD 2.240 m, manual 2.235 m
+- OK   BARRIER (Barrier (GE-23410) <1>): x_len CAD 2.280 m, manual 2.235 m
+- OK   DOUBLE SUBSTATION (Double Substation (GE-23100) <1>): x_len CAD 0.400 m, manual 0.356 m
+- OK   DOUBLE SUBSTATION (Double Substation (GE-23100) <1>): y_len CAD 2.520 m, manual 2.438 m
+- OK   DOUBLE SUBSTATION (Double Substation (GE-23100) <1>): height CAD 1.984 m, manual 1.981 m
+- OK   DOUBLE SUBSTATION (Double Substation (GE-23100) <2>): x_len CAD 0.382 m, manual 0.356 m
+- OK   DOUBLE SUBSTATION (Double Substation (GE-23100) <2>): y_len CAD 2.520 m, manual 2.438 m
+- OK   DOUBLE SUBSTATION (Double Substation (GE-23100) <2>): height CAD 1.984 m, manual 1.981 m
+
 ## Assemblies
 
 | CAD assembly | Used as | Elements made |
@@ -66,60 +87,11 @@ type and name (climbs and zones are never detected automatically), then change i
 
 | id | type | height m | clearance m | note |
 | --- | --- | --- | --- | --- |
-| red_barrier_ge_23400_1 | obstacle | 0.3127 |  |  |
-| red_barrier_ge_23400_bump_1 | bump | 0.0841 |  |  |
-| red_barrier_ge_23400_bump_2 | bump | 0.0841 |  |  |
-| red_barrier_ge_23400_bump_3 | bump | 0.0841 |  |  |
-| blue_barrier_ge_23410_1 | obstacle | 0.3127 |  |  |
-| blue_barrier_ge_23410_bump_1 | bump | 0.0841 |  |  |
-| blue_barrier_ge_23410_bump_2 | bump | 0.0841 |  |  |
-| blue_barrier_ge_23410_bump_3 | bump | 0.0841 |  |  |
-| blue_blue_grid_ge_23000_1 | obstacle | 1.2271 |  | shape is only 25% filled (L-shaped or hollow?): check |
-| blue_blue_grid_ge_23000_2 | obstacle | 0.4847 |  |  |
-| blue_blue_grid_ge_23000_3 | obstacle | 1.17 |  |  |
-| blue_blue_grid_ge_23000_4 | obstacle | 1.17 |  |  |
-| blue_blue_grid_ge_23000_5 | obstacle | 1.17 |  |  |
-| blue_blue_grid_ge_23000_6 | obstacle | 1.17 |  |  |
-| blue_blue_grid_ge_23000_7 | obstacle | 1.17 |  |  |
-| blue_blue_grid_ge_23000_8 | obstacle | 1.17 |  |  |
-| blue_blue_grid_ge_23000_9 | obstacle | 0.4848 |  |  |
-| blue_blue_grid_ge_23000_bump_1 | bump | 0.18 |  | shape is only 53% filled (L-shaped or hollow?): check |
-| blue_blue_grid_ge_23000_bump_2 | bump | 0.1788 |  | shape is only 52% filled (L-shaped or hollow?): check |
-| blue_blue_grid_ge_23000_bump_3 | bump | 0.1788 |  | shape is only 52% filled (L-shaped or hollow?): check |
-| blue_blue_grid_ge_23000_bump_4 | bump | 0.18 |  | shape is only 50% filled (L-shaped or hollow?): check |
-| red_blue_single_substation_ge_23200_passage_1 | passage | 0.5278 | 0.4624 |  |
-| blue_charging_station_ge_23300_1 | obstacle | 0.4054 |  | shape is only 38% filled (L-shaped or hollow?): check |
-| blue_charging_station_ge_23300_bump_1 | bump | 0.1037 |  | shape is only 35% filled (L-shaped or hollow?): check |
-| blue_charging_station_ge_23300_bump_2 | bump | 0.1995 |  |  |
-| red_charging_station_ge_23300_1 | obstacle | 0.2373 |  | shape is only 35% filled (L-shaped or hollow?): check |
-| red_charging_station_ge_23300_passage_1 | passage | 0.2333 | 0.1074 |  |
-| red_charging_station_ge_23300_passage_2 | passage | 0.2333 | 0.1073 |  |
-| red_charging_station_ge_23300_passage_3 | passage | 0.2333 | 0.1201 |  |
-| red_charging_station_ge_23300_passage_4 | passage | 0.2333 | 0.12 |  |
-| red_charging_station_ge_23300_bump_1 | bump | 0.1796 |  | shape is only 74% filled (L-shaped or hollow?): check |
-| red_charging_station_ge_23300_bump_2 | bump | 0.1999 |  |  |
-| blue_double_substation_ge_23100_1 | obstacle | 1.9838 |  | shape is only 38% filled (L-shaped or hollow?): check |
-| blue_double_substation_ge_23100_passage_1 | passage | 1.9838 | 0.1194 |  |
-| blue_double_substation_ge_23100_passage_2 | passage | 1.9838 | 0.1142 |  |
-| blue_double_substation_ge_23100_passage_3 | passage | 1.3425 | 0.562 |  |
-| blue_double_substation_ge_23100_bump_1 | bump | 0.1647 |  |  |
-| blue_double_substation_ge_23100_bump_2 | bump | 0.1655 |  |  |
-| red_double_substation_ge_23100_1 | obstacle | 1.9838 |  | shape is only 39% filled (L-shaped or hollow?): check |
-| red_double_substation_ge_23100_passage_1 | passage | 1.9838 | 0.1379 |  |
-| red_double_substation_ge_23100_passage_2 | passage | 1.9838 | 0.1378 |  |
-| red_double_substation_ge_23100_bump_1 | bump | 0.1851 |  |  |
-| red_double_substation_ge_23100_bump_2 | bump | 0.1849 |  |  |
-| red_red_grid_ge_23000_1 | obstacle | 1.2271 |  | shape is only 25% filled (L-shaped or hollow?): check |
-| red_red_grid_ge_23000_2 | obstacle | 0.8659 |  |  |
-| red_red_grid_ge_23000_3 | obstacle | 0.8659 |  |  |
-| red_red_grid_ge_23000_4 | obstacle | 0.8659 |  |  |
-| red_red_grid_ge_23000_5 | obstacle | 0.8659 |  | shape is only 80% filled (L-shaped or hollow?): check |
-| red_red_grid_ge_23000_6 | obstacle | 0.8659 |  | shape is only 80% filled (L-shaped or hollow?): check |
-| red_red_grid_ge_23000_7 | obstacle | 0.8659 |  | shape is only 80% filled (L-shaped or hollow?): check |
-| red_red_grid_ge_23000_bump_1 | bump | 0.1928 |  | shape is only 52% filled (L-shaped or hollow?): check |
-| red_red_grid_ge_23000_bump_2 | bump | 0.1929 |  | shape is only 51% filled (L-shaped or hollow?): check |
-| red_red_grid_ge_23000_bump_3 | bump | 0.1929 |  | shape is only 52% filled (L-shaped or hollow?): check |
-| red_red_grid_ge_23000_bump_4 | bump | 0.1928 |  | shape is only 49% filled (L-shaped or hollow?): check |
-| blue_red_single_substation_ge_23270_passage_1 | passage | 0.5333 | 0.4624 |  |
-| blue_fe_00307_1 | obstacle | 0.5271 |  |  |
-| red_fe_00307_1 | obstacle | 0.5271 |  |  |
+| blue_grid_1 | obstacle | 1.1684 |  |  |
+| red_grid_1 | obstacle | 1.1684 |  |  |
+| blue_charge_station_bump_1 | bump | 0.2318 |  | ESTIMATE: modeled as a fixed bump with its top LEVEL; the real top tilts +/-15 deg (high edge 16 in) and the ramps move. |
+| red_charge_station_bump_1 | bump | 0.2318 |  | ESTIMATE: modeled as a fixed bump with its top LEVEL; the real top tilts +/-15 deg (high edge 16 in) and the ramps move. |
+| red_barrier_1 | obstacle | 0.3112 |  |  |
+| blue_barrier_1 | obstacle | 0.3112 |  |  |
+| blue_double_substation_1 | obstacle | 1.9838 |  |  |
+| red_double_substation_1 | obstacle | 1.9838 |  |  |
