@@ -18,7 +18,15 @@
     "wheel_cof": 1.1,
     "drivetrain_efficiency": 0.9,
     "speed_efficiency": 0.9,
-    "wheel_inset_in": 2.75
+    "wheel_inset_in": 2.75,
+    "battery_voltage_v": 12.5,
+    "battery_resistance_ohm": 0.015,
+    "wiring_resistance_ohm": 0.005,
+    "supply_current_limit_a": 70,
+    "supply_lower_limit_a": 40,
+    "supply_lower_time_s": 1.0,
+    "other_loads_a": 3.0,
+    "brownout_v": 6.75
   },
   "why": {
     "frame_length_in": "27 x 27 in = 108 in perimeter, just under the 2026 limit of 110 in (R104).",
@@ -35,7 +43,15 @@
     "robot_height_in": "22 in fits under the 2026 TRENCH (22.25 in clearance), so the TRENCH is drivable by default (team request, 2026-12-06). The rules allow up to 30 in (R104/R107); type your robot's real height. Above 22.25 in the TRENCH arms block the robot.",
     "speed_mode_fraction": "Planning choices, not physics: Slow caps the path at 50% of top speed, Normal at 75%, Max at 100%.",
     "corner_cut_m": "ESTIMATE. At a sharp corner on a Reach point, path-following code rounds the corner slightly. We assume it starts turning 0.15 m before the corner, which sets how fast it can take the corner (a 90 degree corner gets a 0.15 m radius).",
-    "bump_safe_speed_m_s": "ESTIMATE, to be calibrated with the MoSim BUMP runs and robot logs. Fastest speed to cross a bump while staying in control, for a 10 in CG robot; a higher CG lowers it (scaled by the square root of 10 in / CG height)."
+    "bump_safe_speed_m_s": "ESTIMATE, to be calibrated with the MoSim BUMP runs and robot logs. Fastest speed to cross a bump while staying in control, for a 10 in CG robot; a higher CG lowers it (scaled by the square root of 10 in / CG height).",
+    "battery_voltage_v": "ESTIMATE. Battery voltage with no load. A freshly charged battery rests around 12.7-13 V and drops during a match; 12.5 V is a mid-match value. Measure with the Battery Beak or the Driver Station.",
+    "battery_resistance_ohm": "ESTIMATE. Internal resistance of a good FRC battery (PLAN.md 5.5). The Battery Beak shows it (Rint, in milliohms): replace with your batteries' readings. Old batteries read higher.",
+    "wiring_resistance_ohm": "ESTIMATE. Main breaker, PDH, 6 AWG main wires and connectors together. Calibrate from robot logs: voltage drop / current.",
+    "supply_current_limit_a": "ESTIMATE. Battery-side current limit per drive motor (Phoenix 6 CurrentLimits.SupplyCurrentLimit). Its factory default was not confirmed in CTRE's docs: ask your software lead for the real setting. 0 means no supply limit.",
+    "other_loads_a": "ESTIMATE. Steady current for everything except the drive motors: roboRIO, radio, sensors, steering motors. Add a spinning shooter or compressor here.",
+    "brownout_v": "CHECK AT KICKOFF. roboRIO 2 default brownout (Stage 2) is 6.75 V and adjustable; roboRIO 1 is fixed at 6.3 V (docs.wpilib.org, roboRIO Brownout and Understanding Current Draw). The 2027 control system (SystemCore) may differ.",
+    "supply_lower_limit_a": "Phoenix 6 default (CTRE CurrentLimitsConfigs API docs, checked 2026-12-07): after the supply limit has been limiting for supply_lower_time_s, the limit drops to this until the current falls below it. Applied along a path (time-based).",
+    "supply_lower_time_s": "Phoenix 6 default 1.0 s (CTRE CurrentLimitsConfigs API docs, checked 2026-12-07). 0 turns the lower limit off."
   },
   "height_profiles": {
     "short": {

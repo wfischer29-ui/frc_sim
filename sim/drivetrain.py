@@ -249,6 +249,12 @@ def _check_inputs(ratio, wheel_radius, mass, cg_height, robot):
     for key in ("drivetrain_efficiency", "speed_efficiency"):
         if not 0 < robot[key] <= 1:
             problems.append(f"{key} must be between 0 and 1")
+    if not robot["battery_voltage_v"] > robot["brownout_v"]:
+        problems.append("battery voltage must be above the brownout voltage")
+    if robot["battery_resistance_ohm"] < 0 or robot["wiring_resistance_ohm"] < 0:
+        problems.append("resistances can't be negative")
+    if robot["other_loads_a"] < 0 or (robot.get("supply_current_limit_a") or 0) < 0:
+        problems.append("currents can't be negative")
     if problems:
         raise ValueError("; ".join(problems))
 

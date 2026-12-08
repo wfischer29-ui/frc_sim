@@ -3,7 +3,7 @@
 A handoff note so work can pick up after a break, a new computer, or a fresh Claude session.
 Update it at the end of each working session. Detailed phase plans are in `PLAN.md`.
 
-*Last updated: 2026-12-06 (evening).*
+*Last updated: 2026-12-07.*
 
 ## Working now
 
@@ -19,13 +19,16 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   - Turning in place, and rounded corners at Reach points.
   - Lap times for loops.
   - Every check is in `docs/VALIDATION.md`.
+- **Data to collect** page (`/collect.html`, from `docs/DATA_TO_COLLECT.md`): measurements that
+  replace estimates (Battery Beak resistance, current limits, BLine time, MoSim, robot logs...).
+- **Battery model** (Phase 6, Step 6.1): `sim/battery.py`, reviewed; not yet used by the profile.
 - **Kickoff:**
   - Runbook `docs/KICKOFF.md`, also shown as a checklist page at `/kickoff.html`.
   - The `field-import` skill.
   - Rehearsed on three seasons: 20–30 minutes from field CAD to a reviewed field.
 - **GitHub:** public at https://github.com/wfischer29-ui/frc_sim, first pushed 2026-12-06 (37
   commits). Pushing, privacy and recovery are covered in `docs/GITHUB.md`.
-- **Tests:** `.venv/bin/python -m pytest` (78 passing on 2026-12-06), including a browser test of
+- **Tests:** `.venv/bin/python -m pytest` (93 passing on 2026-12-07), including a browser test of
   the drawing tools.
 
 ## Phase status (PLAN.md)
@@ -38,20 +41,20 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 | 3 Parts and robot settings | Done |
 | 4 Drawing tools | Done |
 | 5 Physics engine | Engine and review done. Waiting on a MoSim recording and a BLine curved-path time from a teammate |
-| 6 Data window (charts, battery model, metrics) | **Next.** Completes the first version |
+| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1 battery model done; next 6.2 (sag slows the robot) |
 | 7 Kickoff day | 2027 kickoff: follow `docs/KICKOFF.md` |
 | 8 Cycles and match modes | Cycle tool done early; auto mode and match mode later |
 
 ## Next steps, in order
 
-1. **Phase 6: the data window.**
-   - Speed and battery-voltage charts.
-   - A battery model, then lower `speed_efficiency` so voltage loss isn't counted twice.
-   - Metrics: energy, wheel slip, tipping margin, brownout warning, defense cost.
+1. **Phase 6: the data window.** Steps: 6.1 battery model ✅ · 6.2 sag slows the robot (replace
+   `speed_efficiency` with a drag current; apply the supply lower limit over time) · 6.3 metrics,
+   one file each, plus the `add-metric` skill · 6.4 speed and voltage charts · 6.5 tests, docs,
+   ux-review. Review notes for 6.2: `docs/VALIDATION.md`, Phase 6.
 2. **Show it to teammates.**
    - Rename the demo plan first (File → Rename). The local plans still have developer names
      ("Phase4 check", "Phase5 example").
-   - Ask a teammate for one BLine curved-path time and one MoSim recording.
+   - Hand out the Data to collect page (`/collect.html`).
 3. **Smaller items:**
    - Robot drawn on top of BUMPs and the CHARGE STATION during Play.
    - A warning when the same plan is open in two tabs.

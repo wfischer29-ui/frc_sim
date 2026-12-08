@@ -1,0 +1,154 @@
+"""Battery and motor current (sim/battery.py) checked against hand calculations written out below.
+
+Hand-calc motor: Kraken X60 FOC from parts/motors/kraken_x60.json (5800 rpm free, 2 A free,
+9.37 N·m and 483 A stall, at 12 V).
+  R  = 12 / 483                          = 0.024845 ohm
+  free speed = 5800 * 2 pi / 60          = 607.37 rad/s
+  ke = (12 - 2 * R) / 607.37             = 0.019675 V/(rad/s)
+  kt = 9.37 / (483 - 2)                  = 0.019480 N·m/A
+"""
+
+import math
+
+import pytest
+
+from sim.battery import MotorElectrical, motor_draw, solve_bus
+from sim.drivetrain import MotorCurve, compute_limits
+from sim.parts import load_parts
+
+R = 12 / 483
+W_FREE = 5800 * 2 * math.pi / 60
+KE = (12 - 2 * R) / W_FREE
+KT = 9.37 / 481
+
+
+@pytest.fixture
+def kraken():
+    curve = MotorCurve.from_part(load_parts()["motors"]["kraken_x60"], "foc")
+    return MotorElectrical.from_curve(curve, 12.0)
+
+
+def test_motor_constants_by_hand(kraken):
+    assert kraken.resistance_ohm == pytest.approx(0.024845, abs=1e-6)
+    assert kraken.ke_v_s_rad == pytest.approx(0.019675, abs=1e-6)
+    assert kraken.kt_nm_a == pytest.approx(0.019480, abs=1e-6)
+
+
+def test_free_spin_uses_full_voltage(kraken):
+    # No torque at free speed: 2 A, and the controller must put all 12 V on the motor.
+    d = motor_draw(kraken, W_FREE, 0.0, 12.0, 80)
+    assert d["stator_a"] == pytest.approx(2.0)
+    assert d["motor_v"] == pytest.approx(12.0)
+    assert d["supply_a"] == pytest.approx(2.0)
+
+
+def test_stall_pulls_little_from_the_battery(kraken):
+    # At a standstill with 80 A in the motor: V_m = 80 * 0.024845 = 1.988 V,
+    # supply = 1.988 * 80 / 12 = 13.25 A. Torque = (80 - 2) * kt = 1.519 N·m.
+    d = motor_draw(kraken, 0.0, 99.0, 12.0, 80)
+    assert d["limit"] == "stator"
+    assert d["stator_a"] == pytest.approx(80)
+    assert d["motor_v"] == pytest.approx(1.98758, abs=1e-4)
+    assert d["supply_a"] == pytest.approx(13.2505, abs=1e-3)
+    assert d["torque_nm"] == pytest.approx(1.51945, abs=1e-4)
+
+
+def test_voltage_limit_near_top_speed(kraken):
+    # At 90% of free speed the back-EMF is 0.9 * 11.9503 = 10.755 V, leaving 1.245 V across the
+    # winding: I_s = 1.245 / 0.024845 = 50.10 A, below the 80 A stator limit.
+    d = motor_draw(kraken, 0.9 * W_FREE, 99.0, 12.0, 80)
+    assert d["limit"] == "voltage"
+    assert d["stator_a"] == pytest.approx((12 - 0.9 * KE * W_FREE) / R, rel=1e-9)
+    assert d["stator_a"] == pytest.approx(50.10, abs=0.01)
+    assert d["supply_a"] == pytest.approx(d["stator_a"])  # duty cycle 1: supply = stator
+
+
+def test_supply_limit(kraken):
+    # Half free speed, 80 A stator: V_m = 1.988 + 5.975 = 7.963 V, supply 53.1 A > 40 A limit.
+    # Limited: V_m * I_s = 40 A * 12 V = 480 W.
+    unlimited = motor_draw(kraken, 0.5 * W_FREE, 99.0, 12.0, 80)
+    assert unlimited["supply_a"] == pytest.approx(53.08, abs=0.01)
+    d = motor_draw(kraken, 0.5 * W_FREE, 99.0, 12.0, 80, supply_limit_a=40)
+    assert d["limit"] == "supply"
+    assert d["supply_a"] == pytest.approx(40)
+    assert d["motor_v"] * d["stator_a"] == pytest.approx(480, rel=1e-9)
+    assert d["torque_nm"] < unlimited["torque_nm"]
+
+
+def test_sag_lowers_free_speed(kraken):
+    # omega_free = (V - 2 R) / ke, so 10 V gives (10 - 0.0497) / (12 - 0.0497) of the 12 V speed.
+    assert kraken.free_speed(12.0) == pytest.approx(W_FREE, rel=1e-9)
+    assert kraken.free_speed(10.0) / kraken.free_speed(12.0) == pytest.approx((10 - 2 * R) / (12 - 2 * R), rel=1e-9)
+
+
+def test_battery_sag_four_motors_at_stall_by_hand(kraken):
+    # Four motors at 80 A stall: power into motors P = 4 * 80 * 1.98758 = 636.0 W.
+    # V = 12.5 - 0.02 * P / V  ->  V^2 - 12.5 V + 0.02 P = 0  ->  V = (12.5 + sqrt(156.25 - 0.08 P)) / 2
+    #   = (12.5 + 10.265) / 2 = 11.38 V, total current P / V = 55.9 A.
+    p = 4 * 80 * 80 * R
+    expected = (12.5 + math.sqrt(12.5 ** 2 - 4 * 0.02 * p)) / 2
+    load = {"motor": kraken, "count": 4, "omega": 0.0, "torque": 99.0, "stator_limit_a": 80}
+    result = solve_bus([load], rest_v=12.5, resistance_ohm=0.02)
+    assert not result["collapsed"]
+    assert result["bus_v"] == pytest.approx(expected, abs=1e-6)
+    assert result["bus_v"] == pytest.approx(11.38, abs=0.01)
+    assert result["total_a"] == pytest.approx(p / expected, rel=1e-6)
+    # Same answer as WPILib's BatterySim formula, V = V_rest - R * sum(currents):
+    assert result["bus_v"] == pytest.approx(12.5 - 0.02 * result["total_a"], abs=1e-6)
+
+
+def test_other_loads_add_to_the_drop(kraken):
+    # 4 motors free-spinning at 12 V-ish draw ~2 A each; 20 A of other loads, R = 0.02:
+    # V = 12.5 - 0.02 * (8 + 20) = 11.94 V (approximately; the motor currents shift slightly).
+    load = {"motor": kraken, "count": 4, "omega": 0.0, "torque": 0.0, "stator_limit_a": 80}
+    quiet = solve_bus([load], rest_v=12.5, resistance_ohm=0.02)
+    busy = solve_bus([load], rest_v=12.5, resistance_ohm=0.02, other_a=20.0)
+    assert quiet["bus_v"] - busy["bus_v"] == pytest.approx(0.02 * 20.0, abs=0.005)
+
+
+def test_braking_at_speed_charges_the_battery(kraken):
+    # Braking at 80% of free speed: back-EMF 9.56 V is bigger than the winding drop, so the motor
+    # works as a generator: supply current is negative and the bus rises above the resting voltage.
+    load = {"motor": kraken, "count": 4, "omega": 0.8 * W_FREE, "torque": -1.5, "stator_limit_a": 80}
+    result = solve_bus([load], rest_v=12.5, resistance_ohm=0.02)
+    assert result["total_a"] < 0
+    assert result["bus_v"] > 12.5
+
+
+def test_motors_cant_pull_the_bus_below_their_back_emf(kraken):
+    # With 1 ohm of wiring the bus sags hard, but once it falls to the back-EMF (5.975 V at half
+    # free speed) the controller can't push current in any more: the motors limit themselves.
+    load = {"motor": kraken, "count": 4, "omega": 0.5 * W_FREE, "torque": 99.0, "stator_limit_a": 80}
+    result = solve_bus([load], rest_v=12.5, resistance_ohm=1.0)
+    assert not result["collapsed"]
+    assert 0.5 * KE * W_FREE < result["bus_v"] < 12.5
+    assert result["draws"][0]["limit"] == "voltage"
+
+
+def test_battery_that_cant_keep_up_is_flagged(kraken):
+    # 20 A of other loads through 1 ohm would need a 20 V drop from a 12.5 V battery.
+    load = {"motor": kraken, "count": 4, "omega": 0.0, "torque": 0.0, "stator_limit_a": 80}
+    result = solve_bus([load], rest_v=12.5, resistance_ohm=1.0, other_a=20.0)
+    assert result["collapsed"]
+    assert result["bus_v"] is None
+
+
+def test_default_robot_has_valid_battery_settings():
+    assert compute_limits({})["robot"]["brownout_v"] == 6.75
+    with pytest.raises(ValueError, match="brownout"):
+        compute_limits({"battery_voltage_v": 6.0})
+
+
+def test_braking_above_the_bus_voltage_is_labeled_generator(kraken):
+    # At 95% of free speed the back-EMF is 11.35 V. Braking at 80 A needs V_m = 11.35 - 80 * 0.024845
+    # = 9.36 V; with a 9 V bus that doesn't fit, so the motor sits at 9 V and generates
+    # (9 - 11.35) / 0.024845 = -94.7 A, more than the 80 A limit.
+    d = motor_draw(kraken, 0.95 * W_FREE, -9.0, 9.0, 80)
+    assert d["limit"] == "generator"
+    assert d["stator_a"] == pytest.approx((9.0 - 0.95 * KE * W_FREE) / R, rel=1e-9)
+    assert d["stator_a"] == pytest.approx(-94.7, abs=0.05)
+
+
+def test_negative_speed_is_rejected(kraken):
+    with pytest.raises(ValueError):
+        motor_draw(kraken, -1.0, 1.0, 12.0, 80)

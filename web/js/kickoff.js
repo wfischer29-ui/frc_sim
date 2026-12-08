@@ -1,9 +1,13 @@
-// Kickoff page: renders docs/KICKOFF.md (fetched from the server, so there's one copy) and turns
-// every numbered step ("## 1. Download (10 min)") into a checklist item with a stopwatch.
-// Checkmarks and times are kept in localStorage on this computer.
+// Checklist pages (Kickoff, Data to collect): render a docs/*.md file (fetched from the server,
+// so there's one copy) and turn every numbered step ("## 1. Download (10 min)") into a checklist
+// item, with a stopwatch unless the page turns it off. Checkmarks and times are kept in
+// localStorage on this computer. The <article id="runbook"> says which document to load:
+// data-src (API path), data-store (localStorage key), data-stopwatch="off".
 
-const STORE_KEY = '5924sim.kickoff.v1';
 const root = document.getElementById('runbook');
+const SRC = root.dataset.src ?? '/api/docs/kickoff';
+const STORE_KEY = root.dataset.store ?? '5924sim.kickoff.v1';
+const STOPWATCH = root.dataset.stopwatch !== 'off';
 const totalEl = document.getElementById('total');
 
 const state = load();
@@ -123,7 +127,8 @@ function buildSteps() {
     const time = document.createElement('span');
     const toggle = document.createElement('button');
     watch.append(time, toggle);
-    header.append(box, h2, watch);
+    header.append(box, h2);
+    if (STOPWATCH) header.append(watch);
     section.append(header);
     while (section.nextSibling && section.nextSibling.nodeName !== 'H2') section.append(section.nextSibling);
 
@@ -167,7 +172,7 @@ function refreshAll() {
     total += elapsed(step);
     if (step.done) done++;
   }
-  totalEl.textContent = `${done} / ${sections.length} steps done · ${formatTime(total)} total`;
+  totalEl.textContent = `${done} / ${sections.length} done` + (STOPWATCH ? ` · ${formatTime(total)} total` : '');
   const running = Object.values(state.steps).some((s) => s.started);
   if (running && !ticker) ticker = setInterval(refreshAll, 1000);
   if (!running && ticker) {
@@ -177,7 +182,7 @@ function refreshAll() {
 }
 
 document.getElementById('reset').addEventListener('click', () => {
-  if (!window.confirm('Clear all checkmarks and times on this computer?')) return;
+  if (!window.confirm(STOPWATCH ? 'Clear all checkmarks and times on this computer?' : 'Clear all checkmarks on this computer?')) return;
   state.steps = {};
   save();
   location.reload();
@@ -185,13 +190,13 @@ document.getElementById('reset').addEventListener('click', () => {
 
 async function start() {
   try {
-    const response = await fetch('/api/docs/kickoff');
+    const response = await fetch(SRC);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     root.innerHTML = renderMarkdown(await response.text());
     buildSteps();
     refreshAll();
   } catch (err) {
-    root.textContent = `Could not load the runbook: ${err.message}`;
+    root.textContent = `Could not load the page: ${err.message}`;
   }
 }
 

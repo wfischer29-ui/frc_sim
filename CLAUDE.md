@@ -90,6 +90,12 @@ independent checks (see `PLAN.md` §9), not for routine edits.
 - Motion (Phase 5): `sim/profile.py` (forward/backward passes over the path samples) runs inside
   `/api/path/analyze` (`motion` + per-sample `v`, `t`, `phase`, `limit`); `web/js/playback.js` is the
   Play bar (`?t=1.5` opens at 1.5 s). Motion estimates live in `parts/defaults.json` → `motion`.
+- Battery (Phase 6): `sim/battery.py` (motor stator/supply current, battery sag solved with the
+  supply currents); its settings are in `parts/defaults.json` → `robot` (`battery_*`, `supply_*`,
+  `other_loads_a`, `brownout_v`).
+- Checklist pages: `web/js/kickoff.js` renders a `docs/*.md` file named by the page's
+  `<article data-src>`: Kickoff (`docs/KICKOFF.md`) and Data to collect (`web/collect.html`,
+  `docs/DATA_TO_COLLECT.md`, the measurements that replace estimates).
 - `server/app.py`: the static mount at `/` must stay last, or it swallows API routes.
 - Browser test: `tests/test_browser.py` runs `web/tests/plan_editor_test.html` in headless
   Chrome (fake field + fake server); skipped without Chrome.

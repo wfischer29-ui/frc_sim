@@ -109,3 +109,12 @@ def test_cycle_lap_times():
     assert {smp["lap"] for smp in body["samples"]} == {0, 1, 2}
     bad = client.post("/api/path/analyze?season=2026", json={"path": {**path, "cycle": {"repeat": 99}}, "robot": {}})
     assert bad.status_code == 400
+
+
+def test_data_to_collect_page():
+    """The Data to collect page reads docs/DATA_TO_COLLECT.md through the API, without stopwatches."""
+    text = client.get("/api/docs/data-to-collect")
+    assert text.status_code == 200 and "Battery Beak" in text.text and "BLine" in text.text
+    page = client.get("/collect.html")
+    assert page.status_code == 200 and 'data-src="/api/docs/data-to-collect"' in page.text
+    assert 'data-stopwatch="off"' in page.text

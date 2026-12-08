@@ -178,6 +178,12 @@ def kickoff_runbook() -> str:
     return (ROOT / "docs" / "KICKOFF.md").read_text()
 
 
+@app.get("/api/docs/data-to-collect", response_class=PlainTextResponse)
+def data_to_collect() -> str:
+    """docs/DATA_TO_COLLECT.md as text: the Data to collect page renders it as a checklist."""
+    return (ROOT / "docs" / "DATA_TO_COLLECT.md").read_text()
+
+
 # The page itself. Keep this last: the static mount at "/" answers every path not matched above.
 @app.get("/")
 def index() -> FileResponse:

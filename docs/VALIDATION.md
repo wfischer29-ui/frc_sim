@@ -355,3 +355,27 @@ before comparing routes.
 | 8 LOW unlabeled guesses | labeled ESTIMATE in PHYSICS.md | |
 
 Open: an independent recheck of case (b) with the new braking.
+
+## Phase 6, Step 6.1: battery and motor current (2026-12-07)
+
+Model: `sim/battery.py`; hand calculations: `tests/test_battery.py` (14 tests). Reviewed by the
+physics-expert sub-agent, which reproduced the hand calculations independently:
+
+| Check | Hand / reviewer | Code |
+| --- | --- | --- |
+| Kraken X60 FOC: R, ke, kt | 0.02485 Ω, 0.019675 V·s/rad, 0.019480 N·m/A | same |
+| 4 motors at 80 A, standstill, 12.5 V, 0.02 Ω | 11.38 V, 55.9 A (quadratic) | same; equals WPILib BatterySim's V = V_rest − R·ΣI |
+| Supply current, half free speed, 80 A | 53.08 A | same |
+| Default robot, full torque (reviewer) | 11.32 V at 0, 8.84 V at ¼, **7.51 V at ½**, 9.79 V at ¾ of free speed | (used in Step 6.2) |
+
+The worst sag comes at about half speed, not at a standstill.
+
+| Finding | What we did |
+| --- | --- |
+| The 70 A supply limit never applies to the default robot; the time-based lower limit is what matters | Added `supply_lower_limit_a` 40 A and `supply_lower_time_s` 1.0 s (Phoenix 6 defaults, checked in CTRE's CurrentLimitsConfigs docs). Applied along the path in Step 6.2. The 70 A default isn't confirmed: ask the software lead (Data to collect, item 3). |
+| Brownout 6.8 V is the wrong threshold | Changed to 6.75 V: roboRIO 2 default (Stage 2), adjustable; roboRIO 1 is 6.3 V (WPILib docs, "roboRIO Brownout and Understanding Current Draw"). Check SystemCore at kickoff. |
+| Braking with back-EMF above the bus generates more than the stator limit | Labeled `generator` and tested; regen numbers are rough. |
+| Voltage search could skip a narrow window; "collapsed" returned an invented voltage | Finer search near the edge; a collapse returns no voltage (certain brownout). |
+| Free current as friction is wrong for negative speed | Negative speed is rejected. |
+| Steering peaks, per-motor branch wiring, battery recovery and drain not modeled | Listed in PHYSICS.md; wiring resistance is calibrated from robot logs (Data to collect, item 6). |
+| For Step 6.2: sag alone makes top speed too high (cruise current is small) | Plan: replace `speed_efficiency` with a drag current per motor (ESTIMATE ~10–15 A, calibrated from logs); keep efficiency on torque. |

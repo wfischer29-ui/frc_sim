@@ -40,6 +40,30 @@ reviewer's hand calculations for a 5 m sprint and a 90° corner, Stop vs Reach, 
 place, Phase 3 sprint, spacing halved changes < 0.5%, speed modes, bump, defense zone, heavier
 never faster). Review: `docs/VALIDATION.md`, Phase 5.
 
+## Phase 6: battery and motor current (`sim/battery.py`)
+
+| Quantity | Formula | Notes |
+| --- | --- | --- |
+| Motor winding resistance | R = 12 V ÷ stall current | Kraken X60 FOC: 0.0248 Ω |
+| Back-EMF constant | ke = (12 V − free current × R) ÷ free speed | volts per rad/s |
+| Stator current (in the motor) | torque ÷ kt + free current | capped by the stator current limit |
+| Motor voltage | V_m = stator current × R + ke × motor speed | can't be more than the battery voltage |
+| Supply current (from the battery) | V_m × stator current ÷ battery voltage | power in = power out; capped by the supply current limit |
+| Battery voltage | V = resting voltage − total current × (battery + wiring resistance) | same formula as WPILib BatterySim; solved together with the supply currents |
+
+**Why the standstill is easy on the battery:** at a stop, 80 A in a Kraken needs only about 2 V
+across the motor, so the controller pulls about 13 A from the battery (it works like an electrical
+gearbox). The battery current peaks *partway* through a sprint, when the motors still push hard
+and already spin fast.
+
+Braking at speed sends current back into the battery (regen), so the voltage briefly rises.
+Every battery number is an ESTIMATE in `parts/defaults.json`; the brownout voltage must
+be checked at kickoff for the 2027 control system (roboRIO 2 default: 6.75 V). Not modeled: the
+battery recovering after a load or draining over a match, wire resistance between the PDH and each
+motor, steering-motor current peaks. Real numbers to replace the estimates: the Data to collect
+page (`docs/DATA_TO_COLLECT.md`). Tests with hand calculations:
+`tests/test_battery.py`.
+
 **Not modeled yet (later phases):**
 - Battery sag (Phase 6). When it arrives, lower or remove *top speed efficiency*, or the voltage
   loss gets counted twice. Near top speed, four drive motors at 80 A can pull about 320 A from
