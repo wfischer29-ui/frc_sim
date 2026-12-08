@@ -88,6 +88,13 @@ page (`docs/DATA_TO_COLLECT.md`). Tests with hand calculations:
 - Energy is what the battery gives up: resting voltage × current (its own heat included). Energy
   put back while braking (regen) is reported separately.
 - Friction (drag current) also counts when pushing from a standstill (static friction).
+- Grip is checked at both ends of every 2 cm step (the faster end needs more sideways grip), so
+  total acceleration never goes past the grip circle; before Phase 6.3 it could by up to 3.5% when
+  braking into a curve.
+- Metrics (`sim/metrics/`): time, top speed reached, limited by (share of time speeding up,
+  braking or at each speed cap), tipping margin (1 − hardest push ÷ tipping push), time at the grip
+  limit (≥ 98% of μ·g), peak battery current, energy, lowest voltage (full throttle), brownout
+  warning, defense cost (with zones − without). Tests: `tests/test_metrics.py`.
 - Not modeled: while spinning, some modules turn faster than the robot (their current is a bit
   underestimated); turning in place uses no drive current.
 - The hand-calculation tests of the profile use an "ideal battery" (12 V, no resistance, no

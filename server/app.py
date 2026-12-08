@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from sim import plans
 from sim.drivetrain import check_rules, compute_limits, resolve_robot
 from sim.geometry import find_collisions, gray_areas
+from sim.metrics import compute_metrics, context_for
 from sim.parts import load_parts, load_robot_limits
 from sim.path import expand_cycle, sample_path, validate_plan
 from sim.profile import simulate_path
@@ -163,6 +164,9 @@ def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
             start = laps[-1]["t_end"] if laps else 0.0
             laps.append({"lap": lap + 1, "t_start": start, "t_end": times[-1], "time_s": times[-1] - start})
         sampled["cycle"] = {"repeat": path["cycle"]["repeat"], "segments_per_lap": laps_per, "laps": laps}
+    # Metrics (sim/metrics/, one file each): numbers, warnings and chart definitions for this path.
+    sampled["metrics"] = compute_metrics(
+        context_for(sampled, expand_cycle(path), body.get("robot") or {}, field, body.get("zones") or []))
     return sampled
 
 

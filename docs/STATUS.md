@@ -30,7 +30,7 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   - Rehearsed on three seasons: 20–30 minutes from field CAD to a reviewed field.
 - **GitHub:** public at https://github.com/wfischer29-ui/frc_sim, first pushed 2026-12-06 (37
   commits). Pushing, privacy and recovery are covered in `docs/GITHUB.md`.
-- **Tests:** `.venv/bin/python -m pytest` (101 passing on 2026-12-07), including a browser test of
+- **Tests:** `.venv/bin/python -m pytest` (111 passing on 2026-12-07), including a browser test of
   the drawing tools.
 
 ## Phase status (PLAN.md)
@@ -43,20 +43,22 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 | 3 Parts and robot settings | Done |
 | 4 Drawing tools | Done |
 | 5 Physics engine | Engine and review done. Waiting on a MoSim recording and a BLine curved-path time from a teammate |
-| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1 battery model and 6.2 sag in the profile done; next 6.3 metrics |
+| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1 battery, 6.2 sag in the profile, 6.3 metrics done; next 6.4 charts |
 | 7 Kickoff day | 2027 kickoff: follow `docs/KICKOFF.md` |
 | 8 Cycles and match modes | Cycle tool done early; auto mode and match mode later |
 
 ## Next steps, in order
 
-1. **Phase 6: the data window.** Steps: 6.1 battery model ✅ · 6.2 sag slows the robot ✅ · 6.3 metrics,
+1. **Phase 6: the data window.** Steps: 6.1 battery model ✅ · 6.2 sag slows the robot ✅ · 6.3 metrics ✅,
    one file each, plus the `add-metric` skill · 6.4 speed and voltage charts · 6.5 tests, docs,
    ux-review. Review notes for 6.2: `docs/VALIDATION.md`, Phase 6.
 2. **Show it to teammates.**
    - Rename the demo plan first (File → Rename). The local plans still have developer names
      ("Phase4 check", "Phase5 example").
    - Hand out the Data to collect page (`/collect.html`).
-3. **Smaller items:**
+3. **Requested by the user (2026-12-07):** simplify the 2026 field (the barge looks out of place);
+   the Play bar disappears when the window changes.
+4. **Smaller items:**
    - Robot drawn on top of BUMPs and the CHARGE STATION during Play.
    - A warning when the same plan is open in two tabs.
    - Optionally move the Kickoff button into the File menu (it's for the kickoff team, not drivers).

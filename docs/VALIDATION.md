@@ -411,3 +411,15 @@ The physics-expert hand-calculated from the parts files before reading the code:
 
 Default robot after the fixes: top speed 4.788 m/s (15.7 ft/s), max accel 0.67 g, 5 m sprint
 1.483 s, 95% of top speed after 1.14 s, full throttle lowest 6.84 V / 283 A.
+
+## Phase 6, Step 6.3: metrics, and a grip fix in the profile (2026-12-07)
+
+The new grip metric found that the profile could go past its own grip circle by up to 3.5%
+(braking into a curve) and 0.7% (where a curve tightens): each 2 cm step checked grip only at the
+slower end. Fix: each step finds the fastest speed with grip holding at both ends (bisection only
+when the far end is short). Peak grip use on the curved test plan: 105% → 100.0%; its time
+16.57 s → 16.57 s (no change: the overshoot was brief). Test: `test_grip_never_exceeded_in_curves`.
+
+Hand calculations in `tests/test_metrics.py`: tipping margin (tips at g × 10.75 in ÷ 10 in), a
+1.0 s defense delay costs exactly 1.0 s, energy equals the battery total, brownout only with a bad
+battery.

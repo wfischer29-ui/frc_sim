@@ -70,6 +70,8 @@ class DriveModel:
     supply_lower_time_s: float = 0.0
     low_limited: list | None = None  # per low_table row: still supply-limited at the lower limit?
     full_throttle: list | None = None  # (speed, bus volts, battery amps) with every motor at its limit
+    traction_accel: float = 0.0  # m/s^2, mu x g
+    tip_accel: float = 0.0  # m/s^2, g x half wheelbase / CG height (weaker direction)
 
     def accel_at(self, v: float, low: bool = False) -> float:
         """Most forward acceleration at speed v, straight line (interpolated from the table)."""
@@ -180,7 +182,7 @@ def build_model(settings: dict | None = None) -> DriveModel:
     turn_accel = 4 * wheel_force * r_module / inertia
     model = DriveModel(mass, inertia, turn_accel, top / r_module, top, a_grip, r_module, table, brakes[0][1], robot,
                        motion, brakes, low_table or None, limited, pt, battery["supply_lower_time_s"],
-                       low_limited or None, full_bus)
+                       low_limited or None, full_bus, mu * G, G * half / h)
     return model
 
 
@@ -266,27 +268,43 @@ def solve_profile(s_values: list, caps: list, accel_at, brake_at, lateral) -> di
         room = lateral["a_grip"] ** 2 - a_lat ** 2
         return 0.0 if room <= 0 else min(limit * scale[i], math.sqrt(room))
 
+    def step(v0, limit, near, far, ds):
+        """Fastest speed after one step from v0, with grip holding at both ends of the step
+        (the far end is faster, so it needs more sideways grip). Bisection only when the far
+        end is short of grip, which happens near the grip limit in curves."""
+        a = available(limit, v0, near)
+        v1 = math.sqrt(v0 * v0 + 2 * a * ds)
+        if (v1 * v1 - v0 * v0) / (2 * ds) <= available(limit, v1, far) + 1e-12:
+            return v1, a
+        low, high = v0, v1  # needed accel rises with v, available falls: one crossing
+        for _ in range(30):
+            mid = (low + high) / 2
+            if (mid * mid - v0 * v0) / (2 * ds) <= available(limit, mid, far):
+                low = mid
+            else:
+                high = mid
+        return low, (low * low - v0 * v0) / (2 * ds)
+
     fwd = [0.0] * n
     fwd[0] = v_cap[0]
     timer = lateral.get("timer")
     for i in range(n - 1):
         ds = s_values[i + 1] - s_values[i]
         motor_limit = timer.accel(fwd[i]) if timer else accel_at(fwd[i])
-        a = available(motor_limit, fwd[i], i)
-        reach = math.sqrt(fwd[i] ** 2 + 2 * a * ds)
+        reach, a = step(fwd[i], motor_limit, i, i + 1, ds)
         fwd[i + 1] = min(v_cap[i + 1], reach)
         if timer:
             avg = (fwd[i] + fwd[i + 1]) / 2
             dt = ds / avg if avg > 1e-9 else 2 * math.sqrt(ds / max(a, 1e-9))
             # Full throttle: still speeding up, and the motors (not curve grip) set the pace.
-            motors_binding = a >= motor_limit * scale[i] - 1e-12
+            motors_binding = a >= motor_limit * scale[i] - 1e-9
             timer.advance(fwd[i], dt, full_throttle=reach < v_cap[i + 1] and motors_binding)
     bwd = [0.0] * n
     bwd[-1] = v_cap[-1]
     for i in range(n - 1, 0, -1):
         ds = s_values[i] - s_values[i - 1]
-        a = available(brake_at(bwd[i]), bwd[i], i)
-        bwd[i - 1] = min(v_cap[i - 1], math.sqrt(bwd[i] ** 2 + 2 * a * ds))
+        back, _ = step(bwd[i], brake_at(bwd[i]), i, i - 1, ds)
+        bwd[i - 1] = min(v_cap[i - 1], back)
 
     v = [min(f, b) for f, b in zip(fwd, bwd)]
     t = [0.0]
@@ -390,7 +408,8 @@ def simulate_path(sampled: dict, path: dict, settings: dict | None, field: dict 
         "model": {"top_speed_m_s": model.top_speed, "grip_accel_m_s2": model.a_grip,
                   "brake_accel_m_s2": model.brake, "start_accel_m_s2": model.accel_table[0][1],
                   "turn_rate_rad_s": model.turn_rate, "turn_accel_rad_s2": model.turn_accel,
-                  "inertia_kg_m2": model.inertia},
+                  "inertia_kg_m2": model.inertia, "traction_accel_m_s2": model.traction_accel,
+                  "tip_accel_m_s2": model.tip_accel},
     }
 
 

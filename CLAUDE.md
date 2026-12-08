@@ -47,7 +47,7 @@ Plan approved 2026-12-06; build phase by phase per `PLAN.md`.
 
 ## Expert sub-agents
 
-Skills in `.claude/skills/` include `field-import` (kickoff field from CAD). `.claude/agents/` defines `architect`, `physics-expert`, `test-engineer`, `rules-lawyer` and
+Skills in `.claude/skills/` include `field-import` (kickoff field from CAD) and `add-metric`. `.claude/agents/` defines `architect`, `physics-expert`, `test-engineer`, `rules-lawyer` and
 `ux-reviewer`; each reads its matching skill in `.claude/skills/` first. Use them for reviews and
 independent checks (see `PLAN.md` §9), not for routine edits.
 
@@ -93,6 +93,9 @@ independent checks (see `PLAN.md` §9), not for routine edits.
 - Battery (Phase 6): `sim/battery.py` (motor stator/supply current, battery sag solved with the
   supply currents); its settings are in `parts/defaults.json` → `robot` (`battery_*`, `supply_*`,
   `other_loads_a`, `brownout_v`).
+- Metrics (Phase 6): one file per metric in `sim/metrics/` (format at the top of its `__init__.py`);
+  `/api/path/analyze` returns `metrics`; `web/js/plan_summary_view.js` shows them generically. Add
+  one with the `add-metric` skill.
 - Checklist pages: `web/js/kickoff.js` renders a `docs/*.md` file named by the page's
   `<article data-src>`: Kickoff (`docs/KICKOFF.md`) and Data to collect (`web/collect.html`,
   `docs/DATA_TO_COLLECT.md`, the measurements that replace estimates).

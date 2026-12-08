@@ -1,4 +1,6 @@
-// The "Plan" block in the Charts & data window: path lengths and collision warnings.
+// The "Plan" block in the Charts & data window: path lengths, collision warnings and each path's
+// metrics. Metrics come from the server (sim/metrics/, one file each) and are shown generically:
+// a new metric file needs no change here. Charts (kind "chart") are drawn by the charts view.
 
 import { units } from './units.js';
 
@@ -26,6 +28,7 @@ export function renderPlanSummary(el, summary) {
     }
     if (!path.collisions.length) box.append(line('✓ Robot fits along the whole path', null, 'ok'));
     for (const hit of path.collisions) box.append(line(collisionText(hit), null, 'hit'));
+    box.append(metricsBlock(path.metrics ?? []));
   }
   if (summary.zones) box.append(line(`${summary.zones} defense zone${summary.zones > 1 ? 's' : ''}`));
   el.replaceChildren(box);
@@ -64,4 +67,41 @@ function line(left, right = null, cls = '') {
     row.append(b);
   }
   return row;
+}
+
+// ---------- Metrics ----------
+
+const DIGITS = { s: 2, V: 2, A: 0, Wh: 2, '%': 0 };
+
+function metricValue(metric) {
+  const v = metric.value;
+  if (typeof v !== 'number') return String(v ?? '—');
+  if (metric.unit === 'm/s') return speed(v);
+  return `${v.toFixed(DIGITS[metric.unit] ?? 2)}${metric.unit === '%' ? '%' : metric.unit ? ` ${metric.unit}` : ''}`;
+}
+
+function metricsBlock(metrics) {
+  const box = document.createElement('div');
+  box.className = 'metrics';
+  for (const m of metrics.filter((x) => x.kind === 'warning')) {
+    const row = line(`⚠ ${m.value}`, null, `hit level-${m.level}`);
+    row.title = m.help;
+    box.append(row);
+  }
+  const numbers = metrics.filter((x) => x.kind === 'number');
+  if (!numbers.length) return box;
+  const table = document.createElement('div');
+  table.className = 'metric-table';
+  for (const m of numbers) {
+    const row = document.createElement('div');
+    row.className = `metric level-${m.level}`;
+    row.title = m.help;
+    const name = Object.assign(document.createElement('span'), { className: 'metric-name', textContent: m.label });
+    const value = Object.assign(document.createElement('span'), { className: 'metric-value', textContent: metricValue(m) });
+    const detail = Object.assign(document.createElement('span'), { className: 'metric-detail', textContent: m.detail ?? '' });
+    row.append(name, value, detail);
+    table.append(row);
+  }
+  box.append(table);
+  return box;
 }

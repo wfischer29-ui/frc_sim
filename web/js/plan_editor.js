@@ -798,6 +798,7 @@ export class PlanEditor {
         peak_m_s: this.analysis[i]?.motion?.top_speed_reached_m_s ?? null,
         zone_delay_s: this.analysis[i]?.motion?.zone_delay_s ?? 0,
         collisions: this.analysis[i]?.collisions ?? [],
+        metrics: this.analysis[i]?.metrics ?? [],
       })),
     };
   }
