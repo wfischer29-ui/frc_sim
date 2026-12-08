@@ -13,7 +13,14 @@ from sim.path import segment_points
 from sim.profile import build_model, curvatures, simulate_path, solve_profile, turn_time
 
 FIELD = json.loads((Path(__file__).resolve().parent.parent / "seasons/2026/field.json").read_text())
-NO_SAG = {"motor_mode": "trapezoidal", "drive_ratio": 6.03}  # match the Phase 3 hand calculation
+# The hand calculations here are about the motion profile, so they use an ideal battery: 12 V,
+# no resistance, no drag current, no supply limit, the old 90% top-speed factor and 0.9 efficiency. With these
+# the battery model gives exactly the straight-line motor curve the hand calculations used.
+# The battery's own effect is tested in tests/test_battery.py and test_profile_battery_*.
+IDEAL = {"battery_voltage_v": 12.0, "battery_resistance_ohm": 0.0, "wiring_resistance_ohm": 0.0,
+         "other_loads_a": 0.0, "drive_drag_current_a": 0.0, "supply_current_limit_a": 0,
+         "speed_efficiency": 0.9, "drivetrain_efficiency": 0.9}
+NO_SAG = {**IDEAL, "motor_mode": "trapezoidal", "drive_ratio": 6.03}  # match the Phase 3 hand calculation
 
 
 def wp(x, y, stop=True, heading=None):
@@ -29,7 +36,7 @@ CORNER_CUT = load_parts()["defaults"]["motion"]["corner_cut_m"]
 
 def run(path, settings=None, field=None, zones=None, spacing=0.02):
     sampled = sample_path(path, spacing, corner_cut=CORNER_CUT)
-    result = simulate_path(sampled, path, settings or {}, field, zones)
+    result = simulate_path(sampled, path, {**IDEAL, **(settings or {})}, field, zones)
     return result, sampled["samples"]
 
 
@@ -63,7 +70,7 @@ def test_circle_curvature_and_speed():
     samples = [{"x": 2 * math.cos(a / 100), "y": 2 * math.sin(a / 100), "s": 2 * a / 100, "segment": 0} for a in range(300)]
     k = curvatures(samples)
     assert k[150] == pytest.approx(0.5, rel=0.01)
-    model = build_model({})
+    model = build_model(IDEAL)
     assert math.sqrt(model.a_grip / k[150]) == pytest.approx(math.sqrt(model.a_grip * 2), rel=0.01)
 
 
@@ -82,15 +89,16 @@ def test_rounded_corner_by_hand():
     # 90 degree Reach corner, corner cut 0.15 m -> an arc of radius 0.15 / tan(45 deg) = 0.15 m,
     # driven at sqrt(a_grip * 0.15) = 1.258 m/s. The physics-expert's independent hand
     # calculation of the whole 3 m + 3 m path (FOC default robot): 2.4503 s
-    # (docs/VALIDATION.md, Phase 5 review, case b; it used braking with efficiency, as before
-    # the braking fix, so allow 2%).
+    # (docs/VALIDATION.md, Phase 5 review, case b). Phase 6 changed braking (motor friction now
+    # helps: 82 x kt instead of 78 x kt at 80 A, divided by efficiency); the physics-expert redid
+    # the hand calculation with that braking: 2.3887 s (docs/VALIDATION.md, Phase 6.2 review).
     path = {"waypoints": [wp(1, 1), wp(4, 1, stop=False), wp(4, 4)], "segments": [seg(), seg()]}
     result, samples = run(path)
-    model = build_model({})
+    model = build_model(IDEAL)
     on_arc = [s for s in samples if s["k"] > 0]
     assert on_arc and max(s["k"] for s in on_arc) == pytest.approx(1 / 0.15, rel=0.01)
     assert max(s["v"] for s in on_arc) == pytest.approx(math.sqrt(model.a_grip * 0.15), rel=0.02)
-    assert result["time_s"] == pytest.approx(2.4503, rel=0.02)
+    assert result["time_s"] == pytest.approx(2.3887, rel=0.005)
 
 
 def test_exact_bezier_curvature():
@@ -115,14 +123,14 @@ def test_turn_in_place_takes_turning_time():
     turn = {**straight, "heading_points": [{"id": "h", "segment": 0, "u": 0.005, "heading_deg": 180}]}
     plain, _ = run(straight)
     turning, _ = run(turn)
-    model = build_model({})
+    model = build_model(IDEAL)
     assert turning["time_s"] >= plain["time_s"] + 0.9 * turn_time(math.pi, model)
 
 
 def test_quick_turn_slows_a_short_drive():
     path = {"waypoints": [wp(1, 1, heading=0), wp(1.4, 1, heading=180)], "segments": [seg()]}
     result, _ = run(path)
-    assert result["time_s"] >= turn_time(math.pi, build_model({})) - 1e-6
+    assert result["time_s"] >= turn_time(math.pi, build_model(IDEAL)) - 1e-6
 
 
 def test_one_sample_path_takes_time():
@@ -140,7 +148,7 @@ def test_spinning_is_never_faster():
     r1, _ = run(straight)
     r2, s2 = run(spinning)
     assert r2["time_s"] > r1["time_s"]
-    model = build_model({})
+    model = build_model(IDEAL)
     mid = s2[len(s2) // 2]
     # module 0.386 m from the center: 27 / 2 - 2.75 = 10.75 in each way.
     expected = model.top_speed / (1 + math.pi / 5 * math.hypot(10.75, 10.75) * 0.0254)
@@ -166,7 +174,7 @@ def test_result_does_not_depend_on_sample_spacing():
 def test_speed_modes_cap_speed():
     path = {"waypoints": [wp(1, 1), wp(15, 1)], "segments": [seg(mode="slow")]}
     result, _ = run(path)
-    assert result["top_speed_reached_m_s"] == pytest.approx(0.5 * build_model({}).top_speed, rel=1e-6)
+    assert result["top_speed_reached_m_s"] == pytest.approx(0.5 * build_model(IDEAL).top_speed, rel=1e-6)
 
 
 def test_bump_slows_the_robot():
@@ -185,7 +193,7 @@ def test_defense_zone_caps_speed_and_adds_delay():
             "speed_cap_fraction": 0.5, "delay_s": 1.5}
     free, _ = run(path)
     defended, samples = run(path, zones=[zone])
-    assert max(s["v"] for s in samples if 5.5 < s["x"] < 7.5) <= 0.5 * build_model({}).top_speed + 1e-9
+    assert max(s["v"] for s in samples if 5.5 < s["x"] < 7.5) <= 0.5 * build_model(IDEAL).top_speed + 1e-9
     assert defended["zone_delay_s"] == 1.5
     assert defended["time_s"] > free["time_s"] + 1.5
 
@@ -229,3 +237,96 @@ def test_cycle_rules():
     closed = {**open_path, "segments": [seg(), seg()]}
     assert problems({**closed, "cycle": {"repeat": 0}}) and problems({**closed, "cycle": {"repeat": 21}})
     assert problems({**closed, "cycle": {"repeat": 2.5}})
+
+
+# ---------- Phase 6: the battery in the profile (default battery settings) ----------
+
+def test_profile_battery_cruise_by_hand():
+    # Cruising at top speed every drive motor only covers its losses: 2 A free + 10 A drag.
+    # Battery: 4 x 12 A + 3 A other loads = 51 A; 12.5 V - 51 A x 0.020 ohm = 11.48 V.
+    # Top speed: full bus on the motor, V = 12 A x R + ke x omega
+    #   omega = (11.48 - 12 x 0.024845) / 0.019675 = 568.3 rad/s, i.e. 93.6% of 607.4 rad/s.
+    from sim.drivetrain import resolve_robot
+    robot = resolve_robot({})
+    path = {"waypoints": [wp(1, 1), wp(15, 1)], "segments": [seg()]}
+    sampled = sample_path(path, 0.02, corner_cut=CORNER_CUT)
+    result = simulate_path(sampled, path, {}, None, None)
+    # Top speed is approached gradually; take the samples within 0.05% of it, before braking.
+    top_reached = result["top_speed_reached_m_s"]
+    samples = sampled["samples"]
+    cruising = [s for s, nxt in zip(samples, samples[1:])
+                if s["phase"] != "brake" and nxt["phase"] != "brake" and s["v"] > 0.9995 * top_reached]
+    assert cruising, "a 14 m path gets close to top speed"
+    assert all(s["bus_v"] == pytest.approx(11.48, abs=0.02) for s in cruising)
+    assert all(s["current_a"] == pytest.approx(51.0, abs=1.0) for s in cruising)
+    assert top_reached > 0.995 * result["model"]["top_speed_m_s"]
+    r = 12 / 483
+    ke = (12 - 2 * r) / (5800 * 2 * math.pi / 60)
+    omega = (11.48 - 12 * r) / ke
+    top = omega / robot["drive_ratio"] * robot["wheel_diameter_in"] * 0.0254 / 2
+    assert result["model"]["top_speed_m_s"] == pytest.approx(top, rel=1e-4)
+    # Energy while cruising = 11.48 V x 51 A x cruise time.
+    battery = result["battery"]
+    assert battery["energy_wh"] > 0
+    assert battery["min_bus_v"] < 11.48 and battery["peak_current_a"] > 51
+    assert not battery["brownout"]
+
+
+def test_profile_battery_sag_slows_the_robot():
+    path = {"waypoints": [wp(1, 1), wp(6, 1)], "segments": [seg()]}
+    strong, _ = run(path, {"speed_efficiency": 1.0})  # ideal battery, no drag
+    weak, _ = run(path, {"speed_efficiency": 1.0, "battery_resistance_ohm": 0.015, "wiring_resistance_ohm": 0.005})
+    assert weak["time_s"] > strong["time_s"]
+    assert weak["battery"]["min_bus_v"] < 12.0 == pytest.approx(strong["battery"]["min_bus_v"])
+
+
+def test_profile_flags_brownout():
+    # An old battery with bad wiring: 0.06 ohm. Mid-sprint the motors pull 200+ A -> under 6.75 V.
+    path = {"waypoints": [wp(1, 1), wp(8, 1)], "segments": [seg()]}
+    sampled = sample_path(path, 0.02, corner_cut=CORNER_CUT)
+    result = simulate_path(sampled, path, {"battery_resistance_ohm": 0.05, "wiring_resistance_ohm": 0.01,
+                                          "supply_current_limit_a": 0}, None, None)
+    assert result["battery"]["brownout"]
+    assert result["battery"]["full_throttle_min_bus_v"] < 6.75
+
+
+def test_supply_lower_limit_kicks_in_after_its_time():
+    # Supply limit 30 A per motor with a lower limit of 20 A: after 0.3 s of being limited the
+    # limit drops, so the sprint gets slower than with the lower limit turned off (time 0).
+    path = {"waypoints": [wp(1, 1), wp(9, 1)], "segments": [seg()]}
+    base = {"supply_current_limit_a": 30, "supply_lower_limit_a": 20}
+    sampled = sample_path(path, 0.02, corner_cut=CORNER_CUT)
+    off = simulate_path(sampled, path, {**base, "supply_lower_time_s": 0}, None, None)["time_s"]
+    sampled = sample_path(path, 0.02, corner_cut=CORNER_CUT)
+    on = simulate_path(sampled, path, {**base, "supply_lower_time_s": 0.3}, None, None)["time_s"]
+    assert on > off + 0.01
+    # The default 70 A limit is never reached, so the lower limit changes nothing.
+    sampled = sample_path(path, 0.02, corner_cut=CORNER_CUT)
+    default = simulate_path(sampled, path, {}, None, None)["time_s"]
+    sampled = sample_path(path, 0.02, corner_cut=CORNER_CUT)
+    assert simulate_path(sampled, path, {"supply_lower_time_s": 0}, None, None)["time_s"] == pytest.approx(default, rel=1e-9)
+
+
+def test_full_throttle_is_the_worst_case():
+    # Following the profile, the front wheels slip as weight shifts back, so the motors use less
+    # than they could. A driver at full stick runs every motor at its limit anyway: the reviewer's
+    # hand calculation gives about 6.84 V and 283 A for the default robot near 1.7-2.2 m/s.
+    path = {"waypoints": [wp(1, 1), wp(8, 1)], "segments": [seg()]}
+    sampled = sample_path(path, 0.02, corner_cut=CORNER_CUT)
+    battery = simulate_path(sampled, path, {"drivetrain_efficiency": 0.9}, None, None)["battery"]
+    assert battery["full_throttle_min_bus_v"] < battery["min_bus_v"]
+    assert battery["full_throttle_min_bus_v"] == pytest.approx(6.84, abs=0.1)
+    assert battery["full_throttle_peak_current_a"] == pytest.approx(283, abs=6)
+    assert 1.5 < battery["full_throttle_min_at_m_s"] < 2.4
+
+
+def test_energy_counts_battery_losses_and_regen_separately():
+    path = {"waypoints": [wp(1, 1), wp(8, 1)], "segments": [seg()]}
+    sampled = sample_path(path, 0.02, corner_cut=CORNER_CUT)
+    battery = simulate_path(sampled, path, {}, None, None)["battery"]
+    samples = sampled["samples"]
+    # Energy = resting voltage x current over time (trapezoid), drawn and regen apart.
+    used = sum(12.5 * (max(p["current_a"], 0) + max(q["current_a"], 0)) / 2 * (q["t"] - p["t"])
+               for p, q in zip(samples, samples[1:])) / 3600
+    assert battery["energy_wh"] == pytest.approx(used, rel=1e-6)
+    assert battery["regen_wh"] >= 0

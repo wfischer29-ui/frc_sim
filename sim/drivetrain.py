@@ -6,44 +6,13 @@ docs/PHYSICS.md and the frc-physics skill. Every ESTIMATE input has a default in
 parts/defaults.json with the reason for its value.
 """
 
-import math
-from dataclasses import dataclass
-
+from sim.motor import MotorCurve  # noqa: F401  (re-exported for older imports)
 from sim.parts import load_parts
+from sim.powertrain import MODULES, Powertrain
 
 G = 9.80665  # m/s^2
 IN = 0.0254  # m per inch
 LB = 0.45359237  # kg per pound
-MODULES = 4
-
-
-@dataclass(frozen=True)
-class MotorCurve:
-    """Straight-line DC motor model at nominal voltage."""
-
-    free_speed_rad_s: float
-    stall_torque_nm: float
-    stall_current_a: float
-    free_current_a: float
-
-    @classmethod
-    def from_part(cls, motor: dict, mode: str) -> "MotorCurve":
-        m = motor["modes"][mode]
-        return cls(
-            free_speed_rad_s=m["free_speed_rpm"] * 2 * math.pi / 60,
-            stall_torque_nm=m["stall_torque_nm"],
-            stall_current_a=m["stall_current_a"],
-            free_current_a=m["free_current_a"],
-        )
-
-    @property
-    def kt(self) -> float:
-        """Torque per amp (N·m/A), from the stall and free points."""
-        return self.stall_torque_nm / (self.stall_current_a - self.free_current_a)
-
-    def torque_cap(self, stator_current_limit_a: float) -> float:
-        """Most torque the motor gives with a stator current limit (never above stall torque)."""
-        return min(self.stall_torque_nm, max(0.0, self.kt * (stator_current_limit_a - self.free_current_a)))
 
 
 def resolve_robot(settings: dict | None = None) -> dict:
@@ -85,13 +54,17 @@ def compute_limits(settings: dict | None = None) -> dict:
     eta = robot["drivetrain_efficiency"]
     _check_inputs(ratio, wheel_radius, mass, cg_height, robot)
 
-    # Top speed: wheel surface speed at motor free speed, then the real-world fraction.
+    # Top speed: the spec-sheet number, and the real one: with friction (drag current) and the
+    # battery sagging under the current that takes (sim/powertrain.py).
     theoretical_top_speed = motor.free_speed_rad_s / ratio * wheel_radius
-    top_speed = theoretical_top_speed * robot["speed_efficiency"]
+    powertrain = Powertrain.from_robot(robot, parts)
+    top_speed = powertrain.top_speed()
+    cruise = powertrain.demand(top_speed, 0.0)
 
     # Acceleration limits (from a stop, where the motor torque is highest).
-    torque = motor.torque_cap(robot["stator_current_limit_a"])
-    wheel_force = torque * ratio * eta / wheel_radius  # per module
+    launch = powertrain.drive(0.0)
+    torque = launch["torque_nm"]
+    wheel_force = launch["force_n"]  # per module
     motor_accel = MODULES * wheel_force / mass
     traction_accel = robot["wheel_cof"] * G
 
@@ -112,11 +85,7 @@ def compute_limits(settings: dict | None = None) -> dict:
     sideways = axle_limited_accel(mass, half_trackwidth, cg_height, robot["wheel_cof"], wheel_force)
     combined = min(forward, sideways, key=lambda r: r["accel"])
 
-    sprint = sprint_profile(
-        distance=5.0, mass=mass, half_base=half_wheelbase, cg_height=cg_height, mu=robot["wheel_cof"],
-        motor=motor, current_limit=robot["stator_current_limit_a"], ratio=ratio, eta=eta,
-        wheel_radius=wheel_radius, speed_efficiency=robot["speed_efficiency"],
-    )
+    sprint = sprint_profile(5.0, mass, half_wheelbase, cg_height, robot["wheel_cof"], powertrain, top_speed)
 
     return {
         "robot": robot,
@@ -134,6 +103,16 @@ def compute_limits(settings: dict | None = None) -> dict:
         "limiting_factor": combined["limit"],
         "sprint_5m_s": sprint["time_s"],
         "time_to_95pct_s": sprint["time_to_95pct_s"],
+        "battery": {
+            "launch_bus_v": launch["bus_v"],
+            "cruise_bus_v": cruise["bus_v"],
+            "cruise_current_a": cruise["total_a"],
+            "sprint_min_bus_v": sprint["min_bus_v"],
+            "sprint_peak_current_a": sprint["peak_current_a"],
+            "full_throttle_min_bus_v": sprint["full_throttle_min_bus_v"],
+            "full_throttle_peak_current_a": sprint["full_throttle_peak_current_a"],
+            "brownout_v": robot["brownout_v"],
+        },
         "unverified": _unverified(module, ratio),
     }
 
@@ -185,30 +164,50 @@ def axle_limited_accel(mass, half_base, cg_height, mu, wheel_force_cap):
     return {"accel": a, "limit": limit}
 
 
-def sprint_profile(distance, mass, half_base, cg_height, mu, motor, current_limit, ratio, eta,
-                   wheel_radius, speed_efficiency, dt=0.0005):
-    """Straight-line sprint from a stop, with torque falling as speed rises.
+def sprint_profile(distance, mass, half_base, cg_height, mu, powertrain, top_speed, dt=0.0005):
+    """Straight-line sprint from a stop, full throttle, with the battery.
 
-    The motor curve is scaled so its free speed matches the realistic top speed (the
-    speed_efficiency estimate). Battery sag is not modeled yet (Phase 6), so this is a
-    best case. Returns the time to cover `distance` and to reach 95% of top speed.
+    The wheel force at each speed comes from the powertrain (motor torque falls as speed rises
+    and as the battery sags); each step uses the weight-transfer limit. Every 10 ms the battery
+    is checked with the force really used. Returns the time to cover `distance`, the time to
+    reach 95% of top speed, the lowest battery voltage and highest current on the way, and the
+    same at full throttle (every motor at its limit even while the front wheels slip: the worst
+    case, used for the brownout warning).
     """
-    free_speed = motor.free_speed_rad_s * speed_efficiency
-    top_speed = free_speed / ratio * wheel_radius
-    cap = motor.torque_cap(current_limit)
+    steps = 100
+    table, full, guess = [], [], None
+    for i in range(steps + 1):
+        r = powertrain.drive(top_speed * i / steps, guess=guess)
+        guess = r["bus_v"]
+        table.append(r["force_n"])
+        full.append((r["bus_v"], r["total_a"]))
+
+    def force_at(v):
+        x = min(steps, max(0.0, v / top_speed * steps))
+        i = min(steps - 1, int(x))
+        return table[i] + (table[i + 1] - table[i]) * (x - i)
+
     t = x = v = 0.0
     t95 = None
+    min_v, peak_a = None, 0.0
+    check_every = round(0.01 / dt)
+    n = 0
     while x < distance and t < 30:
-        omega = v / wheel_radius * ratio
-        torque = min(cap, max(0.0, motor.stall_torque_nm * (1 - omega / free_speed)))
-        force = torque * ratio * eta / wheel_radius
-        a = axle_limited_accel(mass, half_base, cg_height, mu, force)["accel"]
+        a = axle_limited_accel(mass, half_base, cg_height, mu, force_at(v))["accel"]
+        if n % check_every == 0:
+            r = powertrain.demand(v, mass * a / MODULES, guess=guess)
+            guess = r["bus_v"]
+            min_v = r["bus_v"] if min_v is None else min(min_v, r["bus_v"])
+            peak_a = max(peak_a, r["total_a"])
         v += a * dt
         x += v * dt
         t += dt
+        n += 1
         if t95 is None and v >= 0.95 * top_speed:
             t95 = t
-    return {"time_s": t, "time_to_95pct_s": t95}
+    # Full throttle (every motor at its limit, as a driver at full stick asks): the worst case.
+    return {"time_s": t, "time_to_95pct_s": t95, "min_bus_v": min_v, "peak_current_a": peak_a,
+            "full_throttle_min_bus_v": min(b for b, _ in full), "full_throttle_peak_current_a": max(a for _, a in full)}
 
 
 def check_rules(robot: dict, season: str, limits_file: dict | None) -> list[dict]:
@@ -253,7 +252,7 @@ def _check_inputs(ratio, wheel_radius, mass, cg_height, robot):
         problems.append("battery voltage must be above the brownout voltage")
     if robot["battery_resistance_ohm"] < 0 or robot["wiring_resistance_ohm"] < 0:
         problems.append("resistances can't be negative")
-    if robot["other_loads_a"] < 0 or (robot.get("supply_current_limit_a") or 0) < 0:
+    if robot["other_loads_a"] < 0 or robot["drive_drag_current_a"] < 0 or (robot.get("supply_current_limit_a") or 0) < 0:
         problems.append("currents can't be negative")
     if problems:
         raise ValueError("; ".join(problems))

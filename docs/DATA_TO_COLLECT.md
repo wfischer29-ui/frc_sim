@@ -53,8 +53,11 @@ Never put names or other personal details in the shared files: "battery 3", "the
 - **How:** record a log (WPILib DataLog `.wpilog` or AdvantageKit) while the robot drives a
   straight full-speed sprint of a few meters, then brakes to a stop. The useful signals:
   battery voltage, each drive motor's stator and supply current, and wheel or robot speed.
-- **Replaces / checks:** wiring resistance (voltage drop ÷ current), real top speed, current
-  at top speed (friction), acceleration, and the battery-sag model.
+  A **coast-down** is useful too: get to top speed, then let go of the stick with the motors in
+  coast mode and log how fast the robot slows.
+- **Replaces / checks:** wiring resistance (voltage drop ÷ current), real top speed, Drive friction
+  current (the steady current at top speed, or from the coast-down), acceleration, and the
+  battery-sag model, including how close full throttle gets to brownout.
 
 ## 7. Wheel grip push test
 

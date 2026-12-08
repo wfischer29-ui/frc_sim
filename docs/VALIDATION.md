@@ -379,3 +379,35 @@ The worst sag comes at about half speed, not at a standstill.
 | Free current as friction is wrong for negative speed | Negative speed is rejected. |
 | Steering peaks, per-motor branch wiring, battery recovery and drain not modeled | Listed in PHYSICS.md; wiring resistance is calibrated from robot logs (Data to collect, item 6). |
 | For Step 6.2: sag alone makes top speed too high (cruise current is small) | Plan: replace `speed_efficiency` with a drag current per motor (ESTIMATE ~10–15 A, calibrated from logs); keep efficiency on torque. |
+
+## Phase 6, Step 6.2: the battery in the profile (2026-12-07)
+
+Code: `sim/motor.py`, `sim/powertrain.py`, `sim/drivetrain.py` (sprint), `sim/profile.py`
+(tables, `SupplyTimer`, `electrical_pass`). `speed_efficiency` became a calibration factor (1.0);
+a per-motor drag current (10 A, ESTIMATE) replaces the old 90% top-speed factor. The profile's
+hand-calculation tests use an "ideal battery" (12 V, no resistance, no drag, 0.9 efficiencies),
+which reproduces the straight-line motor curve exactly.
+
+The physics-expert hand-calculated from the parts files before reading the code:
+
+| Check (default robot, η 0.9 as reviewed) | Reviewer | Code |
+| --- | --- | --- |
+| Top speed (51 A, 11.47 V on the bus) | 4.788 m/s | 4.788 m/s |
+| Half of top speed, full throttle | 65.3 A per motor, 264 A, 7.21 V | (drive table) |
+| 5 m sprint / time to 95% of top speed | 1.4965 s / 1.189 s | 1.496 s / 1.188 s |
+| Rounded 90° corner with the new braking | 2.3887 s | 2.3906 s (test: ±0.5%) |
+| Full throttle, worst point | 6.84 V, 283 A | 6.84 V, 283 A (test) |
+
+| Finding | What we did |
+| --- | --- |
+| HIGH: lowest voltage optimistic. Following the profile the front wheels slip, so the motors were asked for less than a driver at full stick asks for | Report both; the brownout warning uses full throttle. Default robot: 6.84 V, 0.09 V above brownout (shown orange in Charts & data). |
+| MEDIUM: energy counted V_bus·I (misses the battery's own heat) and netted regen | Energy = V_rest·I; regen reported separately (test). |
+| MEDIUM: efficiency and drag both described gear/bearing losses | Efficiency = gear mesh under load, default 0.90 → 0.95; drag = no-load friction. |
+| LOW-MED: no drag at a standstill (launch accel ~7% high) | Drag counts whenever the motor pushes (static friction); test. Max accel now 0.67 g. |
+| Braking test tolerance widened to 2.5% | Back to ±0.5% around the reviewer's 2.3887 s. |
+| SupplyTimer counted curve-grip-limited steps as full throttle | Full throttle only when the motors set the pace. Open: whether Phoenix resets its timer after a short dip (not in CTRE's docs). In a default sprint the supply limit would bind only ~0.1 s, so the 1 s lower limit rarely starts. |
+| A collapsed sample stored a meaningless current | Stored as none; peaks skip it. |
+| Spinning modules faster than the robot; turning in place draws no drive current | Listed in PHYSICS.md as not modeled. |
+
+Default robot after the fixes: top speed 4.788 m/s (15.7 ft/s), max accel 0.67 g, 5 m sprint
+1.483 s, 95% of top speed after 1.14 s, full throttle lowest 6.84 V / 283 A.

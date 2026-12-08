@@ -21,14 +21,16 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   - Every check is in `docs/VALIDATION.md`.
 - **Data to collect** page (`/collect.html`, from `docs/DATA_TO_COLLECT.md`): measurements that
   replace estimates (Battery Beak resistance, current limits, BLine time, MoSim, robot logs...).
-- **Battery model** (Phase 6, Step 6.1): `sim/battery.py`, reviewed; not yet used by the profile.
+- **Battery model** (Phase 6, Steps 6.1–6.2, both reviewed): `sim/battery.py`, `sim/powertrain.py`.
+  Battery sag slows the robot; every path sample has voltage and current; brownout warning at full
+  throttle (default robot: 6.84 V, just above the 6.75 V brownout: needs real Battery Beak numbers).
 - **Kickoff:**
   - Runbook `docs/KICKOFF.md`, also shown as a checklist page at `/kickoff.html`.
   - The `field-import` skill.
   - Rehearsed on three seasons: 20–30 minutes from field CAD to a reviewed field.
 - **GitHub:** public at https://github.com/wfischer29-ui/frc_sim, first pushed 2026-12-06 (37
   commits). Pushing, privacy and recovery are covered in `docs/GITHUB.md`.
-- **Tests:** `.venv/bin/python -m pytest` (93 passing on 2026-12-07), including a browser test of
+- **Tests:** `.venv/bin/python -m pytest` (101 passing on 2026-12-07), including a browser test of
   the drawing tools.
 
 ## Phase status (PLAN.md)
@@ -41,14 +43,13 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 | 3 Parts and robot settings | Done |
 | 4 Drawing tools | Done |
 | 5 Physics engine | Engine and review done. Waiting on a MoSim recording and a BLine curved-path time from a teammate |
-| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1 battery model done; next 6.2 (sag slows the robot) |
+| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1 battery model and 6.2 sag in the profile done; next 6.3 metrics |
 | 7 Kickoff day | 2027 kickoff: follow `docs/KICKOFF.md` |
 | 8 Cycles and match modes | Cycle tool done early; auto mode and match mode later |
 
 ## Next steps, in order
 
-1. **Phase 6: the data window.** Steps: 6.1 battery model ✅ · 6.2 sag slows the robot (replace
-   `speed_efficiency` with a drag current; apply the supply lower limit over time) · 6.3 metrics,
+1. **Phase 6: the data window.** Steps: 6.1 battery model ✅ · 6.2 sag slows the robot ✅ · 6.3 metrics,
    one file each, plus the `add-metric` skill · 6.4 speed and voltage charts · 6.5 tests, docs,
    ux-review. Review notes for 6.2: `docs/VALIDATION.md`, Phase 6.
 2. **Show it to teammates.**

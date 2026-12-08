@@ -8,21 +8,23 @@ Checks against other tools and reviews: `docs/VALIDATION.md`.
 | Quantity | Formula | Notes |
 | --- | --- | --- |
 | Theoretical top speed | motor free speed ÷ drive ratio × wheel circumference | from the motor's spec table |
-| Top speed | theoretical × *top speed efficiency* (default 0.90) | ESTIMATE: real robots reach 80–90% |
+| Top speed | where full throttle only covers the losses: motor free current + *drive friction current* (10 A per motor, no-load friction), with the battery sagging under that current (Phase 6). Drivetrain efficiency (0.95, gear mesh only) applies to the torque under load | ESTIMATE friction; default robot: 93.6% of theoretical. *Top speed calibration* (default 1.0) scales the spec-sheet free speed if a measured top speed disagrees |
 | Motor torque | min(stall torque, kt × (current limit − free current)), kt = stall torque ÷ (stall current − free current) | straight-line motor model |
 | Motor acceleration | 4 × torque × ratio × *drivetrain efficiency* ÷ wheel radius ÷ mass | at a standstill, where torque is highest |
 | Grip acceleration | μ × g | ESTIMATE μ ≈ 1.1 |
 | Tipping acceleration | g × (half the distance between wheel contact points) ÷ CG height | checked front–back and side–side |
 | Max acceleration (real) | weight transfer: accelerating by *a* moves m·a·h/L of weight from the front wheels to the back. Each wheel pushes at most min(motor force, μ × its share of the weight). Solve for the largest *a* the wheels can still provide. | Lower than all three limits above. Checked forward and sideways; the lower one is shown. |
-| 5 m sprint | step through time (0.5 ms): motor torque falls as speed rises (curve scaled so it reaches zero at the realistic top speed), and each step uses the weight-transfer limit | best case: no battery sag yet |
+| 5 m sprint | step through time (0.5 ms): wheel force at each speed from the motors and the sagging battery (`sim/powertrain.py`), and each step uses the weight-transfer limit; the battery is checked every 10 ms | lowest voltage and peak current are reported |
 
 Mass includes bumpers and battery. Units are SI inside the code; the settings window uses
 inches and pounds.
 
-**Why top speed uses its own efficiency factor:** drivetrain efficiency reduces the *force* at
-the wheel. Real robots also fall about 10% short of free speed, mostly from battery sag and
-friction that grows with speed. Explaining that 10% with drag alone would take about 300 N, which
-isn't realistic, so it gets its own factor until the battery model exists.
+**Why top speed no longer uses a fixed factor (Phase 6):** until the battery model existed, top
+speed was 90% of theoretical by assumption. Now it comes from two real causes: friction in the
+modules (each drive motor spends about 10 A on it while the wheels turn, an ESTIMATE) and the
+battery voltage drop that current causes. Cruising: 4 × (2 + 10) A + 3 A other loads = 51 A, so
+the battery sits at 12.5 − 51 × 0.020 = 11.48 V and the motors reach 93.6% of free speed.
+Drivetrain efficiency still reduces the *force* at the wheel while accelerating.
 
 ## Phase 5: driving a path (`sim/profile.py`)
 
@@ -64,10 +66,34 @@ motor, steering-motor current peaks. Real numbers to replace the estimates: the 
 page (`docs/DATA_TO_COLLECT.md`). Tests with hand calculations:
 `tests/test_battery.py`.
 
+**The battery in the motion profile (`sim/powertrain.py`, `sim/profile.py`):**
+- The speed tables (accelerating and braking at every speed) are solved with the battery, so a
+  sagging battery means less push and a lower top speed.
+- After the profile is found, every sample gets its battery voltage and current: the wheels push
+  mass × acceleration along the path. Sideways grip in curves comes from the tires, not the drive
+  motors, so it costs no current. Energy = voltage × current summed over time.
+- Motor friction helps braking: at the 80 A limit, braking torque is (80 + 2) × kt, driving
+  (80 − 2) × kt.
+- Phoenix 6's supply lower limit: when full throttle has been supply-limited for 1.0 s, the limit
+  drops to 40 A until the robot stops pushing at full throttle. With the default 70 A limit it never
+  starts (the default robot peaks near 62 A per motor).
+- Default robot: 5 m sprint 1.48 s (was 1.43 s without sag). The battery sag makes the second
+  half of a sprint slower: 95% of top speed after 1.14 s (was 0.66 s). Why: the battery can give at
+  most V²/(4R) ≈ 1950 W, so above about 1.7 m/s the wheel force falls almost linearly to zero at top
+  speed (time constant ≈ 0.35 s instead of 0.075 s).
+- **Brownout warning uses full throttle.** Following the profile, the front wheels slip as weight
+  shifts back, so the motors use less than they could (lowest 8.3 V). A driver at full stick runs
+  every motor at its limit anyway: 6.84 V and 283 A near 1.7–2.2 m/s for the default robot, only
+  0.09 V above brownout. Both are reported; the warning uses full throttle.
+- Energy is what the battery gives up: resting voltage × current (its own heat included). Energy
+  put back while braking (regen) is reported separately.
+- Friction (drag current) also counts when pushing from a standstill (static friction).
+- Not modeled: while spinning, some modules turn faster than the robot (their current is a bit
+  underestimated); turning in place uses no drive current.
+- The hand-calculation tests of the profile use an "ideal battery" (12 V, no resistance, no
+  friction): with those settings the model gives exactly the straight-line motor curve.
+
 **Not modeled yet (later phases):**
-- Battery sag (Phase 6). When it arrives, lower or remove *top speed efficiency*, or the voltage
-  loss gets counted twice. Near top speed, four drive motors at 80 A can pull about 320 A from
-  the battery.
 - How fast the robot can *change* its turning speed, and the time to steer the modules.
 - A center of gravity that isn't centered. A CG 2 in off-center lowers the tipping limit by
   about 19%.

@@ -152,3 +152,21 @@ def test_braking_above_the_bus_voltage_is_labeled_generator(kraken):
 def test_negative_speed_is_rejected(kraken):
     with pytest.raises(ValueError):
         motor_draw(kraken, -1.0, 1.0, 12.0, 80)
+
+
+def test_friction_helps_braking(kraken):
+    # At the 80 A stator limit the motor's own friction (2 A worth) adds to the braking torque:
+    # driving gives (80 - 2) * kt = 1.519 N·m, braking gives (80 + 2) * kt = 1.597 N·m.
+    drive = motor_draw(kraken, 100.0, 99.0, 12.0, 80)
+    brake = motor_draw(kraken, 100.0, -99.0, 12.0, 80)
+    assert drive["torque_nm"] == pytest.approx(78 * KT, rel=1e-9)
+    assert brake["torque_nm"] == pytest.approx(-82 * KT, rel=1e-9)
+
+
+def test_drag_counts_when_pushing_from_a_standstill():
+    # Static friction: pushing from rest at 80 A with 10 A of drag leaves (80 - 2 - 10) x kt = 1.325 N·m.
+    # A robot at rest that is asked for nothing has no drag (2 A free current only).
+    curve = MotorCurve.from_part(load_parts()["motors"]["kraken_x60"], "foc")
+    dragged = MotorElectrical.from_curve(curve, 12.0, drag_current_a=10.0)
+    assert motor_draw(dragged, 0.0, 99.0, 12.0, 80)["torque_nm"] == pytest.approx(68 * KT, rel=1e-9)
+    assert motor_draw(dragged, 0.0, 0.0, 12.0, 80)["stator_a"] == pytest.approx(2.0)

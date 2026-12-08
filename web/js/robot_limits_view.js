@@ -33,8 +33,9 @@ export function renderLimits(el, result) {
     statRow([
       stat('Robot mass', `${u.mass.fromKg(result.mass_kg).toFixed(1)} ${u.mass.unit}`, 'with bumpers and battery'),
       stat('5 m sprint', `${result.sprint_5m_s.toFixed(2)} s`,
-        `95% of top speed after ${result.time_to_95pct_s?.toFixed(2) ?? '—'} s · best case, no battery sag yet`),
+        `95% of top speed after ${result.time_to_95pct_s?.toFixed(2) ?? '—'} s · with battery sag`),
     ]),
+    batteryRow(result.battery),
     accelBars(result),
     warnings(result),
   );
@@ -62,6 +63,24 @@ function stat(label, value, sub) {
   box.querySelector('.stat-value').textContent = value;
   box.querySelector('.stat-sub').textContent = sub;
   return box;
+}
+
+function batteryRow(battery) {
+  if (!battery) return document.createDocumentFragment();
+  // Warn on full throttle (every motor at its limit): what a driver at full stick really asks for.
+  const low = battery.full_throttle_min_bus_v;
+  const margin = low - battery.brownout_v;
+  const lowStat = stat('Battery at full throttle', `${low.toFixed(1)} V lowest`,
+    `${Math.round(battery.full_throttle_peak_current_a)} A peak · brownout at ${battery.brownout_v} V` +
+    ` · ${battery.sprint_min_bus_v.toFixed(1)} V if the driver eases off as the wheels slip`);
+  if (margin < 0.5) lowStat.classList.add('warn');
+  lowStat.title = margin < 0 ? 'Brownout: the control system starts cutting motor power.'
+    : margin < 0.5 ? 'Close to brownout. A weaker battery (higher Battery Beak resistance) would brown out.' : '';
+  return statRow([
+    lowStat,
+    stat('Battery at top speed', `${battery.cruise_bus_v.toFixed(1)} V`,
+      `${Math.round(battery.cruise_current_a)} A while cruising (friction and electronics)`),
+  ]);
 }
 
 function accelBars(result) {

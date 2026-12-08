@@ -30,15 +30,19 @@ Turning time: a heading change can't happen faster than a trapezoid turn (top tu
 v_top / r_module, turn acceleration from the wheel force). If the drive would be quicker, the
 robot drives that stretch slower; a turn in place adds the time as a pause.
 Corners: Reach corners are rounded in the path itself (sim/path.py round_corners).
-Not modeled yet: battery sag (Phase 6), wheel steering time, an off-center CG.
+Battery (Phase 6): the accel and brake tables come from sim/powertrain.py (motors + sagging
+battery); electrical_pass adds voltage and current to every sample; SupplyTimer follows the
+Phoenix 6 supply lower limit in the forward pass.
+Not modeled yet: wheel steering time, an off-center CG.
 """
 
 import math
 from dataclasses import dataclass
 
-from sim.drivetrain import G, IN, LB, MotorCurve, axle_limited_accel, resolve_robot
+from sim.drivetrain import G, IN, LB, axle_limited_accel, resolve_robot
 from sim.geometry import _overlap, convex_hull, footprint, robot_size
 from sim.parts import load_parts
+from sim.powertrain import MODULES, Powertrain
 
 SPEED_TABLE_STEPS = 200
 CURVATURE_WINDOW_M = 0.10  # half-width used to measure curvature (smooths sampling noise)
@@ -55,60 +59,129 @@ class DriveModel:
     top_speed: float  # m/s, realistic
     a_grip: float  # m/s^2, most total acceleration grip/tipping allow (friction circle radius)
     r_module: float  # m, center to wheel contact point
-    accel_table: list  # (speed, longitudinal accel with motors and weight transfer)
-    brake: float  # m/s^2, braking limit at full current
+    accel_table: list  # (speed, longitudinal accel with motors, battery and weight transfer)
+    brake: float  # m/s^2, braking limit from a stop at full current
     robot: dict
     motion: dict
+    brake_table: list | None = None  # (speed, braking accel)
+    low_table: list | None = None  # accel_table with the supply lower limit (None: not used)
+    supply_limited: list | None = None  # per accel_table row: is full throttle supply-limited?
+    powertrain: Powertrain | None = None
+    supply_lower_time_s: float = 0.0
+    low_limited: list | None = None  # per low_table row: still supply-limited at the lower limit?
+    full_throttle: list | None = None  # (speed, bus volts, battery amps) with every motor at its limit
 
-    def accel_at(self, v: float) -> float:
+    def accel_at(self, v: float, low: bool = False) -> float:
         """Most forward acceleration at speed v, straight line (interpolated from the table)."""
-        table = self.accel_table
-        if v <= 0:
-            return table[0][1]
-        if v >= table[-1][0]:
-            return table[-1][1]
-        step = table[1][0] - table[0][0]
-        i = min(len(table) - 2, int(v / step))
-        (v0, a0), (v1, a1) = table[i], table[i + 1]
-        return a0 + (a1 - a0) * (v - v0) / (v1 - v0)
+        return _interp(self.low_table if low and self.low_table else self.accel_table, v)
+
+    def brake_at(self, v: float) -> float:
+        return _interp(self.brake_table, v) if self.brake_table else self.brake
+
+    def supply_limited_at(self, v: float) -> bool:
+        if not self.supply_limited:
+            return False
+        step = self.accel_table[1][0] - self.accel_table[0][0]
+        return self.supply_limited[min(len(self.supply_limited) - 1, max(0, round(v / step)))]
+
+
+def _interp(table: list, v: float) -> float:
+    if v <= 0:
+        return table[0][1]
+    if v >= table[-1][0]:
+        return table[-1][1]
+    step = table[1][0] - table[0][0]
+    i = min(len(table) - 2, int(v / step))
+    (v0, a0), (v1, a1) = table[i], table[i + 1]
+    return a0 + (a1 - a0) * (v - v0) / (v1 - v0)
+
+
+class SupplyTimer:
+    """Phoenix 6 supply lower limit, followed along the forward pass: once full throttle has been
+    supply-limited for supply_lower_time_s, the limit drops to the lower limit until the current
+    falls below it (here: until the robot stops pushing at full throttle, or the motors no longer
+    reach the lower limit, e.g. near top speed)."""
+
+    def __init__(self, model: "DriveModel"):
+        self.model = model
+        self.limited_s = 0.0
+        self.low = False
+
+    def accel(self, v: float) -> float:
+        return self.model.accel_at(v, low=self.low)
+
+    def advance(self, v: float, dt: float, full_throttle: bool):
+        if not full_throttle:
+            self.limited_s, self.low = 0.0, False
+        elif self.low:
+            if not _row_flag(self.model.low_limited, self.model.accel_table, v):
+                self.limited_s, self.low = 0.0, False
+        elif self.model.supply_limited_at(v):
+            self.limited_s += dt
+            if self.limited_s >= self.model.supply_lower_time_s:
+                self.low = True
+        else:
+            self.limited_s = 0.0
+
+
+def _row_flag(flags, table, v):
+    if not flags:
+        return False
+    step = table[1][0] - table[0][0]
+    return flags[min(len(flags) - 1, max(0, round(v / step)))]
 
 
 def build_model(settings: dict | None = None) -> DriveModel:
     parts = load_parts()
     robot = resolve_robot(settings)
     motion = parts["defaults"]["motion"]
-    motor = MotorCurve.from_part(parts["motors"][robot["drive_motor"]], robot["motor_mode"])
-    ratio = float(robot["drive_ratio"])
-    radius = robot["wheel_diameter_in"] * IN / 2
     mass = (robot["robot_weight_lb"] + robot["bumper_weight_lb"] + robot["battery_weight_lb"]) * LB
     h = robot["cg_height_in"] * IN
-    eta = robot["drivetrain_efficiency"]
     mu = robot["wheel_cof"]
     half_l = (robot["frame_length_in"] / 2 - robot["wheel_inset_in"]) * IN
     half_w = (robot["frame_width_in"] / 2 - robot["wheel_inset_in"]) * IN
     half = min(half_l, half_w)  # weight transfer: use the weaker direction (any travel direction)
 
-    free = motor.free_speed_rad_s * robot["speed_efficiency"]
-    top = free / ratio * radius
-    cap = motor.torque_cap(robot["stator_current_limit_a"])
+    # Wheel force at every speed from the motors and the sagging battery (sim/powertrain.py).
+    pt = Powertrain.from_robot(robot, parts)
+    top = pt.top_speed()
+    battery = pt.battery
 
     def accel_with_force(force):
         return axle_limited_accel(mass, half, h, mu, force)["accel"]
 
-    table = []
+    lower = battery["supply_lower_limit_a"]
+    use_lower = bool(battery["supply_limit_a"] and lower and battery["supply_lower_time_s"] > 0
+                     and lower < battery["supply_limit_a"])
+    table, brakes, limited, low_table, low_limited, full_bus = [], [], [], [], [], []
+    guess = guess_low = guess_brake = None
     for i in range(SPEED_TABLE_STEPS + 1):
         v = top * i / SPEED_TABLE_STEPS
-        torque = min(cap, max(0.0, motor.stall_torque_nm * (1 - (v / radius * ratio) / free)))
-        table.append((v, accel_with_force(torque * ratio * eta / radius)))
-    brake = accel_with_force(cap * ratio / (eta * radius))
+        d = pt.drive(v, guess=guess)
+        guess = d["bus_v"]
+        table.append((v, accel_with_force(d["force_n"])))
+        limited.append(d["limit"] == "supply")
+        full_bus.append((v, d["bus_v"], d["total_a"]))
+        b = pt.brake(v, guess=guess_brake)
+        guess_brake = b["bus_v"]
+        brakes.append((v, accel_with_force(b["force_n"])))
+        if use_lower:
+            d = pt.drive(v, supply_limit=lower, guess=guess_low)
+            guess_low = d["bus_v"]
+            low_table.append((v, accel_with_force(d["force_n"])))
+            low_limited.append(d["limit"] == "supply")
+    launch_force = pt.drive(0.0)["force_n"]
     a_grip = min(mu * G, G * half / h)
     r_module = math.hypot(half_l, half_w)
     outer_l = (robot["frame_length_in"] + 2 * robot["bumper_thickness_in"]) * IN
     outer_w = (robot["frame_width_in"] + 2 * robot["bumper_thickness_in"]) * IN
     inertia = mass * (outer_l ** 2 + outer_w ** 2) / 12
-    wheel_force = min(cap * ratio * eta / radius, mu * mass * G / 4)
+    wheel_force = min(launch_force, mu * mass * G / 4)
     turn_accel = 4 * wheel_force * r_module / inertia
-    return DriveModel(mass, inertia, turn_accel, top / r_module, top, a_grip, r_module, table, brake, robot, motion)
+    model = DriveModel(mass, inertia, turn_accel, top / r_module, top, a_grip, r_module, table, brakes[0][1], robot,
+                       motion, brakes, low_table or None, limited, pt, battery["supply_lower_time_s"],
+                       low_limited or None, full_bus)
+    return model
 
 
 def turn_time(angle: float, model: DriveModel) -> float:
@@ -182,7 +255,8 @@ def speed_caps(sampled: dict, path: dict, model: DriveModel, field: dict | None,
 def solve_profile(s_values: list, caps: list, accel_at, brake_at, lateral) -> dict:
     """Forward/backward passes. accel_at(v) and brake_at(v) are the straight-line limits;
     lateral["k"][i] is the curvature at sample i, used to share grip (friction circle) with
-    lateral["a_grip"]; optional lateral["scale"][i] scales the drive limits (spinning up)."""
+    lateral["a_grip"]; optional lateral["scale"][i] scales the drive limits (spinning up);
+    optional lateral["timer"] (SupplyTimer) follows the supply lower limit in the forward pass."""
     n = len(s_values)
     v_cap = list(caps)
     scale = lateral.get("scale") or [1.0] * n
@@ -194,10 +268,19 @@ def solve_profile(s_values: list, caps: list, accel_at, brake_at, lateral) -> di
 
     fwd = [0.0] * n
     fwd[0] = v_cap[0]
+    timer = lateral.get("timer")
     for i in range(n - 1):
         ds = s_values[i + 1] - s_values[i]
-        a = available(accel_at(fwd[i]), fwd[i], i)
-        fwd[i + 1] = min(v_cap[i + 1], math.sqrt(fwd[i] ** 2 + 2 * a * ds))
+        motor_limit = timer.accel(fwd[i]) if timer else accel_at(fwd[i])
+        a = available(motor_limit, fwd[i], i)
+        reach = math.sqrt(fwd[i] ** 2 + 2 * a * ds)
+        fwd[i + 1] = min(v_cap[i + 1], reach)
+        if timer:
+            avg = (fwd[i] + fwd[i + 1]) / 2
+            dt = ds / avg if avg > 1e-9 else 2 * math.sqrt(ds / max(a, 1e-9))
+            # Full throttle: still speeding up, and the motors (not curve grip) set the pace.
+            motors_binding = a >= motor_limit * scale[i] - 1e-12
+            timer.advance(fwd[i], dt, full_throttle=reach < v_cap[i + 1] and motors_binding)
     bwd = [0.0] * n
     bwd[-1] = v_cap[-1]
     for i in range(n - 1, 0, -1):
@@ -231,7 +314,7 @@ def simulate_path(sampled: dict, path: dict, settings: dict | None, field: dict 
     """Speed and time along a sampled path. Returns per-sample v, t, phase and a summary."""
     samples = sampled["samples"]
     if len(samples) < 2:
-        return {"time_s": 0.0, "samples": samples, "events": [], "zone_delay_s": 0.0}
+        return {"time_s": 0.0, "samples": samples, "events": [], "zone_delay_s": 0.0, "battery": None}
     model = build_model(settings)
     zones = zones or []
     keys = sampled.get("heading_keys") or []
@@ -257,7 +340,9 @@ def simulate_path(sampled: dict, path: dict, settings: dict | None, field: dict 
     }
 
     def solve():
-        return solve_profile(s_values, [c["v"] for c in caps], model.accel_at, lambda v: model.brake, lateral)
+        if model.low_table:
+            lateral["timer"] = SupplyTimer(model)
+        return solve_profile(s_values, [c["v"] for c in caps], model.accel_at, model.brake_at, lateral)
 
     result = solve()
 
@@ -294,16 +379,82 @@ def simulate_path(sampled: dict, path: dict, settings: dict | None, field: dict 
             was_inside = now
     for i, s in enumerate(samples):
         s.update(v=result["v"][i], t=result["t"][i], phase=result["phase"][i], limit=caps[i]["why"])
+    battery = electrical_pass(samples, model, lateral["scale"])
 
     return {
         "time_s": result["t"][-1] + delay,
         "zone_delay_s": delay,
         "top_speed_reached_m_s": max(result["v"]),
         "events": phase_events(samples),
+        "battery": battery,
         "model": {"top_speed_m_s": model.top_speed, "grip_accel_m_s2": model.a_grip,
                   "brake_accel_m_s2": model.brake, "start_accel_m_s2": model.accel_table[0][1],
                   "turn_rate_rad_s": model.turn_rate, "turn_accel_rad_s2": model.turn_accel,
                   "inertia_kg_m2": model.inertia},
+    }
+
+
+def electrical_pass(samples: list, model: DriveModel, scale: list) -> dict:
+    """Battery voltage and currents at every sample of the finished profile.
+
+    The wheels push m x a along the path (more while spinning up: a = F x scale / m), shared
+    equally by the four wheels; sideways grip in curves comes from the tires, not the drive motors,
+    so it costs no current. Adds bus_v (battery volts), current_a (from the battery) and motor_a
+    (stator, one drive motor) to each sample.
+
+    Two lowest voltages are reported:
+    - following the profile (the push the robot really uses), and
+    - full throttle: every drive motor at its limit at the speeds this path reaches. A driver at full
+      stick (or a saturated velocity loop) asks for this, even when the front wheels are slipping as
+      weight shifts back. The brownout warning uses this one, because it is the one that happens.
+    Energy is what the battery gives up: resting voltage x current (the battery's own heat
+    included); energy put back while braking (regen) is reported separately.
+    """
+    pt = model.powertrain
+    rest_v = pt.battery["rest_v"]
+    n = len(samples)
+    guess = None
+    collapsed = False
+    for i, s in enumerate(samples):
+        j = min(i, n - 2)
+        ds = samples[j + 1]["s"] - samples[j]["s"]
+        a = (samples[j + 1]["v"] ** 2 - samples[j]["v"] ** 2) / (2 * ds) if ds > 0 else 0.0
+        force = model.mass * a / max(scale[i], 1e-9) / MODULES
+        r = pt.demand(s["v"], force, guess=guess)
+        if r["collapsed"]:
+            collapsed = True
+            s.update(bus_v=None, current_a=None, motor_a=None)
+            guess = None
+            continue
+        guess = r["bus_v"]
+        s.update(bus_v=r["bus_v"], current_a=r["total_a"], motor_a=r["stator_a"])
+    good = [s for s in samples if s["bus_v"] is not None]
+    used = drawn = 0.0
+    for p, q in zip(samples, samples[1:]):
+        if p["current_a"] is None or q["current_a"] is None:
+            continue
+        dt = q["t"] - p["t"]
+        for c in (p["current_a"], q["current_a"]):
+            if c >= 0:
+                used += rest_v * c * dt / 2
+            else:
+                drawn += rest_v * -c * dt / 2
+    lowest = min(good, key=lambda s: s["bus_v"]) if good else None
+    fastest = max(s["v"] for s in samples)
+    full = [row for row in model.full_throttle if row[0] <= fastest + 1e-9] or model.full_throttle[:1]
+    full_low = min(full, key=lambda row: row[1])
+    brownout_v = pt.battery["brownout_v"]
+    return {
+        "min_bus_v": lowest["bus_v"] if lowest else None,
+        "min_bus_t": lowest["t"] if lowest else None,
+        "peak_current_a": max(s["current_a"] for s in good) if good else None,
+        "full_throttle_min_bus_v": full_low[1],
+        "full_throttle_min_at_m_s": full_low[0],
+        "full_throttle_peak_current_a": max(row[2] for row in full),
+        "energy_wh": used / 3600,
+        "regen_wh": drawn / 3600,
+        "brownout_v": brownout_v,
+        "brownout": collapsed or full_low[1] < brownout_v,
     }
 
 

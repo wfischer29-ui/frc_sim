@@ -16,7 +16,14 @@ BASE = {
     "battery_weight_lb": 13.0, "frame_length_in": 28.0, "frame_width_in": 28.0, "wheel_inset_in": 2.75,
     "cg_height_in": 10.0, "stator_current_limit_a": 80, "wheel_cof": 1.1,
     "drivetrain_efficiency": 0.9, "speed_efficiency": 0.9,
+    # Ideal battery (12 V, no resistance, no drag): gives exactly the straight-line motor curve the
+    # hand calculations use. The battery's effect is tested in tests/test_battery.py.
+    "battery_voltage_v": 12.0, "battery_resistance_ohm": 0.0, "wiring_resistance_ohm": 0.0,
+    "other_loads_a": 0.0, "drive_drag_current_a": 0.0, "supply_current_limit_a": 0,
 }
+IDEAL = {k: BASE[k] for k in ("battery_voltage_v", "battery_resistance_ohm", "wiring_resistance_ohm",
+                              "other_loads_a", "drive_drag_current_a", "supply_current_limit_a", "speed_efficiency",
+                              "drivetrain_efficiency")}
 
 
 def limits(**changes):
@@ -104,7 +111,7 @@ def test_bad_inputs_are_rejected_with_a_message():
 
 def test_default_robot_matches_independent_hand_calculation():
     """Numbers from the physics-expert's hand calculation (docs/VALIDATION.md, Phase 3)."""
-    r = compute_limits({"drive_ratio": 6.03, "motor_mode": "trapezoidal"})
+    r = compute_limits({**IDEAL, "drive_ratio": 6.03, "motor_mode": "trapezoidal"})
     assert r["mass_kg"] == pytest.approx(64.86, abs=0.01)
     assert r["theoretical_top_speed_m_s"] == pytest.approx(5.293, abs=0.001)
     assert r["top_speed_m_s"] == pytest.approx(4.764, abs=0.001)
@@ -117,10 +124,10 @@ def test_default_robot_matches_independent_hand_calculation():
 def test_sprint_without_weight_transfer_matches_hand_integration():
     # The physics-expert integrated a 5 m sprint with torque falling with speed and no weight
     # transfer: 1.298 s. A near-zero CG height turns weight transfer off here.
-    r = compute_limits({"drive_ratio": 6.03, "cg_height_in": 0.01, "motor_mode": "trapezoidal"})
+    r = compute_limits({**IDEAL, "drive_ratio": 6.03, "cg_height_in": 0.01, "motor_mode": "trapezoidal"})
     assert r["sprint_5m_s"] == pytest.approx(1.298, abs=0.01)
 
 
 def test_weight_transfer_slows_the_sprint():
-    with_transfer = compute_limits({"drive_ratio": 6.03, "motor_mode": "trapezoidal"})["sprint_5m_s"]
+    with_transfer = compute_limits({**IDEAL, "drive_ratio": 6.03, "motor_mode": "trapezoidal"})["sprint_5m_s"]
     assert 1.35 < with_transfer < 1.55  # physics-expert's estimate: 1.40-1.50 s

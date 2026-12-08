@@ -16,8 +16,9 @@
     "cg_height_in": null,
     "stator_current_limit_a": 80,
     "wheel_cof": 1.1,
-    "drivetrain_efficiency": 0.9,
-    "speed_efficiency": 0.9,
+    "drivetrain_efficiency": 0.95,
+    "speed_efficiency": 1.0,
+    "drive_drag_current_a": 10.0,
     "wheel_inset_in": 2.75,
     "battery_voltage_v": 12.5,
     "battery_resistance_ohm": 0.015,
@@ -36,8 +37,8 @@
     "battery_weight_lb": "ESTIMATE. Not in any manual; a typical FRC battery is about 12-13 lb. Replace with the battery spec sheet.",
     "stator_current_limit_a": "ESTIMATE. A common drive stator current limit; change to your team's setting.",
     "wheel_cof": "ESTIMATE. Typical FRC tread on carpet is about 1.0-1.2. Calibrate with a push test or robot logs.",
-    "drivetrain_efficiency": "ESTIMATE. Fraction of motor torque that reaches the wheel (gear and bearing losses), typically 0.85-0.95.",
-    "speed_efficiency": "ESTIMATE. Real top speed as a fraction of theoretical free speed (friction, voltage sag); robots typically reach 80-90%.",
+    "drivetrain_efficiency": "ESTIMATE. Fraction of motor torque that reaches the wheel under load: gear-mesh losses only (about 0.97-0.98 per gear stage, two to three stages). Friction that is there even without load (bearings, seals, tread) is the drive friction current.",
+    "speed_efficiency": "Top speed calibration: scales the spec-sheet free speed. 1.0 = trust the spec sheet; friction (drag current) and battery sag already make the real top speed lower. Lower it only to match a measured top speed after setting the drag current.",
     "wheel_inset_in": "ESTIMATE. Distance from the frame edge to the wheel's contact point. Replace with your module's CAD.",
     "motor_mode": "FOC is the default because 5924 uses it (decided 2026-12-06). FOC needs a Phoenix Pro license; pick Trapezoidal if your team doesn't have one.",
     "robot_height_in": "22 in fits under the 2026 TRENCH (22.25 in clearance), so the TRENCH is drivable by default (team request, 2026-12-06). The rules allow up to 30 in (R104/R107); type your robot's real height. Above 22.25 in the TRENCH arms block the robot.",
@@ -51,7 +52,8 @@
     "other_loads_a": "ESTIMATE. Steady current for everything except the drive motors: roboRIO, radio, sensors, steering motors. Add a spinning shooter or compressor here.",
     "brownout_v": "CHECK AT KICKOFF. roboRIO 2 default brownout (Stage 2) is 6.75 V and adjustable; roboRIO 1 is fixed at 6.3 V (docs.wpilib.org, roboRIO Brownout and Understanding Current Draw). The 2027 control system (SystemCore) may differ.",
     "supply_lower_limit_a": "Phoenix 6 default (CTRE CurrentLimitsConfigs API docs, checked 2026-12-07): after the supply limit has been limiting for supply_lower_time_s, the limit drops to this until the current falls below it. Applied along a path (time-based).",
-    "supply_lower_time_s": "Phoenix 6 default 1.0 s (CTRE CurrentLimitsConfigs API docs, checked 2026-12-07). 0 turns the lower limit off."
+    "supply_lower_time_s": "Phoenix 6 default 1.0 s (CTRE CurrentLimitsConfigs API docs, checked 2026-12-07). 0 turns the lower limit off.",
+    "drive_drag_current_a": "ESTIMATE. Current each drive motor spends on friction that is there even without load (bearings, seals, tread), on top of the motor's own free current. 10 A is about 90 N at the wheels, a coasting slowdown near 1.4 m/s^2 (on the high side). With the default battery it puts top speed at about 94% of the spec sheet. Calibrate from robot logs: the steady stator current at top speed, or a coast-down test (Data to collect, item 6)."
   },
   "height_profiles": {
     "short": {

@@ -128,8 +128,34 @@ export class RobotSettings {
     adv('Drive current limit (A)', 'stator_current_limit_a', plain('stator_current_limit_a', 5));
     adv('Wheel grip (μ)', 'wheel_cof', plain('wheel_cof', 0.05));
     adv('Drivetrain efficiency', 'drivetrain_efficiency', plain('drivetrain_efficiency', 0.01));
-    adv('Top speed efficiency', 'speed_efficiency', plain('speed_efficiency', 0.01));
+    adv('Drive friction current (A)', 'drive_drag_current_a', plain('drive_drag_current_a', 1),
+      'ESTIMATE. Current each drive motor spends on friction at speed; sets how far below the spec sheet the top speed is. From robot logs.');
+    adv('Top speed calibration', 'speed_efficiency', plain('speed_efficiency', 0.01),
+      '1.0 = trust the spec sheet (friction and battery sag are already counted). Lower only to match a measured top speed.');
     adv(`Wheel inset from frame (${L})`, 'wheel_inset_in', len('wheel_inset_in'));
+
+    const heading = document.createElement('div');
+    heading.className = 'settings-subhead';
+    heading.textContent = 'Battery and current (see Data to collect)';
+    advanced.append(heading);
+    // Resistances are typed in milliohms, the unit the Battery Beak shows; stored in ohms.
+    const milliohm = (key) => number(tidy(s[key] * 1000), 0.5, (v) => this.update({ [key]: v / 1000 }));
+    adv('Battery resting voltage (V)', 'battery_voltage_v', plain('battery_voltage_v', 0.1),
+      'ESTIMATE. Voltage with nothing running, mid-match.');
+    adv('Battery resistance (mΩ)', 'battery_resistance_ohm', milliohm('battery_resistance_ohm'),
+      'ESTIMATE. The Battery Beak reading (Rint). Old batteries read higher.');
+    adv('Wiring resistance (mΩ)', 'wiring_resistance_ohm', milliohm('wiring_resistance_ohm'),
+      'ESTIMATE. Breaker, PDH, main wires and connectors.');
+    adv('Supply current limit (A)', 'supply_current_limit_a', plain('supply_current_limit_a', 5),
+      'Battery-side limit per drive motor (Phoenix 6). 0 = none. Ask your software lead.');
+    adv('Supply lower limit (A)', 'supply_lower_limit_a', plain('supply_lower_limit_a', 5),
+      'Phoenix 6 default 40 A: the supply limit drops to this after limiting for the time below.');
+    adv('Supply lower limit time (s)', 'supply_lower_time_s', plain('supply_lower_time_s', 0.1),
+      'Phoenix 6 default 1.0 s. 0 turns the lower limit off.');
+    adv('Other loads (A)', 'other_loads_a', plain('other_loads_a', 1),
+      'ESTIMATE. Everything except the drive motors: electronics, steering, a spinning shooter.');
+    adv('Brownout voltage (V)', 'brownout_v', plain('brownout_v', 0.05),
+      'roboRIO 2 default 6.75 V. Check the 2027 control system at kickoff.');
     const resetButton = Object.assign(document.createElement('button'), { textContent: 'Reset all to defaults' });
     resetButton.className = 'reset';
     resetButton.addEventListener('click', () => this.reset());

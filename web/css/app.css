@@ -110,6 +110,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .pair { display: flex; align-items: center; gap: 4px; }
 .pair input[type=number] { width: 64px; }
 .advanced summary { cursor: pointer; color: var(--muted); margin: 6px 0; }
+.settings-subhead { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .advanced .reset { margin-top: 4px; font-size: 12px; }
 .badge { align-self: flex-start; font-size: 10px; padding: 1px 5px; border-radius: 4px; }
 .badge.warn { background: #6b5214; color: #f2d27a; }
@@ -119,6 +120,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .stat-label { color: var(--muted); font-size: 12px; }
 .stat-value { font-size: 22px; font-weight: 600; }
 .stat-sub { color: var(--muted); font-size: 11px; }
+.stat.warn { outline: 1px solid #d9a441; }
+.stat.warn .stat-value { color: #f0b84d; }
 .bars { padding: 8px; border-radius: 6px; background: var(--panel-2); margin-bottom: 8px; }
 .bars-title { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
 .bar-row { display: grid; grid-template-columns: 78px 1fr 52px; align-items: center; gap: 6px; margin: 4px 0; }
