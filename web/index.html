@@ -90,7 +90,7 @@
         <span id="gray-legend" class="gray-key" hidden><i></i><span></span></span>
       </div>
       </div>
-      <div id="field-canvas" class="field-canvas"></div>
+      <div id="field-canvas" class="field-canvas"><div id="field-coords" class="field-coords"></div></div>
       <div id="play-bar" class="play-bar empty" aria-label="Play the path">
         <button id="play-button" title="Play / pause (K)">▶ Play</button>
         <select id="play-path" aria-label="Which path" hidden></select>
@@ -99,9 +99,11 @@
         <span id="play-time" class="play-time"></span>
         <span id="play-readout" class="play-readout"></span>
       </div>
-      <div id="field-status" class="field-status">Loading field…</div>
-      <div id="field-coords" class="field-coords"></div>
-      <div class="field-hint">2D: two-finger scroll, Space+drag or right-drag to pan · pinch or mouse wheel to zoom · double-click (Select) to reset &nbsp;|&nbsp; 3D: drag to orbit · draw in 2D</div>
+      <!-- Status and help sit in their own row under the Play bar, so wrapping text never covers it. -->
+      <div class="field-footer">
+        <div id="field-status" class="field-status">Loading field…</div>
+        <div class="field-hint">2D: two-finger scroll, Space+drag or right-drag to pan · pinch or mouse wheel to zoom · double-click (Select) to reset &nbsp;|&nbsp; 3D: drag to orbit · draw in 2D</div>
+      </div>
     </section>
 
     <div id="splitter" class="splitter" role="separator" aria-orientation="vertical"

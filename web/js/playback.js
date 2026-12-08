@@ -47,7 +47,11 @@ export class Playback {
     const options = paths.map((a, i) => (a?.motion ? new Option(`Path ${i + 1}`, String(i)) : null)).filter(Boolean);
     this.el.path.replaceChildren(...options);
     this.el.path.hidden = options.length < 2;
-    this.el.bar.classList.toggle('empty', options.length === 0);
+    // With nothing to play the bar stays (greyed out) instead of disappearing.
+    const empty = options.length === 0;
+    this.el.bar.classList.toggle('empty', empty);
+    for (const control of [this.el.play, this.el.slider, this.el.speed]) if (control) control.disabled = empty;
+    this.el.bar.title = empty ? 'Draw a path (Point to point or Curved) to play it' : '';
     if (!paths[this.pathIndex]?.motion) this.pathIndex = Number(options[0]?.value ?? 0);
     this.el.path.value = String(this.pathIndex);
     this.buildRobot();
@@ -101,7 +105,7 @@ export class Playback {
       this.group.visible = false;
       this.view.setRobotPose?.(null);
       this.el.time.textContent = '';
-      this.el.readout.textContent = '';
+      this.el.readout.textContent = 'Draw a path to play it';
       return;
     }
     let lo = 0;

@@ -47,9 +47,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   display: grid; grid-template-columns: 1fr 6px var(--side-width);
 }
 
-/* Column: the field canvas fills what is left above the Play bar; the bottom strip holds the
-   status and help text, so nothing floats over the field on small laptops. */
-.field-window { position: relative; min-width: 0; display: flex; flex-direction: column; padding-bottom: 52px; }
+/* Column: tool bar, field canvas (takes what is left), Play bar, then a footer row with the
+   status and help text. Only the canvas shrinks, so the Play bar stays visible at any window size. */
+.field-window { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.field-window > :not(.field-canvas) { flex-shrink: 0; }
 .field-window > .field-canvas { min-height: 0; }
 /* Floating tool bar across the top of the field, as in the layout sketch. */
 /* Toolbar and legend stack in one column, so a wrapped toolbar pushes the legend down. */
@@ -66,10 +67,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .toolbar button { font-size: 13px; border-radius: 999px; white-space: nowrap; }
 .field-canvas { flex: 1; position: relative; min-width: 0; }
 .field-canvas canvas { display: block; width: 100%; height: 100%; }
+.field-footer {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+  padding: 6px 8px 8px; min-height: 0;
+}
 .field-status {
-  position: absolute; left: 8px; bottom: 8px; padding: 4px 8px; border-radius: 4px;
-  font-size: 12px; color: var(--muted); background: rgba(18, 21, 27, 0.8); pointer-events: none;
-  max-width: calc(55% - 16px);
+  padding: 4px 8px; border-radius: 4px; font-size: 12px; color: var(--muted);
+  background: rgba(18, 21, 27, 0.8); pointer-events: none; flex: 1 1 55%; min-width: 0;
 }
 
 .splitter { background: var(--border); cursor: col-resize; }
@@ -143,9 +147,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .chart-box.wide { grid-column: 1 / -1; min-height: 90px; }
 .field-hint {
-  position: absolute; right: 8px; bottom: 8px; padding: 4px 8px; border-radius: 4px;
-  font-size: 11px; color: var(--muted); background: rgba(18, 21, 27, 0.8); pointer-events: none;
-  max-width: calc(45% - 16px); text-align: right;
+  padding: 4px 8px; border-radius: 4px; font-size: 11px; color: var(--muted);
+  background: rgba(18, 21, 27, 0.8); pointer-events: none; flex: 0 1 45%; min-width: 0; text-align: right;
 }
 
 /* ---------- Phase 4: drawing tools and plans ---------- */
@@ -168,13 +171,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   background: rgba(27, 32, 41, 0.92); border: 1px solid var(--border); font-size: 12px;
   max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center;
 }
-.play-bar.empty { display: none; }
+.play-bar.empty { opacity: 0.55; }
 .play-bar #play-button { min-width: 84px; border-radius: 999px; }
 .play-bar input[type=range] { width: 260px; accent-color: var(--accent); }
 .play-time { font-variant-numeric: tabular-nums; min-width: 96px; }
 .play-readout { color: var(--muted); min-width: 170px; }
 .field-coords {
-  position: absolute; right: 8px; bottom: 60px; padding: 3px 8px; border-radius: 4px; font-size: 11px;
+  position: absolute; right: 8px; bottom: 8px; z-index: 1; padding: 3px 8px; border-radius: 4px; font-size: 11px;
   color: var(--muted); background: rgba(18, 21, 27, 0.8); pointer-events: none;
 }
 .field-coords:empty { display: none; }
@@ -212,3 +215,4 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   border-radius: 6px; padding: 5px 10px; text-decoration: none; font-size: 14px;
 }
 .button-link:hover { border-color: var(--accent); }
+.button-link { white-space: nowrap; }

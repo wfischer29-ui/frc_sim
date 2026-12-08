@@ -124,7 +124,7 @@ export class FieldView {
     this.addPerimeter(field);
 
     this.tilters = [];
-    for (const element of field.elements ?? []) {
+    for (const element of displayElements(field.elements ?? [])) {
       let object = makeElement(element);
       if (object && element.tilt) object = this.makeTilter(element, object);
       if (object) this.fieldGroup.add(object);
@@ -515,6 +515,48 @@ function insidePolygon(p, poly) {
     if ((yi > p.y) !== (yj > p.y) && p.x < ((xj - xi) * (p.y - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside;
+}
+
+// Fields imported from CAD describe some elements as many small grid cells (the 2025 BARGE is
+// 113 passage cells with 41 different heights). That detail is right for collisions (the server
+// uses every cell), but drawn cell by cell it is a wall of small gray boxes. For the picture only,
+// passages with the same name and MERGE_CELLS or more cells become one see-through block: the
+// cells' bounding rectangle, from their lowest clearance to their highest top.
+const MERGE_CELLS = 4;
+
+function displayElements(elements) {
+  const groups = new Map();
+  for (const e of elements) {
+    if (e.type !== 'passage' || !e.name || !e.shape?.polygon) continue;
+    if (!groups.has(e.name)) groups.set(e.name, []);
+    groups.get(e.name).push(e);
+  }
+  const merged = new Map();
+  for (const [name, cells] of groups) {
+    if (cells.length < MERGE_CELLS) continue;
+    const xs = cells.flatMap((c) => c.shape.polygon.map((p) => p[0]));
+    const ys = cells.flatMap((c) => c.shape.polygon.map((p) => p[1]));
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    merged.set(name, {
+      ...cells[0],
+      id: `${cells[0].id}_display`,
+      open: true,
+      shape: { polygon: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] },
+      clearance: Math.min(...cells.map((c) => c.clearance ?? 0)),
+      height: Math.max(...cells.map((c) => c.height ?? 0)),
+      note: `${cells[0].note ?? ''} (drawn simplified: ${cells.length} pieces; collisions use every piece)`.trim(),
+    });
+  }
+  const out = [];
+  for (const e of elements) {
+    if (e.type === 'passage' && merged.has(e.name)) {
+      if (merged.get(e.name)) out.push(merged.get(e.name));
+      merged.set(e.name, null); // draw the merged block once
+    } else {
+      out.push(e);
+    }
+  }
+  return out;
 }
 
 function makeElement(element) {

@@ -14,6 +14,10 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   - Drawing tools: Point to point, Curved, Stop / Reach, Zone, Orientation, Speed, **Cycle**
     (loops with laps), Gray areas, undo and redo.
   - Plans are saved automatically to `plans/` (gitignored).
+  - Imported fields: an element made of many CAD cells (2025 BARGE: 113) is drawn as one
+    see-through block; collisions still use every cell (`displayElements` in `field_view.js`).
+  - Play bar stays visible at any window size (status and help have their own row under it) and
+    greys out instead of hiding when there is nothing to play.
 - **Physics:** a motion profile for every path (`sim/profile.py`), with:
   - Speed caps from the motors, traction, tipping, curves, BUMPs and defense zones.
   - Turning in place, and rounded corners at Reach points.
@@ -56,9 +60,7 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
    - Rename the demo plan first (File → Rename). The local plans still have developer names
      ("Phase4 check", "Phase5 example").
    - Hand out the Data to collect page (`/collect.html`).
-3. **Requested by the user (2026-12-07):** simplify the 2026 field (the barge looks out of place);
-   the Play bar disappears when the window changes.
-4. **Smaller items:**
+3. **Smaller items:**
    - Robot drawn on top of BUMPs and the CHARGE STATION during Play.
    - A warning when the same plan is open in two tabs.
    - Optionally move the Kickoff button into the File menu (it's for the kickoff team, not drivers).
