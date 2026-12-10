@@ -434,5 +434,47 @@ in 6.2 and 6.3); no new physics.
 | Chart values match the samples | Browser test: 5 fake samples, marker at 2.5 s reads the interpolated 9.50 V | Pass |
 | Tick spacing | `ticks(0, 3.82, 6)` = 0,1,2,3 s; `ticks(6.2, 15.5, 5)` = 8,10,12,14 V | Pass |
 | Clicking a chart seeks | Click halfway across the plot of a 4 s path seeks to 2.0 s (±0.05) | Pass |
-| Phase5 example by eye | Speed peaks at the 4.5 m/s top-speed line; lowest voltage 8.3 V matches the "Lowest battery voltage" metric | Pass |
-| Open question | Voltage rises to about 14.5 V when hard braking starts (regen into a 20 mΩ battery + wiring). Physics review in 6.5; compare with a robot log | Open |
+| Demo drive plan by eye | Speed peaks at the 4.5 m/s top-speed line; lowest voltage 8.3 V matches the "Lowest battery voltage" metric | Pass |
+| Open question | Voltage rises to about 14.5 V when hard braking starts (regen into a 20 mΩ battery + wiring) | Closed in 6.5 below |
+
+## Phase 6, Step 6.5: the regen voltage peak (2026-12-10)
+
+Physics-expert review of the 14.5 V jump on the voltage chart when hard braking starts.
+**Verdict: correct, and an upper bound.** No code change.
+
+Hand calculation (default robot, 143 lb, braking at 8.14 m/s² = 0.83 g from 4.092 m/s, the peak
+sample of the Demo drive plan):
+
+| Step | Value |
+|---|---|
+| Force per wheel: 64.86 kg × 8.14 ÷ 4 | 132.1 N |
+| Motor torque: 132.1 × 0.0508 × 0.95 ÷ 6.03 | 1.057 N·m = 54.3 A of torque current |
+| Stator current (friction 2 A + drag 10 A helps braking) | −42.3 A |
+| Motor speed, back-EMF | 485.7 rad/s, 9.557 V |
+| Motor voltage: −42.3 × 0.02485 + 9.557 | 8.507 V (below the EMF: the motor generates) |
+| Power back: 4 × 8.507 × 42.3 | 1438 W |
+| Energy check: 2162 W at the wheels − 108 gearbox − 459 friction − 177 winding heat | 1418 W (1.4% off: the spec sheet's kt and ke differ by ~1%) |
+| Battery: V = 12.5 + 0.020 × (1438 ÷ V − 3) | **14.43 V** at −96.6 A; the code gives 14.43 V |
+
+| Check | How | Result |
+|---|---|---|
+| Hand calculation | `test_regen_peak_hand_calc` | Pass |
+| Energy balance (no sign error) | `test_regen_energy_balance` | Pass |
+| Battery resistance | 0.016 Ω → 14.09 V; 0 Ω → exactly 12.5 V (`test_regen_resistance_sensitivity`) | Pass |
+| Supply limit doesn't cap regen | Pins today's behavior (`test_regen_ignores_supply_limit`) | Pass |
+| 6 m sprint and stop | Peak 14.70 V, while braking (`test_profile_battery_regen_peak`) | Pass |
+
+Why the peak is an upper bound (confidence in brackets):
+- Regen happens with active braking: the controller puts less voltage on the motor than its
+  back-EMF (high). Neutral brake mode shorts the windings, so the energy becomes heat in the motor
+  and the battery barely rises (medium-high: physics, not a CTRE statement).
+- Not modeled, each lowering a real peak by about 0.1–0.4 V (ESTIMATE): the battery's voltage
+  staying low for a moment after a hard sprint; controller switching losses; wiring from the
+  PDH to each motor; a controller ramping into braking over 10–50 ms (the robot is already
+  slower when braking peaks: about 14.3 V after 25 ms).
+- The jump looks instant on the chart because the profile switches straight from full
+  acceleration to full braking. A real robot ramps between them.
+- Whether Phoenix 6 supply limits also cap regen isn't documented (no source found). It doesn't
+  matter here: regen is −24.9 A per motor, below both supply limits.
+
+Still open: compare with a real robot log of a hard stop (Data to collect, item 6).

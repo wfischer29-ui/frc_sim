@@ -20,6 +20,12 @@ on V_bus, we solve for V_bus (see solve_bus).
 
 Signs: omega >= 0 is the direction of travel; torque > 0 drives forward, torque < 0 brakes.
 Braking at speed sends current back into the battery (negative supply current, regen).
+Regen assumes active braking (the robot code drives the motors to a stop, as an auto path does).
+Neutral brake mode shorts the motor windings, so the energy becomes heat and the battery barely
+rises. The supply current limit caps only current drawn from the battery, not regen (CTRE doesn't
+document regen limits). So the voltage peak while braking (about 14.4 V for the default robot
+braking at full grip) is an upper bound: a real robot probably sees 0.3-1 V less (ESTIMATE; see
+docs/VALIDATION.md, Phase 6.5).
 Not modeled here: the supply limit's time-based lower limit (it needs time, so the path
 simulation applies it), controller losses, wire resistance between the PDH and each motor,
 steering-motor current peaks (part of "other loads" as a steady current), the battery's voltage

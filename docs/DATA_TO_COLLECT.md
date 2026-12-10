@@ -58,6 +58,10 @@ Never put names or other personal details in the shared files: "battery 3", "the
 - **Replaces / checks:** wiring resistance (voltage drop ÷ current), real top speed, Drive friction
   current (the steady current at top speed, or from the coast-down), acceleration, and the
   battery-sag model, including how close full throttle gets to brownout.
+- **Also log a hard stop with active braking:** drive at top speed, then stop with the robot code
+  (closed loop, like an auto path), not by letting go of the stick. Log the battery voltage for
+  about 1 s. The simulator predicts a short rise to about 14.4 V; this checks that number (it's
+  probably 0.3–1 V too high).
 
 ## 7. Wheel grip push test
 

@@ -3,7 +3,7 @@
 A handoff note so work can pick up after a break, a new computer, or a fresh Claude session.
 Update it at the end of each working session. Detailed phase plans are in `PLAN.md`.
 
-*Last updated: 2026-12-07.*
+*Last updated: 2026-12-10.*
 
 ## Working now
 
@@ -34,7 +34,7 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   - Rehearsed on three seasons: 20–30 minutes from field CAD to a reviewed field.
 - **GitHub:** public at https://github.com/wfischer29-ui/frc_sim, first pushed 2026-12-06 (37
   commits). Pushing, privacy and recovery are covered in `docs/GITHUB.md`.
-- **Tests:** `.venv/bin/python -m pytest` (111 passing on 2026-12-07), including a browser test of
+- **Tests:** `.venv/bin/python -m pytest` (116 passing on 2026-12-10), including a browser test of
   the drawing tools.
 
 ## Phase status (PLAN.md)
@@ -47,19 +47,19 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 | 3 Parts and robot settings | Done |
 | 4 Drawing tools | Done |
 | 5 Physics engine | Engine and review done. Waiting on a MoSim recording and a BLine curved-path time from a teammate |
-| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1 battery, 6.2 sag in the profile, 6.3 metrics, 6.4 charts done; next 6.5 review |
+| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1–6.4 done; 6.5 review: regen physics check done, next ux-review |
 | 7 Kickoff day | 2027 kickoff: follow `docs/KICKOFF.md` |
 | 8 Cycles and match modes | Cycle tool done early; auto mode and match mode later |
 
 ## Next steps, in order
 
 1. **Phase 6: the data window.** Steps: 6.1 battery model ✅ · 6.2 sag slows the robot ✅ · 6.3 metrics ✅,
-   one file each, plus the `add-metric` skill · 6.4 speed and voltage charts ✅ · 6.5 tests, docs,
-   ux-review. For 6.5: have the physics-expert check the regen voltage peaks (the voltage chart
-   jumps to about 14.5 V when hard braking starts; does a real robot do that?). Review notes for 6.2: `docs/VALIDATION.md`, Phase 6.
+   one file each, plus the `add-metric` skill · 6.4 speed and voltage charts ✅ · 6.5 review: the regen peak
+   (14.4 V when braking) was checked by the physics-expert ✅ (correct, an upper bound; tests and
+   docs added, `docs/VALIDATION.md` Phase 6.5). Still to do: ux-review of the Charts & data window.
+   Maybe label the chart's braking peak "upper bound".
 2. **Show it to teammates.**
-   - Rename the demo plan first (File → Rename). The local plans still have developer names
-     ("Phase4 check", "Phase5 example").
+   - The local demo plans are renamed ("Demo drive", "Long winding drive").
    - Hand out the Data to collect page (`/collect.html`).
 3. **Smaller items:**
    - Robot drawn on top of BUMPs and the CHARGE STATION during Play.
@@ -68,6 +68,10 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
    - `docs/ARCHITECTURE.md`.
 
 ## Open questions
+
+- **Old server still running:** if new features don't show up, a server started before the
+  change (without auto-reload) may still be running old code. Restart it. On 2026-12-10 one from
+  a previous session was still serving Phase 5 code, so the charts were empty.
 
 - **2026 NEUTRAL ZONE depth:** 283 in (manual) vs 240 in (drawings). The CAD can't settle it, so
   this needs the official Q&A. Details in `docs/FIELD_2026_GEOMETRY.md` §8.

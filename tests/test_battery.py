@@ -170,3 +170,75 @@ def test_drag_counts_when_pushing_from_a_standstill():
     dragged = MotorElectrical.from_curve(curve, 12.0, drag_current_a=10.0)
     assert motor_draw(dragged, 0.0, 99.0, 12.0, 80)["torque_nm"] == pytest.approx(68 * KT, rel=1e-9)
     assert motor_draw(dragged, 0.0, 0.0, 12.0, 80)["stator_a"] == pytest.approx(2.0)
+
+
+# ---------- Regen peak while braking (Phase 6.5 physics review) ----------
+# The voltage chart jumps to about 14.4 V when hard braking starts. The physics-expert's hand
+# calculation for the default robot (143 lb with bumpers and battery, Kraken X60 FOC, 6.03:1,
+# 4 in wheels, 95% efficiency, 12.5 V battery, 0.020 ohm battery + wiring, 3 A other loads),
+# braking at 8.14 m/s^2 (0.83 g, inside the grip limit) from 4.092 m/s:
+#   force per wheel  F = 64.86 kg x 8.14 / 4                 = 132.06 N
+#   motor torque     F x 0.0508 x 0.95 / 6.03                = 1.057 N·m  -> 54.26 A of torque current
+#   stator current   -54.26 + 12 (free 2 A + drag 10 A help)  = -42.26 A
+#   motor speed      4.092 / 0.0508 x 6.03                   = 485.7 rad/s, back-EMF 9.557 V
+#   motor voltage    -42.26 x 0.024845 + 9.557               = 8.507 V (below the EMF: a generator)
+#   power back       4 x 8.507 x 42.26                       = 1438 W
+#   battery          V = 12.5 + 0.020 x (1438 / V - 3)       -> 14.43 V at -96.6 A
+# Real robots probably see 0.3-1 V less (battery polarization, controller losses, a controller
+# that ramps into braking). And only with active (closed-loop) braking: neutral brake mode turns
+# the energy into heat in the motor, so the battery barely rises. So this is an upper bound.
+BRAKE_V, BRAKE_F = 4.092, -132.06
+
+
+@pytest.fixture
+def default_powertrain():
+    from sim.drivetrain import resolve_robot
+    from sim.powertrain import Powertrain
+    return Powertrain.from_robot(resolve_robot(), load_parts())
+
+
+def with_resistance(powertrain, ohm):
+    import dataclasses
+    return dataclasses.replace(powertrain, battery={**powertrain.battery, "resistance_ohm": ohm})
+
+
+def test_regen_peak_hand_calc(default_powertrain):
+    r = default_powertrain.demand(BRAKE_V, BRAKE_F)
+    assert r["stator_a"] == pytest.approx(-42.26, abs=0.1)
+    assert r["total_a"] == pytest.approx(-96.6, abs=0.5)
+    assert r["bus_v"] == pytest.approx(14.43, abs=0.02)
+
+
+def test_regen_energy_balance(default_powertrain):
+    # Braking power at the wheels = power back to the battery + every loss on the way:
+    # gearbox (5%), motor friction (12 A x EMF), winding heat (I^2 R). Within 2%: kt comes from the
+    # stall torque and ke from the free speed, and the spec sheet's two don't match exactly (~1%).
+    pt = default_powertrain
+    r = pt.demand(BRAKE_V, BRAKE_F)
+    motor, omega = pt.motor, pt.omega(BRAKE_V)
+    emf = motor.ke_v_s_rad * omega
+    i_s = r["stator_a"]
+    returned = -4 * (i_s * motor.resistance_ohm + emf) * i_s  # 4 x V_m x I_s, W (positive = into the battery)
+    wheels = 4 * -BRAKE_F * BRAKE_V
+    gearbox = wheels * (1 - pt.eta)
+    friction = 4 * motor.loss_current(omega, pushing=True) * emf
+    copper = 4 * i_s ** 2 * motor.resistance_ohm
+    assert returned == pytest.approx(1438, abs=5)
+    assert returned == pytest.approx(wheels - gearbox - friction - copper, rel=0.02)
+
+
+def test_regen_resistance_sensitivity(default_powertrain):
+    # A good battery (0.011 ohm) with 0.005 ohm of wiring: V = 12.5 + 0.016 x (P / V - 3) -> 14.09 V.
+    assert with_resistance(default_powertrain, 0.016).demand(BRAKE_V, BRAKE_F)["bus_v"] == pytest.approx(14.09, abs=0.02)
+    # No resistance at all: the battery holds its resting voltage, regen or not.
+    assert with_resistance(default_powertrain, 0.0).demand(BRAKE_V, BRAKE_F)["bus_v"] == pytest.approx(12.5, abs=1e-9)
+
+
+def test_regen_ignores_supply_limit(kraken):
+    # Pins today's behavior: the supply current limit only caps current drawn FROM the battery.
+    # CTRE doesn't document whether Phoenix 6 supply limits also cap regen. If someone makes the
+    # limit work both ways, update this test, sim/battery.py's docstring and docs/PHYSICS.md, with a source.
+    free = motor_draw(kraken, 0.8 * W_FREE, -1.5, 12.5, 80)
+    limited = motor_draw(kraken, 0.8 * W_FREE, -1.5, 12.5, 80, supply_limit_a=20)
+    assert free["supply_a"] < -20
+    assert limited["supply_a"] == free["supply_a"]

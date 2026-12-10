@@ -58,7 +58,15 @@ across the motor, so the controller pulls about 13 A from the battery (it works 
 gearbox). The battery current peaks *partway* through a sprint, when the motors still push hard
 and already spin fast.
 
-Braking at speed sends current back into the battery (regen), so the voltage briefly rises.
+Braking at speed sends current back into the battery (regen), so the voltage briefly rises:
+about 14.4 V for the default robot braking at full grip (0.83 g) from 4.1 m/s. Read it as an
+**upper bound**. It assumes active braking (the robot code drives the motors to a stop, as in an
+auto path). A driver letting go of the stick with the motors in neutral brake mode turns the
+energy into heat in the motors instead, so the battery barely rises. Not modeled, each lowering
+the real peak a little (ESTIMATE, 0.3–1 V in all): the battery's voltage staying low for a moment
+after a hard sprint, controller losses, and a controller ramping into braking instead of switching
+at once. The supply current limit caps only current drawn from the battery, not regen (CTRE
+doesn't say whether it caps regen). Review: `docs/VALIDATION.md`, Phase 6.5.
 Every battery number is an ESTIMATE in `parts/defaults.json`; the brownout voltage must
 be checked at kickoff for the 2027 control system (roboRIO 2 default: 6.75 V). Not modeled: the
 battery recovering after a load or draining over a match, wire resistance between the PDH and each

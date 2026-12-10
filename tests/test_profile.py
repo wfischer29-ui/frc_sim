@@ -330,3 +330,16 @@ def test_energy_counts_battery_losses_and_regen_separately():
                for p, q in zip(samples, samples[1:])) / 3600
     assert battery["energy_wh"] == pytest.approx(used, rel=1e-6)
     assert battery["regen_wh"] >= 0
+
+
+def test_profile_battery_regen_peak():
+    # A 6 m sprint and stop with the default robot: the battery voltage peaks as hard braking
+    # starts, near the physics review's hand calculation (14.43 V braking at 0.83 g from 4.09 m/s,
+    # tests/test_battery.py::test_regen_peak_hand_calc). This sprint is a bit faster (4.67 m/s),
+    # so a bit higher: 14.70 V. An upper bound for a real robot (see sim/battery.py).
+    path = {"waypoints": [wp(1, 1), wp(7, 1)], "segments": [seg()]}
+    sampled = sample_path(path, 0.02, corner_cut=CORNER_CUT)
+    simulate_path(sampled, path, {}, None, None)
+    peak = max(sampled["samples"], key=lambda s: s["bus_v"])
+    assert peak["phase"] == "brake"
+    assert 14.0 < peak["bus_v"] < 15.0
