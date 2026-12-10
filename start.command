@@ -8,4 +8,5 @@ if [ ! -x .venv/bin/python ]; then
 fi
 echo "5924 Simulator is running at http://localhost:8000  (close this window to stop it)"
 (sleep 2 && open http://localhost:8000) &
-exec .venv/bin/python -m uvicorn server.app:app --port 8000
+# --reload: the server restarts by itself when the Python code changes.
+exec .venv/bin/python -m uvicorn server.app:app --port 8000 --reload --reload-dir sim --reload-dir server

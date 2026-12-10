@@ -8,4 +8,5 @@ if not exist .venv\Scripts\python.exe (
 )
 echo 5924 Simulator is running at http://localhost:8000  (close this window to stop it)
 start "" http://localhost:8000
-.venv\Scripts\python -m uvicorn server.app:app --port 8000
+rem --reload: the server restarts by itself when the Python code changes.
+.venv\Scripts\python -m uvicorn server.app:app --port 8000 --reload --reload-dir sim --reload-dir server
