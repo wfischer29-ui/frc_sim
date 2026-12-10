@@ -48,7 +48,7 @@ and you can send the file to a teammate.
 | Server | Python + **FastAPI** | Simple; the physics stays in Python |
 | 3D and 2D views | **three.js**, one scene, two cameras | The 2D view is the field seen straight down with a flat camera, so paths, robot and field line up in both views; the toggle animates like Maps |
 | Page code | Plain JavaScript modules, no build tools | No Node.js or compiler needed; three.js is copied into the project so it works offline |
-| Charts | A small chart library copied into the project | Works offline |
+| Charts | Our own small canvas drawing code (`web/js/charts_view.js`), no library | Works offline; matches the site's look. Changed from "a small chart library" in Phase 6.4 because two line charts didn't need one |
 | Physics | Python package `sim/` with no web code in it | Testable with pytest; reusable for batch simulations |
 | Saving | JSON files in `plans/`, auto-saved by the server | Survives closing the browser; easy to share |
 | Field from CAD | STEP (official), glTF/GLB, STL, OBJ → import tool → simplified `.glb` + `field.json` | |

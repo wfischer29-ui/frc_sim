@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { PlanEditor } from '/js/plan_editor.js';
+import { ChartsView, ticks, valueAt } from '/js/charts_view.js';
 
 const results = [];
 const check = (name, ok, detail = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ` ${detail}`}`);
@@ -180,6 +181,34 @@ try {
   check('0 laps opens the loop again', !path().cycle && path().segments.length === path().waypoints.length - 1);
   key('z', { metaKey: true });
   check('undo closes it again', path().cycle?.repeat === 7);
+
+  // ---------- Charts (web/js/charts_view.js) ----------
+  check('time ticks every 1 s for a 3.82 s path', JSON.stringify(ticks(0, 3.82, 6)) === '[0,1,2,3]', JSON.stringify(ticks(0, 3.82, 6)));
+  check('voltage ticks every 2 V', JSON.stringify(ticks(6.2, 15.5, 5)) === '[8,10,12,14]', JSON.stringify(ticks(6.2, 15.5, 5)));
+  check('value between samples is interpolated', valueAt([[0, 0], [1, 10]], 0.25) === 2.5);
+  check('value past the end holds the last sample', valueAt([[0, 0], [1, 10]], 5) === 10);
+  const chartsEl = document.createElement('div');
+  chartsEl.style.width = '320px';
+  document.body.append(chartsEl);
+  const seeks = [];
+  const charts = new ChartsView(chartsEl, (t) => seeks.push(t));
+  check('no path: charts say how to get them', chartsEl.textContent.includes('Draw a path'));
+  const samples = [0, 1, 2, 3, 4].map((t) => ({ t, v: t, bus_v: 12 - t }));
+  charts.update({ samples, metrics: [
+    { id: 'speed_chart', kind: 'chart', label: 'Speed', unit: 'm/s', help: '', x: 't', y: 'v', lines: [] },
+    { id: 'voltage_chart', kind: 'chart', label: 'Battery voltage', unit: 'V', help: '', x: 't', y: 'bus_v', lines: [{ value: 6.75, label: 'Brownout', level: 'bad' }] },
+    { id: 'time', kind: 'number', label: 'Time', unit: 's', value: 4 },
+  ] }, 'Path 2');
+  check('one canvas per chart metric', chartsEl.querySelectorAll('canvas').length === 2);
+  check('chart title names the path', chartsEl.textContent.includes('Speed · Path 2'));
+  charts.setTime(2.5);
+  const readouts = [...chartsEl.querySelectorAll('.chart-readout')].map((r) => r.textContent);
+  check('readout follows the Play bar time', readouts[1] === '9.50 V at 2.50 s', JSON.stringify(readouts));
+  const canvas = chartsEl.querySelector('canvas');
+  const box = canvas.getBoundingClientRect();
+  const midX = box.left + 38 + (box.width - 38 - 10) / 2; // halfway across the plot area
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: midX, clientY: box.top + 20, pointerId: 1, bubbles: true }));
+  check('clicking a chart seeks to that time', seeks.length === 1 && Math.abs(seeks[0] - 2) < 0.05, JSON.stringify(seeks));
 } catch (err) {
   check('no errors', false, `${err.message}\n${err.stack}`);
 }

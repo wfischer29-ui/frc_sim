@@ -47,15 +47,16 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 | 3 Parts and robot settings | Done |
 | 4 Drawing tools | Done |
 | 5 Physics engine | Engine and review done. Waiting on a MoSim recording and a BLine curved-path time from a teammate |
-| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1 battery, 6.2 sag in the profile, 6.3 metrics done; next 6.4 charts |
+| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1 battery, 6.2 sag in the profile, 6.3 metrics, 6.4 charts done; next 6.5 review |
 | 7 Kickoff day | 2027 kickoff: follow `docs/KICKOFF.md` |
 | 8 Cycles and match modes | Cycle tool done early; auto mode and match mode later |
 
 ## Next steps, in order
 
 1. **Phase 6: the data window.** Steps: 6.1 battery model ✅ · 6.2 sag slows the robot ✅ · 6.3 metrics ✅,
-   one file each, plus the `add-metric` skill · 6.4 speed and voltage charts · 6.5 tests, docs,
-   ux-review. Review notes for 6.2: `docs/VALIDATION.md`, Phase 6.
+   one file each, plus the `add-metric` skill · 6.4 speed and voltage charts ✅ · 6.5 tests, docs,
+   ux-review. For 6.5: have the physics-expert check the regen voltage peaks (the voltage chart
+   jumps to about 14.5 V when hard braking starts; does a real robot do that?). Review notes for 6.2: `docs/VALIDATION.md`, Phase 6.
 2. **Show it to teammates.**
    - Rename the demo plan first (File → Rename). The local plans still have developer names
      ("Phase4 check", "Phase5 example").

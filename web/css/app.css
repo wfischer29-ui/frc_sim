@@ -140,12 +140,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .warnings li.unverified { background: #3d3214; color: #f2d27a; }
 .error { color: #f3b0b0; }
 
-.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-.chart-box {
-  min-height: 110px; display: flex; flex-direction: column; justify-content: center;
-  text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 6px;
-}
-.chart-box.wide { grid-column: 1 / -1; min-height: 90px; }
+.charts { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.chart { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 6px 2px; }
+.chart canvas { display: block; width: 100%; cursor: crosshair; touch-action: none; }
+.chart-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin: 0 2px 4px; }
+.chart-title { font-weight: 600; }
+.chart-readout { color: var(--muted); font-variant-numeric: tabular-nums; }
+.chart-empty { color: var(--muted); font-size: 12px; border: 1px dashed var(--border); border-radius: 6px; padding: 14px; text-align: center; margin: 0; }
 .field-hint {
   padding: 4px 8px; border-radius: 4px; font-size: 11px; color: var(--muted);
   background: rgba(18, 21, 27, 0.8); pointer-events: none; flex: 0 1 45%; min-width: 0; text-align: right;
@@ -201,11 +202,14 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .plan-summary .hit { color: #f3b0b0; font-size: 12px; }
 .plan-summary .time { font-size: 15px; font-weight: 600; color: var(--accent); }
 .plan-summary .ok { color: #8fdcb4; font-size: 12px; }
-.metric-table { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 10px; margin: 6px 0 4px; font-size: 12px; align-items: baseline; }
+/* Name and value on one line, the detail on its own full-width line under them. */
+.metric-table { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin: 6px 0 4px; font-size: 12px; align-items: baseline; }
 .metric { display: contents; cursor: help; }
 .metric-name { color: var(--muted); }
 .metric-value { font-weight: 600; text-align: right; white-space: nowrap; }
-.metric-detail { color: var(--muted); font-size: 11px; }
+.metric-name, .metric-value { margin-top: 4px; }
+.metric-detail { color: var(--muted); font-size: 11px; grid-column: 1 / -1; }
+.metric-detail:empty { display: none; }
 .metric.level-warn .metric-value { color: #f0b84d; }
 .metric.level-bad .metric-value { color: #f3b0b0; }
 

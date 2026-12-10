@@ -11,6 +11,9 @@ export class Playback {
     this.view = fieldView;
     this.editor = editor;
     this.el = elements; // {bar, play, speed, slider, time, path, readout}
+    // Hooks for the charts: onPath(analysis, title) when the shown path changes, onTime(t) on every move.
+    this.onPath = elements.onPath ?? (() => {});
+    this.onTime = elements.onTime ?? (() => {});
     this.pathIndex = 0;
     this.time = 0;
     this.playing = false;
@@ -31,6 +34,7 @@ export class Playback {
     });
     this.el.path.addEventListener('change', () => {
       this.pathIndex = Number(this.el.path.value);
+      this.showPath();
       this.seek(0);
     });
     window.addEventListener('keydown', (e) => {
@@ -54,6 +58,7 @@ export class Playback {
     this.el.bar.title = empty ? 'Draw a path (Point to point or Curved) to play it' : '';
     if (!paths[this.pathIndex]?.motion) this.pathIndex = Number(options[0]?.value ?? 0);
     this.el.path.value = String(this.pathIndex);
+    this.showPath();
     this.buildRobot();
     // Link option ?t=1.5 puts the robot 1.5 s into the path (useful for sharing a moment).
     const linked = Number(new URLSearchParams(location.search).get('t'));
@@ -62,6 +67,11 @@ export class Playback {
       this.time = linked;
     }
     this.seek(Math.min(this.time, this.duration()));
+  }
+
+  showPath() {
+    const count = this.editor.analysis.filter((a) => a?.motion).length;
+    this.onPath(this.editor.analysis[this.pathIndex], count > 1 ? `Path ${this.pathIndex + 1}` : '');
   }
 
   samples() {
@@ -101,6 +111,7 @@ export class Playback {
     this.time = Math.max(0, Math.min(t, this.duration()));
     const total = this.duration();
     this.el.slider.value = total ? String(Math.round((this.time / total) * 1000)) : '0';
+    this.onTime(this.time);
     if (!samples.length) {
       this.group.visible = false;
       this.view.setRobotPose?.(null);

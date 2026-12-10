@@ -5,6 +5,7 @@ import { setupLayout } from './layout.js';
 import { PlanEditor, TOOLS } from './plan_editor.js';
 import { renderPlanSummary } from './plan_summary_view.js';
 import { Playback } from './playback.js';
+import { ChartsView } from './charts_view.js';
 import { RobotSettings } from './robot_settings.js';
 import { renderLimits, renderLimitsError } from './robot_limits_view.js';
 import { onUnitsChange, setUnitSystem, unitSystem, units } from './units.js';
@@ -70,7 +71,11 @@ const playback = new Playback(fieldView, editor, {
   time: document.getElementById('play-time'),
   path: document.getElementById('play-path'),
   readout: document.getElementById('play-readout'),
+  onPath: (analysis, title) => charts.update(analysis, title),
+  onTime: (t) => charts.setTime(t),
 });
+// Clicking a chart pauses and moves the robot to that moment.
+const charts = new ChartsView(document.getElementById('charts'), (t) => { playback.pause(); playback.seek(t); });
 
 function setupToolbar() {
   const toolButtons = [...document.querySelectorAll('.toolbar [data-tool]')];
@@ -236,6 +241,7 @@ function setupUnitsToggle() {
     show(name);
     if (lastLimits) renderLimits(limitsEl, lastLimits);
     if (lastPlanSummary) renderPlanSummary(planInfoEl, lastPlanSummary);
+    charts.draw();
   });
   show(unitSystem());
 }

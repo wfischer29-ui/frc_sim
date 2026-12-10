@@ -423,3 +423,16 @@ when the far end is short). Peak grip use on the curved test plan: 105% → 100.
 Hand calculations in `tests/test_metrics.py`: tipping margin (tips at g × 10.75 in ÷ 10 in), a
 1.0 s defense delay costs exactly 1.0 s, energy equals the battery total, brownout only with a bad
 battery.
+
+## Phase 6, Step 6.4: speed and battery voltage charts (2026-12-10)
+
+Display only: the charts plot the per-sample `v` and `bus_v` the server already computes (checked
+in 6.2 and 6.3); no new physics.
+
+| Check | How | Result |
+|---|---|---|
+| Chart values match the samples | Browser test: 5 fake samples, marker at 2.5 s reads the interpolated 9.50 V | Pass |
+| Tick spacing | `ticks(0, 3.82, 6)` = 0,1,2,3 s; `ticks(6.2, 15.5, 5)` = 8,10,12,14 V | Pass |
+| Clicking a chart seeks | Click halfway across the plot of a 4 s path seeks to 2.0 s (±0.05) | Pass |
+| Phase5 example by eye | Speed peaks at the 4.5 m/s top-speed line; lowest voltage 8.3 V matches the "Lowest battery voltage" metric | Pass |
+| Open question | Voltage rises to about 14.5 V when hard braking starts (regen into a 20 mΩ battery + wiring). Physics review in 6.5; compare with a robot log | Open |

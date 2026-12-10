@@ -95,7 +95,9 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   `other_loads_a`, `brownout_v`).
 - Metrics (Phase 6): one file per metric in `sim/metrics/` (format at the top of its `__init__.py`);
   `/api/path/analyze` returns `metrics`; `web/js/plan_summary_view.js` shows them generically. Add
-  one with the `add-metric` skill.
+  one with the `add-metric` skill. Chart metrics (`kind: chart`, `{x, y, lines}` naming sample fields)
+  are drawn by `web/js/charts_view.js` (plain canvas, no library); the marker follows the Play bar
+  (`onPath`/`onTime` hooks in `playback.js`) and clicking a chart seeks.
 - Checklist pages: `web/js/kickoff.js` renders a `docs/*.md` file named by the page's
   `<article data-src>`: Kickoff (`docs/KICKOFF.md`) and Data to collect (`web/collect.html`,
   `docs/DATA_TO_COLLECT.md`, the measurements that replace estimates).
