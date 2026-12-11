@@ -26,7 +26,7 @@ const NAME_PATTERN = /^[A-Za-z0-9 _-]{1,60}$/;
 const LAST_PLAN_KEY = '5924sim.plan';
 
 export const TOOLS = {
-  select: 'Select: drag points, curve handles and zone corners; click a path\'s line to pick the whole path. Delete removes what is selected.',
+  select: 'Select: drag points, curve handles and zone corners; click a path\'s line to pick the whole path. Drag a path\'s start onto another path\'s end to join them. Delete removes what is selected.',
   straight: 'Point to point: click to add points. Click the last point again, press Enter or double-click to finish.',
   curve: 'Curved: click to add points; each new segment bends. Drag the diamond handle to shape the curve.',
   stopreach: 'Stop / Reach: click a point to switch it. Square = Stop (comes to rest), ring = Reach (rolls through).',
@@ -299,6 +299,8 @@ export class PlanEditor {
     else if (type === 'up' && this.drag) {
       const moved = this.drag.moved;
       this.drag = null;
+      if (moved && this.mergeTarget) this.mergePaths(this.mergeTarget);
+      this.mergeTarget = null;
       if (moved) this.changed();
       else {
         // A click that changed nothing shouldn't leave an undo step.
@@ -306,6 +308,58 @@ export class PlanEditor {
         this.redraw();
       }
     }
+  }
+
+  // ---------- Joining paths (drag a start onto an end) ----------
+
+  // While a waypoint is dragged: is it one path's start near another path's end (or its end near
+  // another's start)? The first path keeps going into the second. A loop can only come first
+  // (its laps happen before anything else); its end is its tail (the gold ring, or its exit's end).
+  findMergeTarget(drag, q) {
+    const paths = this.plan.paths;
+    const dragged = paths[drag.path];
+    const isStart = drag.index === 0 && !dragged.cycle;
+    const isEnd = dragged.waypoints[drag.index] === tail(dragged) && !(dragged.cycle && drag.index === 0);
+    if (!isStart && !isEnd) return null;
+    const snap = this.tolerance() * 1.5;
+    for (let pi = 0; pi < paths.length; pi++) {
+      if (pi === drag.path) continue;
+      const other = paths[pi];
+      if (isStart) {
+        const end = tail(other);
+        if (Math.hypot(q.x - end.x, q.y - end.y) <= snap) {
+          return { first: pi, second: drag.path, at: { x: end.x, y: end.y },
+            message: `Let go to join: Path ${pi + 1} continues into Path ${drag.path + 1}.` };
+        }
+      } else if (!other.cycle) {
+        const start = other.waypoints[0];
+        if (Math.hypot(q.x - start.x, q.y - start.y) <= snap) {
+          return { first: drag.path, second: pi, at: { x: start.x, y: start.y },
+            message: `Let go to join: Path ${drag.path + 1} continues into Path ${pi + 1}.` };
+        }
+      }
+    }
+    return null;
+  }
+
+  // Path `second` is appended to path `first` (whose end is where second starts) and removed.
+  // Called inside the drag's undo step, so one Undo splits them again.
+  mergePaths({ first, second }) {
+    const a = this.plan.paths[first];
+    const b = this.plan.paths[second];
+    if (a.cycle) a.cycle.loop_points = loopPoints(a); // b becomes (part of) the drive after the loop
+    const join = tail(a);
+    if (join.heading_deg == null) join.heading_deg = b.waypoints[0].heading_deg ?? null;
+    if (join !== a.waypoints[0]) join.stop = false; // now a middle point: roll through (Stop / Reach to change)
+    const offset = a.segments.length;
+    a.waypoints.push(...b.waypoints.slice(1));
+    a.segments.push(...b.segments);
+    a.heading_points = [...(a.heading_points ?? []), ...(b.heading_points ?? []).map((h) => ({ ...h, segment: h.segment + offset }))];
+    this.plan.paths.splice(second, 1);
+    this.analysis = [];
+    const merged = first > second ? first - 1 : first;
+    this.selection = { kind: 'path', path: merged };
+    this.onStatus(`Joined into Path ${merged + 1}: ${a.waypoints.length} points. The join point rolls through (Stop / Reach to change). Undo splits them again.`);
   }
 
   handleDoubleClick() {
@@ -373,7 +427,12 @@ export class PlanEditor {
     if (!d.moved && Math.hypot(p.x - d.start.x, p.y - d.start.y) < this.tolerance() * 0.3) return;
     d.moved = true;
     const q = this.clampToField(p);
-    if (d.kind === 'waypoint') Object.assign(this.plan.paths[d.path].waypoints[d.index], { x: q.x, y: q.y });
+    if (d.kind === 'waypoint') {
+      this.mergeTarget = this.findMergeTarget(d, q);
+      const at = this.mergeTarget?.at ?? q;
+      Object.assign(this.plan.paths[d.path].waypoints[d.index], { x: at.x, y: at.y });
+      if (this.mergeTarget) this.onStatus(this.mergeTarget.message);
+    }
     else if (d.kind === 'control') this.plan.paths[d.path].segments[d.segment].control = [q.x, q.y];
     else if (d.kind === 'zoneVertex') this.plan.zones[d.zone].polygon[d.vertex] = [q.x, q.y];
     else if (d.kind === 'zone') {
@@ -979,6 +1038,9 @@ export class PlanEditor {
       // A loop's start: a gold ring around its first point (laps start and end here).
       if (path.cycle) this.add(ring(path.waypoints[0].x, path.waypoints[0].y, handle * 2, 0xf2b632), LAYER.handle);
     });
+
+    // Joining paths: a big gold ring where the two paths will meet.
+    if (this.mergeTarget) this.add(ring(this.mergeTarget.at.x, this.mergeTarget.at.y, handle * 2.6, 0xf2b632), LAYER.handle);
 
     // Rubber band while drawing.
     const p = this.hoverPoint;

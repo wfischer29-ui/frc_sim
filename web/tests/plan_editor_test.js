@@ -55,6 +55,8 @@ const drag = (from, to) => {
 };
 const key = (k, extra = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, ...extra }));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// A path's end: its last point, or for a loop with no exit its start (as plan_editor.js tail()).
+const tailOf = (p) => (p.cycle && p.cycle.loop_points === p.waypoints.length ? p.waypoints[0] : p.waypoints.at(-1));
 
 try {
   await editor.start();
@@ -243,6 +245,39 @@ try {
     heading_points: [], cycle: { repeat: 2 } }], zones: [] });
   check('a version 1 plan opens as version 2', plan().format_version === 2 && path().cycle.loop_points === 2);
   editor.setPlan(JSON.parse(JSON.stringify({ ...saved[Object.keys(saved)[0]], paths: [JSON.parse(loopWithExit)] })));
+
+  // ---------- Joining paths: drag one path's start onto another path's end ----------
+  const pathCount = plan().paths.length;
+  editor.setTool('straight');
+  click(12, 2); click(14, 2); key('Enter');           // path A: (12,2) -> (14,2)
+  click(12, 5); click(14, 6); key('Enter');           // path B: (12,5) -> (14,6)
+  check('two new paths to join', plan().paths.length === pathCount + 2);
+  const ia = pathCount;
+  editor.setTool('select');
+  drag({ x: 12, y: 5 }, { x: 14.03, y: 2.02 });        // B's start onto A's end (snaps)
+  check('start dropped on an end joins the paths', plan().paths.length === pathCount + 1
+    && path(ia).waypoints.length === 3 && path(ia).segments.length === 2, `${plan().paths.length} ${path(ia)?.waypoints.length}`);
+  check('the join snaps to the end and rolls through', path(ia).waypoints[1].x === 14 && path(ia).waypoints[1].y === 2
+    && path(ia).waypoints[1].stop === false);
+  check('the joined path ends where B ended', path(ia).waypoints[2].x === 14 && path(ia).waypoints[2].y === 6);
+  key('z', { metaKey: true });
+  check('undo splits them again', plan().paths.length === pathCount + 2 && path(ia + 1).waypoints[0].x === 12);
+  drag({ x: 14, y: 2 }, { x: 12.02, y: 5.03 });        // A's end onto B's start
+  check('end dropped on a start joins them too', plan().paths.length === pathCount + 1
+    && path(ia).waypoints.length === 3 && path(ia).waypoints[1].x === 12 && path(ia).waypoints[1].y === 5);
+  key('z', { metaKey: true });
+  drag({ x: 14, y: 2 }, { x: 13, y: 3.5 });             // dropped in the open: just a move
+  check('dropped away from any end: only moved', plan().paths.length === pathCount + 2 && path(ia).waypoints[1].y === 3.5);
+  key('z', { metaKey: true });
+  const loopTail = tailOf(path(0));
+  drag({ x: 12, y: 2 }, { x: loopTail.x + 0.02, y: loopTail.y });   // A's start onto the loop's exit end
+  check('a path dropped on a loop\'s end becomes more of its exit', plan().paths.length === pathCount + 1
+    && path(0).cycle?.loop_points === 2 && path(0).waypoints.length === 5 && path(0).segments.length === 5,
+    `${path(0).waypoints.length} ${path(0).segments.length} ${JSON.stringify(path(0).cycle)}`);
+  key('z', { metaKey: true });
+  drag({ x: c0.x, y: c0.y }, { x: 12.02, y: 2 });       // a loop's start can't be dropped onto a path
+  check('a loop is never appended to another path', plan().paths.length === pathCount + 2 && path(0).cycle?.loop_points === 2);
+  key('z', { metaKey: true });
 
   // ---------- Charts (web/js/charts_view.js) ----------
   check('time ticks every 1 s for a 3.82 s path', JSON.stringify(ticks(0, 3.82, 6)) === '[0,1,2,3]', JSON.stringify(ticks(0, 3.82, 6)));

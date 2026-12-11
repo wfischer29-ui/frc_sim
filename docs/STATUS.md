@@ -45,6 +45,9 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   (`cycle.loop_points`); old plans upgrade on load. Designed with the architect; tested in Python
   (laps + exit add up to the hand-checked legs) and in the browser test (drawing, deleting, opening).
   Units moved into the ⚙ menu too.
+- **Joining paths (2026-12-10):** with Select, drag a path's start onto another path's end (or an
+  end onto a start): it snaps, and they become one path (`findMergeTarget` / `mergePaths` in
+  `plan_editor.js`). A path dropped on a loop's end becomes more of its exit.
 
 ## Phase status (PLAN.md)
 
