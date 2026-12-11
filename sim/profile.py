@@ -473,6 +473,7 @@ def electrical_pass(samples: list, model: DriveModel, scale: list) -> dict:
         "energy_wh": used / 3600,
         "regen_wh": drawn / 3600,
         "brownout_v": brownout_v,
+        "rest_v": rest_v,
         "brownout": collapsed or full_low[1] < brownout_v,
     }
 

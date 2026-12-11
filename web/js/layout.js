@@ -36,8 +36,9 @@ export function setupLayout() {
     splitter.addEventListener('pointerup', up);
   });
 
-  // Collapse buttons on each side window.
-  const collapsed = new Set(saved.collapsed ?? []);
+  // Collapse buttons on each side window. A first visit starts with Robot settings collapsed,
+  // so the charts fit on a laptop screen; after that, the user's own choice is remembered.
+  const collapsed = new Set(saved.collapsed ?? ['specs-window']);
   for (const win of document.querySelectorAll('.window')) {
     const button = win.querySelector('.collapse');
     const apply = () => {

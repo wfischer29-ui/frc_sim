@@ -146,6 +146,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .chart-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin: 0 2px 4px; }
 .chart-title { font-weight: 600; }
 .chart-readout { color: var(--muted); font-variant-numeric: tabular-nums; }
+.chart-note { color: var(--muted); font-size: 11px; margin: 2px 2px 4px; }
+.limits-heading { margin: 10px 0 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .chart-empty { color: var(--muted); font-size: 12px; border: 1px dashed var(--border); border-radius: 6px; padding: 14px; text-align: center; margin: 0; }
 .field-hint {
   padding: 4px 8px; border-radius: 4px; font-size: 11px; color: var(--muted);
@@ -199,7 +201,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .plan-summary { padding: 8px; border-radius: 6px; background: var(--panel-2); margin-bottom: 8px; }
 .plan-summary h3 { margin: 0 0 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .plan-summary .path-line { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0; }
-.plan-summary .hit { color: #f3b0b0; font-size: 12px; }
+.plan-summary .hit { color: #ff6b6b; font-size: 12px; }
 .plan-summary .time { font-size: 15px; font-weight: 600; color: var(--accent); }
 .plan-summary .ok { color: #8fdcb4; font-size: 12px; }
 /* Name and value on one line, the detail on its own full-width line under them. */
@@ -211,7 +213,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .metric-detail { color: var(--muted); font-size: 11px; grid-column: 1 / -1; }
 .metric-detail:empty { display: none; }
 .metric.level-warn .metric-value { color: #f0b84d; }
-.metric.level-bad .metric-value { color: #f3b0b0; }
+.metric.level-bad .metric-value { color: #ff6b6b; }
 
 /* Link that looks like a button (top bar "Kickoff") */
 .button-link {

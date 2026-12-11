@@ -9,6 +9,7 @@ Every module in this folder that defines METRIC is a metric:
         "unit": "Wh",                   # s, m/s, V, A, Wh, %, or "" (the page converts m/s)
         "order": 60,                    # position in the list (small first)
         "help": "What it means, in one sentence (tooltip).",
+        "note": "Optional: one short line always shown under a chart (for what the tooltip can't hide).",
     }
 
     def compute(ctx: MetricContext) -> dict | None:
@@ -97,7 +98,8 @@ def compute_metrics(ctx: MetricContext) -> list[dict]:
         if out is None:
             continue
         results.append({"id": meta["id"], "label": meta["label"], "kind": meta["kind"], "unit": meta["unit"],
-                        "help": meta["help"], "level": "ok", "detail": "", **out})
+                        "help": meta["help"], "level": "ok", "detail": "",
+                        **({"note": meta["note"]} if "note" in meta else {}), **out})
     return results
 
 

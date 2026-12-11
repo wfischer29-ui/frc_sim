@@ -171,8 +171,11 @@ def round_corners(polylines: list[list], waypoints: list[dict], corner_cut: floa
         arc = [(center[0] + radius * math.cos(a0 + turn * i / steps),
                 center[1] + radius * math.sin(a0 + turn * i / steps), 1 / radius) for i in range(steps + 1)]
         half = steps // 2
-        polylines[j - 1] = _trim_end(before, cut)[:-1] + arc[: half + 1]
-        polylines[j] = arc[half:] + _trim_start(after, cut)[1:]
+        # Keep the line's own end point where the arc starts (same place as the arc's first point,
+        # but with the line's curvature). Without it, a straight between two rounded corners runs
+        # from one arc point to the next and _resample gives the whole straight the arc's curvature.
+        polylines[j - 1] = _trim_end(before, cut) + arc[: half + 1]
+        polylines[j] = arc[half:] + _trim_start(after, cut)
 
 
 def _resample(points: list[tuple], spacing: float) -> tuple[list[tuple], float]:

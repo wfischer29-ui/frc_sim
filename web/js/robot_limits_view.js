@@ -24,7 +24,9 @@ export function renderLimits(el, result) {
   const u = units();
   const speed = (v) => `${u.speed.fromMs(v).toFixed(u.speed.unit === 'm/s' ? 2 : 1)} ${u.speed.unit}`;
 
+  const heading = Object.assign(document.createElement('h3'), { className: 'limits-heading', textContent: 'This robot (any path)' });
   el.replaceChildren(
+    heading,
     statRow([
       stat('Top speed', speed(top), `theoretical ${speed(theory)}`),
       stat('Max acceleration', `${(accel / G).toFixed(2)} g`,
@@ -32,7 +34,7 @@ export function renderLimits(el, result) {
     ]),
     statRow([
       stat('Robot mass', `${u.mass.fromKg(result.mass_kg).toFixed(1)} ${u.mass.unit}`, 'with bumpers and battery'),
-      stat('5 m sprint', `${result.sprint_5m_s.toFixed(2)} s`,
+      stat(u.speed.unit === 'm/s' ? '5 m sprint' : '16.4 ft (5 m) sprint', `${result.sprint_5m_s.toFixed(2)} s`,
         `95% of top speed after ${result.time_to_95pct_s?.toFixed(2) ?? '—'} s · with battery sag`),
     ]),
     batteryRow(result.battery),

@@ -34,7 +34,7 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   - Rehearsed on three seasons: 20–30 minutes from field CAD to a reviewed field.
 - **GitHub:** public at https://github.com/wfischer29-ui/frc_sim, first pushed 2026-12-06 (37
   commits). Pushing, privacy and recovery are covered in `docs/GITHUB.md`.
-- **Tests:** `.venv/bin/python -m pytest` (116 passing on 2026-12-10), including a browser test of
+- **Tests:** `.venv/bin/python -m pytest` (117 passing on 2026-12-10), including a browser test of
   the drawing tools.
 
 ## Phase status (PLAN.md)
@@ -47,7 +47,7 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 | 3 Parts and robot settings | Done |
 | 4 Drawing tools | Done |
 | 5 Physics engine | Engine and review done. Waiting on a MoSim recording and a BLine curved-path time from a teammate |
-| 6 Data window (charts, battery model, metrics) | **In progress.** 6.1–6.4 done; 6.5 review: regen physics check done, next ux-review |
+| 6 Data window (charts, battery model, metrics) | **Nearly done.** 6.1–6.4 done; 6.5 review done (regen check, ux-review, its fixes); a few ux items left (below) |
 | 7 Kickoff day | 2027 kickoff: follow `docs/KICKOFF.md` |
 | 8 Cycles and match modes | Cycle tool done early; auto mode and match mode later |
 
@@ -56,8 +56,15 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 1. **Phase 6: the data window.** Steps: 6.1 battery model ✅ · 6.2 sag slows the robot ✅ · 6.3 metrics ✅,
    one file each, plus the `add-metric` skill · 6.4 speed and voltage charts ✅ · 6.5 review: the regen peak
    (14.4 V when braking) was checked by the physics-expert ✅ (correct, an upper bound; tests and
-   docs added, `docs/VALIDATION.md` Phase 6.5). Still to do: ux-review of the Charts & data window.
-   Maybe label the chart's braking peak "upper bound".
+   docs added, `docs/VALIDATION.md` Phase 6.5). The ux-review found a bug (straights between
+   two rounded corners were driven as curves: fixed and tested) and wording problems (fixed:
+   clearer metric names, a Resting line and a note under the voltage chart, units on chart labels,
+   "This robot (any path)" heading, Reset asks first; a first visit starts
+   with Robot settings collapsed so the charts fit on a laptop). Left from the ux-review:
+   - Time and top speed show twice (the ⏱ line and the metrics).
+   - Lap marks on the charts for loops; "Path too short" for paths under ~10 cm.
+   - "Energy used" has no sense of scale (needs the battery's capacity from a spec sheet).
+   - A link from the voltage numbers to the battery settings.
 2. **Show it to teammates.**
    - The local demo plans are renamed ("Demo drive", "Long winding drive").
    - Hand out the Data to collect page (`/collect.html`).

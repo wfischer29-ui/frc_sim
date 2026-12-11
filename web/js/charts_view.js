@@ -54,6 +54,7 @@ export class ChartsView {
     const canvas = document.createElement('canvas');
     canvas.style.height = `${HEIGHT}px`;
     box.append(head, canvas);
+    if (metric.note) box.append(Object.assign(document.createElement('p'), { className: 'chart-note', textContent: metric.note }));
     const chart = { metric, box, canvas, readout };
     const seekAt = (e) => {
       const r = canvas.getBoundingClientRect();
@@ -139,14 +140,14 @@ export class ChartsView {
 
     // Reference lines (top speed, brownout...).
     ctx.setLineDash([4, 3]);
-    ctx.textAlign = 'left';
+    ctx.textAlign = 'right';
     for (const r of refs) {
       const color = LINE_COLORS[r.level] ?? '#9aa4b2';
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
       line(ctx, PAD.left, sy(r.y), width - PAD.right, sy(r.y));
       ctx.textBaseline = sy(r.y) - PAD.top < 12 ? 'top' : 'bottom';
-      ctx.fillText(`${r.label} ${r.y.toFixed(digits)}`, PAD.left + 4, sy(r.y) + (ctx.textBaseline === 'top' ? 2 : -2));
+      ctx.fillText(`${r.label} ${r.y.toFixed(digits)} ${unit}`, width - PAD.right - 4, sy(r.y) + (ctx.textBaseline === 'top' ? 2 : -2));
     }
     ctx.setLineDash([]);
 

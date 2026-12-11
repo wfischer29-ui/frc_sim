@@ -158,7 +158,9 @@ export class RobotSettings {
       'roboRIO 2 default 6.75 V. Check the 2027 control system at kickoff.');
     const resetButton = Object.assign(document.createElement('button'), { textContent: 'Reset all to defaults' });
     resetButton.className = 'reset';
-    resetButton.addEventListener('click', () => this.reset());
+    resetButton.addEventListener('click', () => {
+      if (window.confirm('Reset every robot setting to the defaults? Values you measured (battery, current limits...) will be lost.')) this.reset();
+    });
     advanced.append(resetButton);
     this.container.append(advanced);
   }

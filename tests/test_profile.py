@@ -343,3 +343,19 @@ def test_profile_battery_regen_peak():
     peak = max(sampled["samples"], key=lambda s: s["bus_v"])
     assert peak["phase"] == "brake"
     assert 14.0 < peak["bus_v"] < 15.0
+
+
+def test_straight_between_two_rounded_corners_is_straight():
+    # Found by the Phase 6.5 ux-review: a U path (up 5 m, across 4 m, down 5 m, Reach corners).
+    # The 4 m straight between the two rounded corners used to get the arc's curvature
+    # (1 / 0.15 m = 6.67 1/m) and the robot crawled along it at 1.26 m/s.
+    # Length by hand: 14 m of lines, each 90 degree corner cuts 2 x 0.15 m and adds a
+    # quarter circle of radius 0.15 m: 14 - 2 x 0.30 + 2 x (pi / 2) x 0.15 = 13.871 m.
+    path = {"waypoints": [wp(2, 1.5), wp(2, 6.5, stop=False), wp(6, 6.5, stop=False), wp(6, 1.5)],
+            "segments": [seg(), seg(), seg()]}
+    result, samples = run(path)
+    assert samples[-1]["s"] == pytest.approx(14 - 4 * CORNER_CUT + math.pi * CORNER_CUT, abs=1e-3)
+    middle = [s for s in samples if abs(s["y"] - 6.5) < 1e-9 and 2 + CORNER_CUT < s["x"] < 6 - CORNER_CUT]
+    assert middle and all(s["k"] == 0 for s in middle)
+    assert max(s["k"] for s in samples) == pytest.approx(1 / CORNER_CUT)  # the corners are still arcs
+    assert max(s["v"] for s in middle) > 3.5  # the robot speeds up on the straight

@@ -478,3 +478,18 @@ Why the peak is an upper bound (confidence in brackets):
   matter here: regen is −24.9 A per motor, below both supply limits.
 
 Still open: compare with a real robot log of a hard stop (Data to collect, item 6).
+
+### Bug found by the 6.5 ux-review: straights between two rounded corners
+
+A straight piece between two Reach corners got the corners' curvature (1 / 0.15 m = 6.67 1/m), so
+the robot crawled along it at the curve speed. Cause: `round_corners` (`sim/path.py`) dropped the
+line's own end point where each arc starts, and `_resample` gives a piece the smaller curvature of
+its two end points: between two arc points that is the arc's. Fix: keep the line's end points.
+
+| Check | How | Result |
+|---|---|---|
+| U path (5 m up, 4 m across, 5 m down, Reach corners) | Middle straight: curvature 0 (was 6.67 1/m), top speed on it 4.41 m/s (was 1.26 m/s) | Pass |
+| Path length by hand | 14 − 4 × 0.15 + π × 0.15 = 13.871 m; code 13.8712 m; samples still 2 cm apart | Pass |
+| Corners still arcs | Peak curvature 6.67 1/m = 1 / 0.15 m | Pass |
+| Regression test | `test_straight_between_two_rounded_corners_is_straight` fails before the fix, passes after | Pass |
+| Long winding drive plan | 16.57 s → 12.24 s (it has six such straights). Demo drive: no change (5.96 s) | — |

@@ -9,4 +9,4 @@ def compute(ctx):
     b = ctx.motion.get("battery")
     if not b or b["peak_current_a"] is None:
         return None
-    return {"value": b["peak_current_a"], "detail": f"full throttle: {b['full_throttle_peak_current_a']:.0f} A"}
+    return {"value": b["peak_current_a"], "detail": f"full stick at these speeds: {b['full_throttle_peak_current_a']:.0f} A"}

@@ -1,6 +1,6 @@
 """What holds the robot back most of the time on this path."""
 
-METRIC = {"id": "limiting_factor", "label": "Limited by", "kind": "number", "unit": "", "order": 30,
+METRIC = {"id": "limiting_factor", "label": "Most time spent", "kind": "number", "unit": "", "order": 30,
           "help": "Share of the path time spent speeding up, braking, or held at a speed cap (and which cap)."}
 
 NAMES = {
@@ -23,5 +23,5 @@ def compute(ctx):
         return None
     ranked = sorted(shares.items(), key=lambda kv: -kv[1])
     name, share = ranked[0]
-    rest = " · ".join(f"{n} {100 * t / total:.0f}%" for n, t in ranked[1:3])
-    return {"value": f"{name} {100 * share / total:.0f}%", "detail": rest}
+    rest = "then " + ", ".join(f"{n} {100 * t / total:.0f}%" for n, t in ranked[1:3])
+    return {"value": f"{name} {100 * share / total:.0f}%", "detail": rest if len(ranked) > 1 else ""}

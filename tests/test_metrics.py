@@ -106,7 +106,10 @@ def test_charts_point_at_sample_fields():
         chart = m[key]
         assert chart["kind"] == "chart"
         assert all(chart["x"] in s and chart["y"] in s for s in sampled["samples"])
-    assert m["voltage_chart"]["lines"][0]["value"] == sampled["motion"]["battery"]["brownout_v"]
+    lines = {line["label"]: line["value"] for line in m["voltage_chart"]["lines"]}
+    battery = sampled["motion"]["battery"]
+    assert lines == {"Resting": battery["rest_v"], "Brownout": battery["brownout_v"]}
+    assert "upper bound" in m["voltage_chart"]["note"]  # the regen peaks are explained under the chart
 
 
 def test_a_broken_metric_does_not_hide_the_others(monkeypatch):
