@@ -78,7 +78,9 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
    - The local demo plans are renamed ("Demo drive", "Long winding drive").
    - Hand out the Data to collect page (`/collect.html`).
 3. **Smaller items:**
-   - Robot drawn on top of BUMPs and the CHARGE STATION during Play.
+   - The Play robot is a 3D box now (frame + bumpers, sizes from Robot settings, 2026-12-10) and
+     field parts in front of it hide it; it still drives at floor height, so it sinks into BUMPs
+     and the CHARGE STATION instead of climbing them.
    - A warning when the same plan is open in two tabs.
    - Optionally move the Kickoff button into the File menu (it's for the kickoff team, not drivers).
    - `docs/ARCHITECTURE.md`.

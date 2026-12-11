@@ -3,6 +3,15 @@
 
 import * as THREE from 'three';
 import { units } from './units.js';
+import { cssColor, onThemeChange } from './theme.js';
+
+const IN = 0.0254;
+// Drawing only (no physics uses these): where the bumpers sit and the frame's floor clearance.
+// ESTIMATE: bumpers 2.5-7.5 in above the floor; check the year's BUMPER ZONE rule at kickoff.
+const BUMPER_BOTTOM = 2.5 * IN;
+const BUMPER_TOP = 7.5 * IN;
+const FLOOR_GAP = 1.0 * IN;
+const ALLIANCE = { red: 0xd94141, blue: 0x3b74d9 }; // as in field_view.js
 
 const SPEEDS = [0.25, 0.5, 1];
 
@@ -22,6 +31,7 @@ export class Playback {
 
     this.group = new THREE.Group();
     this.group.visible = false;
+    this.group.renderOrder = 40; // three.js sorts by a group's order first: after the editor's handles (10-17)
     this.view.overlay.add(this.group);
 
     this.el.play.addEventListener('click', () => (this.playing ? this.pause() : this.play()));
@@ -35,6 +45,7 @@ export class Playback {
     this.el.path.addEventListener('change', () => {
       this.pathIndex = Number(this.el.path.value);
       this.showPath();
+      this.buildRobot(); // bumper color follows where this path starts
       this.seek(0);
     });
     window.addEventListener('keydown', (e) => {
@@ -42,6 +53,7 @@ export class Playback {
         this.playing ? this.pause() : this.play();
       }
     });
+    onThemeChange(() => this.buildRobot()); // the frame uses the highlight color
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -150,21 +162,51 @@ export class Playback {
     this.el.readout.title = this.el.readout.textContent; // the full text if it's cut off
   }
 
+  // The robot as a 3D box sized from Robot settings: the frame (L x W x robot height) in the
+  // highlight color, and the bumpers as a thicker ring around its bottom, in the alliance color of
+  // the side the path starts on. A dark arrow on the roof shows which way it faces.
   buildRobot() {
     for (const child of this.group.children) child.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     this.group.clear();
-    const { length, width } = this.editor.robotSize();
-    const material = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
-    const body = new THREE.Mesh(new THREE.PlaneGeometry(length, width), material(0xf2b632, 0.85));
-    const front = new THREE.Mesh(
+    const r = this.editor.robot ?? { frame_length_in: 27, frame_width_in: 27, bumper_thickness_in: 3.25, robot_height_in: 22 };
+    const frameL = r.frame_length_in * IN;
+    const frameW = r.frame_width_in * IN;
+    const bumper = r.bumper_thickness_in * IN;
+    const height = Math.max(r.robot_height_in * IN, BUMPER_TOP + 0.02);
+    // transparent (opacity 1) + renderOrder 40: drawn after the path overlay, so it covers the path
+    // lines; still depth-tested, so field elements in front of it hide it in 3D.
+    const solid = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.05, transparent: true, opacity: 1 });
+    const box = (l, w, h, x, y, z, material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(l, w, h), material);
+      mesh.position.set(x, y, z + h / 2);
+      mesh.renderOrder = 40;
+      return mesh;
+    };
+    // Frame, from the floor clearance to the robot's height.
+    const frame = box(frameL, frameW, height - FLOOR_GAP, 0, 0, FLOOR_GAP, solid(new THREE.Color(cssColor('--robot') || '#f2b632')));
+    // Bumpers: four bars around the frame (the long sides run the full outer length).
+    const start = this.editor.plan?.paths?.[this.pathIndex]?.waypoints?.[0];
+    const fieldLength = this.view.field?.size?.length ?? 16.5;
+    const color = start && start.x > fieldLength / 2 ? ALLIANCE.red : ALLIANCE.blue;
+    const bumperMaterial = solid(color);
+    const bh = BUMPER_TOP - BUMPER_BOTTOM;
+    const outerL = frameL + 2 * bumper;
+    const bars = [
+      box(outerL, bumper, bh, 0, frameW / 2 + bumper / 2, BUMPER_BOTTOM, bumperMaterial),
+      box(outerL, bumper, bh, 0, -(frameW / 2 + bumper / 2), BUMPER_BOTTOM, bumperMaterial),
+      box(bumper, frameW, bh, frameL / 2 + bumper / 2, 0, BUMPER_BOTTOM, bumperMaterial),
+      box(bumper, frameW, bh, -(frameL / 2 + bumper / 2), 0, BUMPER_BOTTOM, bumperMaterial),
+    ];
+    // Facing arrow on the roof (+x of the robot is its front).
+    const arrow = new THREE.Mesh(
       new THREE.ShapeGeometry(new THREE.Shape([
-        new THREE.Vector2(length * 0.45, 0), new THREE.Vector2(length * 0.1, width * 0.22), new THREE.Vector2(length * 0.1, -width * 0.22),
+        new THREE.Vector2(frameL * 0.42, 0), new THREE.Vector2(frameL * 0.05, frameW * 0.25), new THREE.Vector2(frameL * 0.05, -frameW * 0.25),
       ])),
-      material(0x1a1a1a, 1),
+      new THREE.MeshBasicMaterial({ color: 0x1a1a1a, side: THREE.DoubleSide, transparent: true, opacity: 1 }),
     );
-    body.renderOrder = 30;
-    front.renderOrder = 31;
-    this.group.add(body, front);
+    arrow.renderOrder = 41;
+    arrow.position.z = height + 0.002;
+    this.group.add(frame, ...bars, arrow);
   }
 }
 

@@ -19,6 +19,7 @@
   --glass: rgba(27, 32, 41, 0.92);   /* floating boxes over the field */
   --overlay: rgba(18, 21, 27, 0.8);  /* text strips over the field */
   --frame: var(--border);            /* outlines of windows, toolbars, top bar */
+  --robot: #f2b632;                  /* the Play robot's frame (3D box) */
   --side-width: 380px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
@@ -48,7 +49,8 @@
 }
 :root[data-theme="dark"] { color-scheme: dark; }
 /* 5924 colors: the red of the team logo replaces the gold highlights, in both modes. */
-:root[data-team="on"] { --accent: #c4322b; --on-accent: #ffffff; --accent-text: #ec6b63; --frame: #c4322b; }
+:root[data-team="on"] { --accent: #c4322b; --on-accent: #ffffff; --accent-text: #ec6b63; --frame: #c4322b;
+  --robot: #d9837c; /* a softer red: a big shaded box in full team red is too much */ }
 :root[data-team="on"][data-theme="light"] { --accent-text: #c4322b; }
 
 * { box-sizing: border-box; }
