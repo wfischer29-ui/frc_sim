@@ -284,3 +284,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .button-link:hover { border-color: var(--accent); }
 .button-link { white-space: nowrap; }
+
+/* Hover description under a toolbar button (web/js/tooltip.js). */
+.tooltip {
+  position: fixed; z-index: 50; max-width: 280px; padding: 7px 10px; border-radius: 8px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--frame);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); font-size: 12px; line-height: 1.4; pointer-events: none;
+}
+.tooltip-name { font-weight: 600; margin-bottom: 2px; display: flex; gap: 6px; align-items: center; }
+.tooltip kbd {
+  font: 600 10px/1 -apple-system, BlinkMacSystemFont, sans-serif; padding: 2px 5px; border-radius: 4px;
+  background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+}
+

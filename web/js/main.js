@@ -10,6 +10,7 @@ import { RobotSettings } from './robot_settings.js';
 import { renderLimits, renderLimitsError } from './robot_limits_view.js';
 import { onUnitsChange, setUnitSystem, unitSystem, units } from './units.js';
 import { onThemeChange, setTheme, theme } from './theme.js';
+import { setupTooltips } from './tooltip.js';
 
 const statusEl = document.getElementById('field-status');
 const coordsEl = document.getElementById('field-coords');
@@ -88,6 +89,7 @@ function setupToolbar() {
     for (const b of toolButtons) b.classList.toggle('active', b.dataset.tool === tool);
   };
   for (const b of toolButtons) b.addEventListener('click', () => choose(b.dataset.tool));
+  setupTooltips(document.querySelectorAll('.toolbar button'));
   const grayButton = document.getElementById('gray-toggle');
   const toggleGray = () => {
     const on = !grayButton.classList.contains('on');
