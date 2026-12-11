@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>5924 Simulator</title>
   <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme_boot.js"></script>
   <!-- three.js is stored in web/vendor so the simulator works with no internet. -->
   <script type="importmap">
     {
@@ -22,13 +23,7 @@
       <span class="tool-name">Drive Simulator</span>
     </div>
     <div class="topbar-controls">
-      <a class="button-link" href="/kickoff.html" title="Kickoff day checklist: a new game's field in about an hour">Kickoff</a>
-      <a class="button-link" href="/collect.html" title="Measurements from our robot that replace the simulator's estimates (battery readings, BLine times, robot logs)">Data to collect</a>
       <div class="plan-bar">
-        <label class="season">
-          Plan
-          <select id="plan-select" aria-label="Plan"><option>Loading…</option></select>
-        </label>
         <span id="save-state" class="save-state"></span>
         <details class="menu">
           <summary title="New, rename, export, import or delete plans">File ▾</summary>
@@ -54,6 +49,29 @@
         <button id="view-2d" class="active" aria-pressed="true">2D</button>
         <button id="view-3d" aria-pressed="false">3D</button>
       </div>
+      <details class="menu settings-menu">
+        <summary title="Settings: plan, colors, Kickoff and Data to collect" aria-label="Settings">⚙</summary>
+        <div class="menu-items">
+          <label class="menu-field">
+            Plan
+            <select id="plan-select" aria-label="Plan"><option>Loading…</option></select>
+          </label>
+          <div class="menu-field">
+            Colors
+            <div class="segmented" role="group" aria-label="Color mode">
+              <button id="theme-dark" aria-pressed="true">Dark</button>
+              <button id="theme-light" aria-pressed="false">Light</button>
+            </div>
+          </div>
+          <label class="menu-field switch" title="Team red from the 5924 logo instead of gold highlights">
+            5924 colors
+            <input id="theme-team" type="checkbox" role="switch">
+          </label>
+          <hr>
+          <a class="menu-link" href="/kickoff.html" title="Kickoff day checklist: a new game's field in about an hour">Kickoff checklist</a>
+          <a class="menu-link" href="/collect.html" title="Measurements from our robot that replace the simulator's estimates (battery readings, BLine times, robot logs)">Data to collect</a>
+        </div>
+      </details>
     </div>
   </header>
 

@@ -37,6 +37,13 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 - **Tests:** `.venv/bin/python -m pytest` (117 passing on 2026-12-10), including a browser test of
   the drawing tools.
 
+- **Colors and the ⚙ menu (2026-12-10):** Dark / Light mode and a 5924 colors switch (team red
+  #C4322B instead of gold), in the ⚙ menu with the Plan picker, Kickoff and Data to collect.
+  Robot settings has a visible Reset button at its bottom.
+- **Next: loops that continue** (e.g. 2 laps, then drive to climb). Architect-approved design:
+  `cycle: {repeat, loop_points}`, plan format_version 2, 8-step build order (ask Claude for the
+  architect's review if the session was lost: the main points are in this file's history).
+
 ## Phase status (PLAN.md)
 
 | Phase | Status |

@@ -5,6 +5,7 @@
 // through a flat (orthographic) camera, so anything drawn lines up in both views.
 
 import * as THREE from 'three';
+import { cssColor } from './theme.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const ALLIANCE_COLORS = { red: 0xd94141, blue: 0x3b74d9 };
@@ -41,7 +42,7 @@ export class FieldView {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x12151b);
+    this.scene.background = new THREE.Color(cssColor('--bg') || '#12151b');
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(4, -6, 10);
@@ -318,6 +319,11 @@ export class FieldView {
     );
     this.perspCamera.lookAt(target);
     this.controls3d.target.copy(target);
+  }
+
+  // Called when the color mode changes: the space around the field follows the page background.
+  applyTheme() {
+    this.scene.background = new THREE.Color(cssColor('--bg') || '#12151b');
   }
 
   setActiveControls() {

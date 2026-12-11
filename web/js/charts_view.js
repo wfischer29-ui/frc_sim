@@ -3,12 +3,13 @@
 // The gold marker follows the Play bar; click or drag on a chart to move the robot there.
 
 import { units } from './units.js';
+import { cssColor } from './theme.js';
 
 const HEIGHT = 130; // css px per chart
 const PAD = { left: 38, right: 10, top: 8, bottom: 20 };
 const COLORS = { speed_chart: '#4fa3ff', voltage_chart: '#3ecf8e' };
-const LINE_COLORS = { bad: '#ff4d4d', warn: '#f2b632' };
-const MARKER = '#f2b632';
+// Reference lines and the Play marker follow the color mode (CSS variables, read at draw time).
+const LINE_VARS = { bad: '--bad', warn: '--warn' };
 
 export class ChartsView {
   // el: container. onSeek(t): called when the user clicks or drags on a chart (time in s).
@@ -120,7 +121,8 @@ export class ChartsView {
     // Grid and axis labels.
     ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.lineWidth = 1;
-    ctx.fillStyle = '#9aa4b2';
+    const muted = cssColor('--muted') || '#9aa4b2';
+    ctx.fillStyle = muted;
     ctx.strokeStyle = 'rgba(154, 164, 178, 0.15)';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -142,7 +144,7 @@ export class ChartsView {
     ctx.setLineDash([4, 3]);
     ctx.textAlign = 'right';
     for (const r of refs) {
-      const color = LINE_COLORS[r.level] ?? '#9aa4b2';
+      const color = LINE_VARS[r.level] ? cssColor(LINE_VARS[r.level]) : muted;
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
       line(ctx, PAD.left, sy(r.y), width - PAD.right, sy(r.y));
@@ -152,7 +154,7 @@ export class ChartsView {
     ctx.setLineDash([]);
 
     // The data line.
-    ctx.strokeStyle = COLORS[metric.id] ?? '#e6e9ef';
+    ctx.strokeStyle = COLORS[metric.id] ?? cssColor('--text');
     ctx.lineWidth = 1.75;
     ctx.beginPath();
     pts.forEach(([x, y], i) => (i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))));
@@ -161,10 +163,11 @@ export class ChartsView {
     // Marker at the Play bar's time.
     const t = Math.max(0, Math.min(this.time, xMax));
     const y = valueAt(pts, t);
-    ctx.strokeStyle = MARKER;
+    const marker = cssColor('--accent') || '#f2b632';
+    ctx.strokeStyle = marker;
     ctx.lineWidth = 1;
     line(ctx, sx(t), PAD.top, sx(t), PAD.top + plotH);
-    ctx.fillStyle = MARKER;
+    ctx.fillStyle = marker;
     ctx.beginPath();
     ctx.arc(sx(t), sy(y), 3.5, 0, Math.PI * 2);
     ctx.fill();

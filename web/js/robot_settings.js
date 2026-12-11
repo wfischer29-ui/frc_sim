@@ -34,6 +34,7 @@ export class RobotSettings {
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(this.changed));
     if (rerender) this.render();
+    else this.updateResetButton();
     this.onChange({ ...this.settings });
   }
 
@@ -156,13 +157,22 @@ export class RobotSettings {
       'ESTIMATE. Everything except the drive motors: electronics, steering, a spinning shooter.');
     adv('Brownout voltage (V)', 'brownout_v', plain('brownout_v', 0.05),
       'roboRIO 2 default 6.75 V. Check the 2027 control system at kickoff.');
-    const resetButton = Object.assign(document.createElement('button'), { textContent: 'Reset all to defaults' });
-    resetButton.className = 'reset';
-    resetButton.addEventListener('click', () => {
+    this.container.append(advanced);
+
+    // Always visible (not inside Advanced): says how many settings differ from the defaults.
+    this.resetButton = Object.assign(document.createElement('button'), { className: 'reset' });
+    this.resetButton.addEventListener('click', () => {
       if (window.confirm('Reset every robot setting to the defaults? Values you measured (battery, current limits...) will be lost.')) this.reset();
     });
-    advanced.append(resetButton);
-    this.container.append(advanced);
+    this.container.append(this.resetButton);
+    this.updateResetButton();
+  }
+
+  updateResetButton() {
+    const n = Object.keys(this.changed).length;
+    this.resetButton.textContent = n ? `Reset robot settings to defaults (${n} changed)` : 'Robot settings are the defaults';
+    this.resetButton.disabled = !n;
+    this.resetButton.title = n ? `Changed: ${Object.keys(this.changed).join(', ')}` : '';
   }
 
   row(label, control, badge = null, hint = null, parent = this.container) {

@@ -77,7 +77,12 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   user changed (`5924sim.robot.v2`), so changed defaults still reach everyone.
 - `web/js/units.js`: Imperial/Metric toggle is display-only. Settings stay in inches/pounds
   (what the API takes) and results come back in SI; convert only in the UI.
-- Link options: `?view=3d`, `?look=x,y,distance[,azimuth,tilt]`, `?units=metric`, `?gray=1`, `?season=2023`, `?plan=NAME`.
+- Link options: `?view=3d`, `?look=x,y,distance[,azimuth,tilt]`, `?units=metric`, `?gray=1`, `?season=2023`, `?plan=NAME`, `?theme=light`, `?team=1`.
+- Colors: every color is a CSS variable in `web/css/app.css` (dark default, `[data-theme="light"]`,
+  `[data-team="on"]` = 5924 red #C4322B highlights and `--frame` outlines). `web/js/theme_boot.js` (plain script in `<head>`)
+  applies the saved choice before the page draws; `web/js/theme.js` changes it (⚙ menu) and gives
+  canvas/three.js code `cssColor()`. Never hard-code a UI color: add a variable for both modes.
+  The ⚙ menu (top bar) also holds the Plan picker, Kickoff and Data to collect.
 - Drawing (Phase 4): `web/js/plan_editor.js` holds the plan, tools, undo/redo and auto-save
   (PUT `/api/plans/{name}` → gitignored `plans/`). It draws its own shapes on
   `FieldView.overlay` for instant dragging; the server is the source of truth for samples,

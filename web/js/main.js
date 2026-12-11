@@ -9,6 +9,7 @@ import { ChartsView } from './charts_view.js';
 import { RobotSettings } from './robot_settings.js';
 import { renderLimits, renderLimitsError } from './robot_limits_view.js';
 import { onUnitsChange, setUnitSystem, unitSystem, units } from './units.js';
+import { onThemeChange, setTheme, theme } from './theme.js';
 
 const statusEl = document.getElementById('field-status');
 const coordsEl = document.getElementById('field-coords');
@@ -228,6 +229,33 @@ async function startRobotSettings() {
   }
 }
 
+// The ⚙ menu: Dark / Light and the 5924 colors toggle. Charts and the 3D scene read the
+// colors when they draw, so they are redrawn on a change.
+function setupThemeMenu() {
+  const buttons = { dark: document.getElementById('theme-dark'), light: document.getElementById('theme-light') };
+  const team = document.getElementById('theme-team');
+  const show = ({ mode, team: on }) => {
+    for (const [key, button] of Object.entries(buttons)) {
+      button.classList.toggle('active', key === mode);
+      button.setAttribute('aria-pressed', String(key === mode));
+    }
+    team.checked = on;
+  };
+  for (const [key, button] of Object.entries(buttons)) button.addEventListener('click', () => setTheme({ mode: key }));
+  team.addEventListener('change', () => setTheme({ team: team.checked }));
+  onThemeChange((next) => {
+    show(next);
+    fieldView.applyTheme();
+    charts.draw();
+  });
+  show(theme());
+  fieldView.applyTheme(); // a ?theme= link may have changed it after the field was built
+  // Menus close when you click anywhere else.
+  document.addEventListener('pointerdown', (e) => {
+    for (const menu of document.querySelectorAll('details.menu[open]')) if (!menu.contains(e.target)) menu.open = false;
+  });
+}
+
 function setupUnitsToggle() {
   const buttons = { imperial: document.getElementById('units-imperial'), metric: document.getElementById('units-metric') };
   const show = (name) => {
@@ -249,6 +277,10 @@ function setupUnitsToggle() {
 async function start() {
   const unitsParam = new URLSearchParams(location.search).get('units');
   if (unitsParam) setUnitSystem(unitsParam); // ?units=metric or ?units=imperial
+  const themeParam = new URLSearchParams(location.search).get('theme');
+  if (themeParam === 'light' || themeParam === 'dark') setTheme({ mode: themeParam }); // ?theme=light
+  if (new URLSearchParams(location.search).has('team')) setTheme({ team: true }); // ?team=1
+  setupThemeMenu();
   setupUnitsToggle();
   setupToolbar();
   startRobotSettings();
