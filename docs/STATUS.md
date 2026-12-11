@@ -40,9 +40,11 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 - **Colors and the ⚙ menu (2026-12-10):** Dark / Light mode and a 5924 colors switch (team red
   #C4322B instead of gold), in the ⚙ menu with the Plan picker, Kickoff and Data to collect.
   Robot settings has a visible Reset button at its bottom.
-- **Next: loops that continue** (e.g. 2 laps, then drive to climb). Architect-approved design:
-  `cycle: {repeat, loop_points}`, plan format_version 2, 8-step build order (ask Claude for the
-  architect's review if the session was lost: the main points are in this file's history).
+- **Loops that continue (2026-12-10):** after a loop's laps the robot can drive on (e.g. 2 cycles,
+  then go climb): click the loop's gold ring with Point to point or Curved. Plan format_version 2
+  (`cycle.loop_points`); old plans upgrade on load. Designed with the architect; tested in Python
+  (laps + exit add up to the hand-checked legs) and in the browser test (drawing, deleting, opening).
+  Units moved into the ⚙ menu too.
 
 ## Phase status (PLAN.md)
 

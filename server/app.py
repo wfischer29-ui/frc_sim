@@ -16,7 +16,7 @@ from sim.drivetrain import check_rules, compute_limits, resolve_robot
 from sim.geometry import find_collisions, gray_areas
 from sim.metrics import compute_metrics, context_for
 from sim.parts import load_parts, load_robot_limits
-from sim.path import expand_cycle, sample_path, validate_plan
+from sim.path import PLAN_FORMAT, expand_cycle, loop_points, sample_path, validate_plan
 from sim.profile import simulate_path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -139,35 +139,51 @@ def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
         corner_cut = load_parts()["defaults"]["motion"]["corner_cut_m"]
         path = body["path"]
         if path.get("cycle"):
-            problems = validate_plan({"format_version": 1, "name": "x", "paths": [path]})
+            problems = validate_plan({"format_version": PLAN_FORMAT, "name": "x", "paths": [path]})
             if problems:
                 raise HTTPException(status_code=400, detail="; ".join(problems))
-        sampled = sample_path(expand_cycle(path), corner_cut=corner_cut)
+        driven = expand_cycle(path)  # a loop's laps (and its exit) as one ordinary path
+        sampled = sample_path(driven, corner_cut=corner_cut)
     except (KeyError, TypeError, IndexError) as err:
         raise HTTPException(status_code=400, detail=f"Bad path: {err}") from err
-    laps_per = len(path["segments"]) if path.get("cycle") else None
-    if laps_per:
+    segment_lap = driven.get("segment_lap")
+    if segment_lap:
         for sample in sampled["samples"]:
-            sample["lap"] = sample["segment"] // laps_per
-    # Every lap drives the same ground, so collisions are checked on the first two laps only
-    # (the second covers the corner where one lap rolls into the next).
-    checked = [s for s in sampled["samples"] if s.get("lap", 0) < 2]
+            sample["lap"] = segment_lap[sample["segment"]]  # 0..N-1, or N after the loop (the exit)
+    # Every lap drives the same ground, so collisions are checked on laps 1, 2 and the last one
+    # (lap 2 covers the corner from one lap into the next, the last one the corner into the exit)
+    # and on the exit.
+    repeat = path["cycle"]["repeat"] if segment_lap else 0
+    checked = [s for s in sampled["samples"] if s.get("lap", 0) < 2 or s.get("lap", 0) >= repeat - 1]
     sampled["collisions"] = find_collisions(field, robot, checked)
     try:
-        sampled["motion"] = simulate_path(sampled, expand_cycle(path), body.get("robot") or {}, field, body.get("zones") or [])
+        sampled["motion"] = simulate_path(sampled, driven, body.get("robot") or {}, field, body.get("zones") or [])
     except (ValueError, KeyError, TypeError) as err:
         raise HTTPException(status_code=400, detail=f"Can't simulate this path: {err}") from err
-    if laps_per:
-        laps = []
-        for lap in range(path["cycle"]["repeat"]):
-            times = [s["t"] for s in sampled["samples"] if s["lap"] == lap]
-            start = laps[-1]["t_end"] if laps else 0.0
-            laps.append({"lap": lap + 1, "t_start": start, "t_end": times[-1], "time_s": times[-1] - start})
-        sampled["cycle"] = {"repeat": path["cycle"]["repeat"], "segments_per_lap": laps_per, "laps": laps}
+    if segment_lap:
+        sampled["cycle"] = cycle_summary(sampled, path)
     # Metrics (sim/metrics/, one file each): numbers, warnings and chart definitions for this path.
     sampled["metrics"] = compute_metrics(
-        context_for(sampled, expand_cycle(path), body.get("robot") or {}, field, body.get("zones") or []))
+        context_for(sampled, driven, body.get("robot") or {}, field, body.get("zones") or []))
     return sampled
+
+
+def cycle_summary(sampled: dict, path: dict) -> dict:
+    """Lap times of a loop, and the time and length of the drive after it (exit; None if none)."""
+    repeat, m = path["cycle"]["repeat"], loop_points(path)
+    samples = sampled["samples"]
+    laps, start = [], 0.0
+    for lap in range(repeat):
+        end = max(s["t"] for s in samples if s["lap"] == lap)
+        laps.append({"lap": lap + 1, "t_start": start, "t_end": end, "time_s": end - start})
+        start = end
+    exit_ = None
+    if m < len(path["waypoints"]):
+        end = samples[-1]["t"]
+        exit_ = {"t_start": start, "t_end": end, "time_s": end - start,
+                 "length_m": sampled["length_m"] - sampled["waypoint_s"][repeat * m]}
+    return {"repeat": repeat, "loop_points": m, "segments_per_lap": m, "laps": laps,
+            "lap_length_m": sampled["waypoint_s"][m], "exit": exit_}
 
 
 @app.post("/api/gray-areas")

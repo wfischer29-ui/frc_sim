@@ -217,8 +217,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .play-bar.empty { opacity: 0.55; }
 .play-bar #play-button { min-width: 84px; border-radius: 999px; }
 .play-bar input[type=range] { width: 260px; accent-color: var(--accent); }
-.play-time { font-variant-numeric: tabular-nums; min-width: 96px; }
-.play-readout { color: var(--muted); min-width: 170px; }
+/* Fixed widths: the text changes every frame while playing, and a bar that grew, shrank or wrapped
+   would resize the field under it (a resized canvas is blank for a frame: flicker). */
+.play-time { font-variant-numeric: tabular-nums; width: 100px; white-space: nowrap; }
+.play-readout {
+  color: var(--muted); width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
 .field-coords {
   position: absolute; right: 8px; bottom: 8px; z-index: 1; padding: 3px 8px; border-radius: 4px; font-size: 11px;
   color: var(--muted); background: var(--overlay); pointer-events: none;

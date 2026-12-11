@@ -33,9 +33,10 @@ export const TOOLS = {
   zone: 'Zone: click the corners of a defense zone. Click the first corner or press Enter to close it.',
   orientation: 'Orientation: move along a path to see the robot there. Click-drag on the path to set which way it faces (Shift snaps to 15°).',
   speed: 'Speed: click a segment to switch its speed mode: Slow → Normal → Max.',
-  cycle: 'Cycle: click a path to close it into a loop and set how many laps. Click a loop again to change the laps (0 opens it).',
+  cycle: 'Cycle: click a path to close it into a loop and set how many laps. Click a loop again to change the laps (0 opens it). To drive on after the laps, click the gold ring with Point to point or Curved.',
 };
 const MAX_LAPS = 20; // sim/path.py MAX_LAPS
+const PLAN_FORMAT = 2; // sim/path.py PLAN_FORMAT
 const DEFAULT_LAPS = 3;
 
 let nextId = 1;
@@ -105,7 +106,7 @@ export class PlanEditor {
   }
 
   setPlan(plan) {
-    this.plan = { paths: [], zones: [], ...plan };
+    this.plan = upgradePlan({ paths: [], zones: [], ...plan });
     // A path left with one point (drawing never finished) isn't a path.
     this.plan.paths = this.plan.paths.filter((p) => p.waypoints.length >= 2);
     localStorage.setItem(LAST_PLAN_KEY, plan.name);
@@ -123,7 +124,7 @@ export class PlanEditor {
   }
 
   emptyPlan(name) {
-    return { format_version: 1, name, season: this.getSeason(), paths: [], zones: [] };
+    return { format_version: PLAN_FORMAT, name, season: this.getSeason(), paths: [], zones: [] };
   }
 
   async create(name) {
@@ -427,28 +428,33 @@ export class PlanEditor {
     const type = this.tool === 'curve' ? 'curve' : 'straight';
     if (this.drawing?.kind === 'path') {
       const path = this.plan.paths[this.drawing.path];
-      const last = path.waypoints.at(-1);
+      const last = tail(path);
       if (Math.hypot(q.x - last.x, q.y - last.y) < this.tolerance()) {
         this.finishDrawing();
         return;
       }
       this.commit(() => {
+        if (path.cycle) path.cycle.loop_points = loopPoints(path); // written out before the exit grows
         path.segments.push(makeSegment(type, last, q));
         path.waypoints.push(makeWaypoint(q, true));
-        last.stop = path.waypoints.length === 2 ? last.stop : false; // new middle points roll through by default
+        // New middle points roll through by default (a path's first point and a loop's start keep theirs).
+        if (last !== path.waypoints[0]) last.stop = false;
       });
       this.drag = { kind: 'waypoint', path: this.drawing.path, index: path.waypoints.length - 1, start: p, moved: false };
       return;
     }
-    // Continue an existing path from its last point, or start a new one.
-    if (hit?.kind === 'waypoint' && hit.index === this.plan.paths[hit.path].waypoints.length - 1) {
-      if (this.plan.paths[hit.path].cycle) {
-        this.onStatus('This path is a loop. To add more points, open it first (Cycle tool, then 0 laps).');
-        return;
-      }
+    // Continue an existing path from its end (a loop: from its start, the gold ring), or start a new one.
+    const hitPath = hit?.kind === 'waypoint' ? this.plan.paths[hit.path] : null;
+    if (hitPath && hitPath.waypoints[hit.index] === tail(hitPath)) {
       this.drawing = { kind: 'path', path: hit.path };
-      this.onStatus('Continuing this path. Click to add points; Enter to finish.');
+      this.onStatus(hitPath.cycle
+        ? `Driving on after the ${hitPath.cycle.repeat} lap${hitPath.cycle.repeat > 1 ? 's' : ''}: click to add points; Enter to finish.`
+        : 'Continuing this path. Click to add points; Enter to finish.');
       this.redraw();
+      return;
+    }
+    if (hitPath?.cycle && hit.index === loopPoints(hitPath) - 1) {
+      this.onStatus('To drive on after the laps, click the loop\'s start point (the gold ring).');
       return;
     }
     this.commit(() => {
@@ -512,7 +518,7 @@ export class PlanEditor {
     }
     this.commit(() => {
       if (!current) closeLoop(path, tol * 3);
-      path.cycle = { repeat: laps };
+      path.cycle = current ? { ...path.cycle, repeat: laps } : { repeat: laps, loop_points: path.waypoints.length };
     });
     this.onStatus(`Path ${pi + 1}: a loop driven ${laps} time${laps > 1 ? 's' : ''}. Lap times are in Charts & data; Play shows every lap.`);
   }
@@ -527,7 +533,8 @@ export class PlanEditor {
       const w = path.waypoints[hit.index];
       w.stop = !w.stop;
       if (path.cycle && hit.index === 0) {
-        this.onStatus(w.stop ? 'Stop: the robot stops here at the end of every lap.' : 'Reach: the robot rolls through the start point from one lap into the next (it still starts and ends at rest).');
+        const after = hasExit(path) ? ' and before driving on' : '';
+        this.onStatus(w.stop ? `Stop: the robot stops here at the end of every lap${after}.` : `Reach: the robot rolls through the start point from one lap into the next${after} (it still starts at rest).`);
         return;
       }
       this.onStatus(w.stop ? 'Stop: the robot comes to rest here, then accelerates to the next point.' : 'Reach: the robot rolls through this point, carrying its speed.');
@@ -583,6 +590,8 @@ export class PlanEditor {
 
   waypointPosition(key) {
     const path = this.plan.paths[key.path];
+    const m = loopPoints(path);
+    if (m && key.index >= m) return { segment: key.index, u: 1 }; // an exit point ends its segment
     const segment = Math.min(key.index, path.segments.length - 1);
     return { segment, u: key.index > segment ? 1 : 0 };
   }
@@ -594,9 +603,10 @@ export class PlanEditor {
   }
 
   // Heading at a spot on a path, from the server's samples (falls back to 0 until they arrive).
-  headingAt({ path, segment, u }) {
+  headingAt({ path, segment: drawn, u }) {
     const a = this.analysis[path];
     if (!a?.samples?.length) return 0;
+    const segment = servedSegment(this.plan.paths[path], drawn);
     const start = a.segment_start_s[segment] ?? 0;
     const end = a.waypoint_s[segment + 1] ?? start;
     const s = start + u * (end - start);
@@ -605,9 +615,10 @@ export class PlanEditor {
     return best.heading_deg;
   }
 
-  alongDistance({ path, segment, u }) {
+  alongDistance({ path, segment: drawn, u }) {
     const a = this.analysis[path];
     if (!a) return 0;
+    const segment = servedSegment(this.plan.paths[path], drawn);
     const start = a.segment_start_s[segment] ?? 0;
     return start + u * ((a.waypoint_s[segment + 1] ?? start) - start);
   }
@@ -733,7 +744,7 @@ export class PlanEditor {
     let best = null;
     this.plan.paths.forEach((path, pi) => {
       path.segments.forEach((seg, si) => {
-        const pts = segmentPolyline(path.waypoints[si], segmentEnd(path, si), seg);
+        const pts = segmentPolyline(segmentStart(path, si), segmentEnd(path, si), seg);
         const lengths = cumulative(pts);
         const total = lengths.at(-1) || 1;
         for (let k = 0; k < pts.length - 1; k++) {
@@ -898,10 +909,11 @@ export class PlanEditor {
       // while dragging, draw the quick local shape so it follows the mouse instantly.
       const served = !this.drag && this.analysis[pi]?.samples;
       path.segments.forEach((seg, si) => {
-        let pts = segmentPolyline(path.waypoints[si], segmentEnd(path, si), seg);
+        let pts = segmentPolyline(segmentStart(path, si), segmentEnd(path, si), seg);
         if (served) {
-          const own = served.filter((p) => p.segment === si).map((p) => [p.x, p.y]);
-          const next = served.find((p) => p.segment === si + 1);
+          const sj = servedSegment(path, si); // a loop's segments: lap 1; exit segments: after the last lap
+          const own = served.filter((p) => p.segment === sj).map((p) => [p.x, p.y]);
+          const next = served.find((p) => p.segment === sj + 1);
           if (next) own.push([next.x, next.y]);
           if (own.length >= 2) pts = own;
         }
@@ -912,7 +924,7 @@ export class PlanEditor {
         this.add(new THREE.Mesh(ribbon(pts, lineWidth * mode.width), flatMaterial(mode.color, 0.95)), LAYER.path);
         if (seg.type === 'curve' && seg.control && ['select', 'curve'].includes(this.tool)) {
           const [cx, cy] = seg.control;
-          const a = path.waypoints[si];
+          const a = segmentStart(path, si);
           const b = segmentEnd(path, si);
           this.add(outline([[a.x, a.y], [cx, cy], [b.x, b.y]], 0x9aa4b2, false), LAYER.handle);
           this.add(diamond(cx, cy, handle, this.isSelected('control', pi, si) ? 0xf2b632 : 0xe6e9ef), LAYER.handle);
@@ -971,7 +983,8 @@ export class PlanEditor {
     // Rubber band while drawing.
     const p = this.hoverPoint;
     if (this.drawing?.kind === 'path' && p) {
-      const last = this.plan.paths[this.drawing.path]?.waypoints.at(-1);
+      const drawn = this.plan.paths[this.drawing.path];
+      const last = drawn && tail(drawn);
       if (last) this.add(outline([[last.x, last.y], [p.x, p.y]], 0xe6e9ef, false, 0.6), LAYER.handle);
     }
     if (this.drawing?.kind === 'zone') {
@@ -1032,14 +1045,61 @@ function makeSegment(type, a, b) {
   return { type, speed_mode: DEFAULT_SPEED, control: [mx - ((b.y - a.y) / len) * bend, my + ((b.x - a.x) / len) * bend] };
 }
 
-// Where segment si ends: the next point, or for the closing segment of a loop the first point.
-function segmentEnd(path, si) {
-  return path.waypoints[si + 1] ?? path.waypoints[0];
+// ---------- Loops (cycle paths): the one place that knows which points a segment joins ----------
+// Plan format (sim/path.py docstring, segment_ends): waypoints 0..m-1 are the loop, segment m-1
+// runs back to waypoint 0; waypoints m.. are the exit, driven once after the last lap: segment m
+// runs from waypoint 0 to waypoint m, each later segment j from waypoint j-1 to waypoint j.
+
+// A version 1 plan (loops had no loop_points: the whole path was the loop) as version 2.
+function upgradePlan(plan) {
+  for (const path of plan.paths ?? []) {
+    if (path.cycle && path.cycle.loop_points == null) path.cycle.loop_points = path.waypoints.length;
+  }
+  return { ...plan, format_version: PLAN_FORMAT };
 }
 
-// The first point starts at rest; the last point of an open path ends at rest.
+// How many points form the loop (0 for an ordinary path).
+function loopPoints(path) {
+  return path.cycle ? (path.cycle.loop_points ?? path.waypoints.length) : 0;
+}
+
+function hasExit(path) {
+  const m = loopPoints(path);
+  return m > 0 && m < path.waypoints.length;
+}
+
+// Indexes of the waypoints where segment si starts and ends.
+function segmentEnds(path, si) {
+  const m = loopPoints(path);
+  if (!m || si < m - 1) return [si, si + 1];
+  if (si === m - 1) return [si, 0];
+  return [si === m ? 0 : si - 1, si];
+}
+
+function segmentStart(path, si) {
+  return path.waypoints[segmentEnds(path, si)[0]];
+}
+
+function segmentEnd(path, si) {
+  return path.waypoints[segmentEnds(path, si)[1]];
+}
+
+// The point drawing continues from: the end of the path, or for a loop without an exit its start.
+function tail(path) {
+  return path.cycle && !hasExit(path) ? path.waypoints[0] : path.waypoints.at(-1);
+}
+
+// The server unrolls loops (sim/path.expand_cycle): drawn segment si is served segment si (lap 1)
+// in the loop, and laps x m + (si - m) in the exit.
+function servedSegment(path, si) {
+  const m = loopPoints(path);
+  return !m || si < m ? si : path.cycle.repeat * m + si - m;
+}
+
+// The first point starts at rest; the path's last point ends at rest (for a loop without an
+// exit that is its first point again).
 function alwaysStops(path, i) {
-  return i === 0 || (!path.cycle && i === path.waypoints.length - 1);
+  return i === 0 || (i === path.waypoints.length - 1 && (!path.cycle || hasExit(path)));
 }
 
 // Close a path: if it already ends (nearly) where it started, that last point becomes the
@@ -1056,6 +1116,15 @@ function closeLoop(path, snap) {
 }
 
 function openLoop(path) {
+  const m = loopPoints(path);
+  if (hasExit(path)) {
+    // Keep everything: the loop is driven once, back to a copy of its start, then the exit.
+    // No segment moves (segment m - 1 now ends at the copy, segment m starts there).
+    const start = path.waypoints[0];
+    path.waypoints.splice(m, 0, { ...start, id: newId('w'), heading_deg: start.heading_deg });
+    delete path.cycle;
+    return;
+  }
   const closing = path.segments.length - 1;
   path.segments.pop();
   path.heading_points = (path.heading_points ?? []).filter((h) => h.segment !== closing);
@@ -1071,14 +1140,7 @@ function removeWaypoint(plan, pi, index) {
     return;
   }
   if (path.cycle) {
-    // In a loop every point has a segment on each side: join them (keep the one before it).
-    const before = (index - 1 + n) % n;
-    path.heading_points = (path.heading_points ?? [])
-      .filter((h) => h.segment !== index && h.segment !== before)
-      .map((h) => (h.segment > index ? { ...h, segment: h.segment - 1 } : h));
-    path.waypoints.splice(index, 1);
-    path.segments.splice(index, 1);
-    if (index === 0) path.waypoints[0].stop = true; // the closing segment now ends at the new start
+    removeLoopWaypoint(path, index);
     return;
   }
   // Removing a middle point joins its two segments into one (the earlier one is kept);
@@ -1092,6 +1154,44 @@ function removeWaypoint(plan, pi, index) {
   path.waypoints.splice(index, 1);
   path.segments.splice(dropSeg, 1);
   if (index === 0) path.waypoints[0].stop = true;
+}
+
+// Removing a point from a loop path (see the loop helpers above for the format).
+function removeLoopWaypoint(path, index) {
+  const n = path.waypoints.length;
+  const m = loopPoints(path);
+  const heads = path.heading_points ?? [];
+  if (index >= m) {
+    // An exit point. The last one drops the segment to it; a middle one joins its two segments
+    // (the first is kept and now ends at the next point).
+    const drop = index === n - 1 ? [index] : [index, index + 1];
+    path.heading_points = heads.filter((h) => !drop.includes(h.segment))
+      .map((h) => (h.segment > drop.at(-1) ? { ...h, segment: h.segment - 1 } : h));
+    path.waypoints.splice(index, 1);
+    path.segments.splice(drop.at(-1), 1);
+    return;
+  }
+  if (m <= 2) {
+    // Only one loop point would be left: no loop any more. The rest (the exit) is an ordinary
+    // path from the point that's left.
+    const keep = path.waypoints[index === 0 ? 1 : 0];
+    path.heading_points = heads.filter((h) => h.segment >= m).map((h) => ({ ...h, segment: h.segment - m }));
+    path.waypoints = [keep, ...path.waypoints.slice(m)];
+    path.segments = path.segments.slice(m);
+    path.waypoints[0].stop = true;
+    delete path.cycle;
+    return;
+  }
+  // A loop point: join the segments on each side of it (the one before it is kept). Removing the
+  // start also reshapes the first exit segment, so its heading points go too.
+  const before = (index - 1 + m) % m;
+  const reshaped = index === 0 && m < n ? m : -1;
+  path.heading_points = heads.filter((h) => h.segment !== index && h.segment !== before && h.segment !== reshaped)
+    .map((h) => (h.segment > index ? { ...h, segment: h.segment - 1 } : h));
+  path.waypoints.splice(index, 1);
+  path.segments.splice(index, 1);
+  path.cycle.loop_points = m - 1;
+  if (index === 0) path.waypoints[0].stop = true; // the new start begins at rest
 }
 
 // Points along one segment (a quadratic Bezier for curves, as in sim/path.py).
@@ -1117,7 +1217,7 @@ function cumulative(pts) {
 
 // The point a fraction u of the way along a segment, by length.
 function pointAt(path, segment, u) {
-  const pts = segmentPolyline(path.waypoints[segment], segmentEnd(path, segment), path.segments[segment]);
+  const pts = segmentPolyline(segmentStart(path, segment), segmentEnd(path, segment), path.segments[segment]);
   const lengths = cumulative(pts);
   const target = u * lengths.at(-1);
   for (let i = 1; i < pts.length; i++) {

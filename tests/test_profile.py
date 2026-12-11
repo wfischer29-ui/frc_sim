@@ -359,3 +359,58 @@ def test_straight_between_two_rounded_corners_is_straight():
     assert middle and all(s["k"] == 0 for s in middle)
     assert max(s["k"] for s in samples) == pytest.approx(1 / CORNER_CUT)  # the corners are still arcs
     assert max(s["v"] for s in middle) > 3.5  # the robot speeds up on the straight
+
+
+# ---------- Loops that continue: N laps, then the exit (plan format 2) ----------
+
+def test_cycle_with_exit_is_its_legs_added_up():
+    # Out 5 m and back, Stop at both ends, 2 laps, then 3 m up to (1, 4) and stop:
+    # four 5 m stop-to-stop drives (1.726 s each, test_five_meter_stop_to_stop_by_hand)
+    # plus one 3 m stop-to-stop drive. The robot is at rest at every Stop, so the legs add up.
+    from sim.path import expand_cycle, validate_plan
+
+    loop = {"waypoints": [wp(1, 1), wp(6, 1), wp(1, 4)], "segments": [seg(), seg(), seg()],
+            "heading_points": [{"id": "h0", "segment": 0, "u": 0.5, "heading_deg": 90},
+                               {"id": "h2", "segment": 2, "u": 0.5, "heading_deg": 45}],
+            "cycle": {"repeat": 2, "loop_points": 2}}
+    assert validate_plan({"format_version": 2, "name": "c", "paths": [loop]}) == []
+    flat = expand_cycle(loop)
+    # laps: (1,1) -> (6,1) -> (1,1), twice; exit: (1,1) -> (1,4)
+    assert [(w["x"], w["y"]) for w in flat["waypoints"]] == [(1, 1), (6, 1), (1, 1), (6, 1), (1, 1), (1, 4)]
+    assert len(flat["segments"]) == 5 and flat["segment_lap"] == [0, 0, 1, 1, 2]
+    assert sorted(h["segment"] for h in flat["heading_points"]) == [0, 2, 4]  # loop key per lap, exit key once
+    three, _ = run({"waypoints": [wp(1, 1), wp(1, 4)], "segments": [seg()]})
+    result, samples = run(flat)
+    assert three["time_s"] == pytest.approx(1.28, abs=0.05)  # sanity: shorter than the 5 m drive
+    assert result["time_s"] == pytest.approx(4 * 1.726 + three["time_s"], rel=0.01)
+    assert (samples[-1]["x"], samples[-1]["y"]) == pytest.approx((1, 4))
+
+
+def test_cycle_loop_points_rules():
+    from sim.path import upgrade_plan, validate_plan
+
+    def problems(cycle, version=2):
+        path = {"waypoints": [wp(1, 1), wp(6, 1), wp(1, 4)], "segments": [seg(), seg(), seg()], "cycle": cycle}
+        return validate_plan({"format_version": version, "name": "c", "paths": [path]})
+
+    assert not problems({"repeat": 2, "loop_points": 2}) and not problems({"repeat": 2, "loop_points": 3})
+    for bad in (1, 4, 2.5, True, None):
+        assert problems({"repeat": 2, "loop_points": bad}), bad
+    assert problems({"repeat": 2})  # version 2 must say which points are the loop
+    assert not problems({"repeat": 2}, version=1)  # version 1: the whole path is the loop
+    old = {"format_version": 1, "name": "c", "paths": [
+        {"waypoints": [wp(1, 1), wp(6, 1)], "segments": [seg(), seg()], "cycle": {"repeat": 3}}]}
+    new = upgrade_plan(old)
+    assert new["format_version"] == 2 and new["paths"][0]["cycle"] == {"repeat": 3, "loop_points": 2}
+    assert validate_plan(new) == [] and "loop_points" not in old["paths"][0]["cycle"]  # a copy
+
+
+def test_segment_ends_follow_the_cycle_rule():
+    from sim.path import segment_ends
+
+    path = {"waypoints": [wp(1, 1), wp(6, 1), wp(6, 4), wp(1, 4), wp(1, 6)], "segments": [seg()] * 5,
+            "cycle": {"repeat": 2, "loop_points": 3}}
+    # loop 0->1, 1->2, 2->0; exit 0->3, 3->4
+    assert [segment_ends(path, j) for j in range(5)] == [(0, 1), (1, 2), (2, 0), (0, 3), (3, 4)]
+    plain = {"waypoints": [wp(1, 1), wp(6, 1)], "segments": [seg()]}
+    assert segment_ends(plain, 0) == (0, 1)

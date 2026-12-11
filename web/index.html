@@ -41,10 +41,6 @@
         Season
         <select id="season-select" aria-label="Season"></select>
       </label>
-      <div class="segmented" role="group" aria-label="Units">
-        <button id="units-imperial" class="active" aria-pressed="true" title="Inches, pounds, ft/s">Imperial</button>
-        <button id="units-metric" aria-pressed="false" title="Centimeters, kilograms, m/s">Metric</button>
-      </div>
       <div class="segmented" role="group" aria-label="View mode">
         <button id="view-2d" class="active" aria-pressed="true">2D</button>
         <button id="view-3d" aria-pressed="false">3D</button>
@@ -56,6 +52,13 @@
             Plan
             <select id="plan-select" aria-label="Plan"><option>Loading…</option></select>
           </label>
+          <div class="menu-field">
+            Units
+            <div class="segmented" role="group" aria-label="Units">
+              <button id="units-imperial" class="active" aria-pressed="true" title="Inches, pounds, ft/s">Imperial</button>
+              <button id="units-metric" aria-pressed="false" title="Centimeters, kilograms, m/s">Metric</button>
+            </div>
+          </div>
           <div class="menu-field">
             Colors
             <div class="segmented" role="group" aria-label="Color mode">

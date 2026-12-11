@@ -182,6 +182,68 @@ try {
   key('z', { metaKey: true });
   check('undo closes it again', path().cycle?.repeat === 7);
 
+  // Loops that continue: after the laps, drive on from the loop's start (the gold ring).
+  check('a loop says how many points it has', path().cycle?.loop_points === 2, JSON.stringify(path().cycle));
+  const dy = c0.y < 4 ? 1.5 : -1.5;
+  const e1 = { x: c0.x, y: c0.y + dy };
+  const e2 = { x: c0.x + 1, y: c0.y + dy };
+  const c1Stop = path().waypoints[1].stop; // (c1 is a copy from before the undo)
+  editor.setTool('straight');
+  click(c0.x, c0.y); // the loop's start continues the path
+  click(e1.x, e1.y);
+  click(e2.x, e2.y);
+  key('Enter');
+  check('drawing on after a loop keeps the loop', path().cycle?.loop_points === 2 && path().cycle.repeat === 7
+    && path().waypoints.length === 4 && path().segments.length === 4, JSON.stringify(path().cycle));
+  const onExit = editor.nearestOnPaths({ x: c0.x, y: c0.y + dy / 2 }, 0.2);
+  check('the first exit segment starts at the loop start', onExit?.segment === 2, JSON.stringify(onExit));
+  check("the loop's last point keeps its Stop / Reach", path().waypoints[1].stop === c1Stop);
+  check('a middle exit point rolls through', path().waypoints[2].stop === false);
+  check('an exit point ends its segment', JSON.stringify(editor.waypointPosition({ path: 0, index: 3 })) === '{"segment":3,"u":1}');
+  editor.setTool('cycle');
+  window.prompt = () => '3';
+  click(c0.x, c0.y);
+  check('changing the laps keeps the exit', path().cycle?.repeat === 3 && path().cycle.loop_points === 2 && path().waypoints.length === 4);
+  // Exit segment 2 is served (unrolled) segment 3 laps x 2 + 0 = 6.
+  const fakeStarts = [0, 1, 2, 3, 4, 5, 6.5, 7];
+  editor.analysis = [{ samples: [{ s: 0, heading_deg: 0 }], segment_start_s: fakeStarts, waypoint_s: [...fakeStarts, 8], collisions: [] }];
+  check('exit distances come from the samples after the laps', editor.alongDistance({ path: 0, segment: 2, u: 0 }) === 6.5,
+    String(editor.alongDistance({ path: 0, segment: 2, u: 0 })));
+  editor.setTool('select');
+  click(e1.x, e1.y);
+  key('Delete');
+  check('deleting a middle exit point joins its segments', path().waypoints.length === 3 && path().segments.length === 3
+    && path().cycle?.loop_points === 2, `${path().waypoints.length} ${path().segments.length}`);
+  click(e2.x, e2.y);
+  key('Delete');
+  check('deleting the only exit point leaves the loop', path().waypoints.length === 2 && path().segments.length === 2
+    && path().cycle?.loop_points === 2);
+  key('z', { metaKey: true });
+  key('z', { metaKey: true });
+  check('undo brings the exit back', path().waypoints.length === 4 && path().segments.length === 4);
+  editor.setTool('cycle');
+  window.prompt = () => '0';
+  click(c0.x, c0.y);
+  check('0 laps with an exit: one lap back to a copy of the start, then the exit', !path().cycle
+    && path().waypoints.length === 5 && path().segments.length === 4
+    && path().waypoints[2].x === c0.x && path().waypoints[2].y === c0.y, JSON.stringify(path().waypoints.map((w) => [w.x, w.y])));
+  key('z', { metaKey: true });
+  check('undo closes the loop again', path().cycle?.loop_points === 2 && path().waypoints.length === 4);
+  editor.setTool('select');
+  click(c0.x, c0.y);
+  key('Delete');
+  check('deleting the start of a 2-point loop: an ordinary path on into the exit', !path().cycle
+    && path().waypoints.length === 3 && path().segments.length === 2 && path().waypoints[0].x === c1.x,
+    JSON.stringify(path().waypoints.map((w) => [w.x, w.y])));
+  key('z', { metaKey: true });
+  check('undo after that restores the loop', path().cycle?.loop_points === 2 && path().waypoints.length === 4);
+  const loopWithExit = JSON.stringify(path());
+  editor.setPlan({ format_version: 1, name: 'Old', paths: [{ id: 'p', waypoints: [{ id: 'a', x: 1, y: 1, stop: true }, { id: 'b', x: 3, y: 1, stop: true }],
+    segments: [{ type: 'straight', speed_mode: 'max', control: null }, { type: 'straight', speed_mode: 'max', control: null }],
+    heading_points: [], cycle: { repeat: 2 } }], zones: [] });
+  check('a version 1 plan opens as version 2', plan().format_version === 2 && path().cycle.loop_points === 2);
+  editor.setPlan(JSON.parse(JSON.stringify({ ...saved[Object.keys(saved)[0]], paths: [JSON.parse(loopWithExit)] })));
+
   // ---------- Charts (web/js/charts_view.js) ----------
   check('time ticks every 1 s for a 3.82 s path', JSON.stringify(ticks(0, 3.82, 6)) === '[0,1,2,3]', JSON.stringify(ticks(0, 3.82, 6)));
   check('voltage ticks every 2 V', JSON.stringify(ticks(6.2, 15.5, 5)) === '[8,10,12,14]', JSON.stringify(ticks(6.2, 15.5, 5)));

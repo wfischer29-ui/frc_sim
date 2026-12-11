@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from sim.path import NAME_PATTERN, validate_plan
+from sim.path import NAME_PATTERN, upgrade_plan, validate_plan
 
 PLANS_DIR = Path(__file__).resolve().parent.parent / "plans"
 
@@ -22,7 +22,7 @@ def list_plans(folder: Path = PLANS_DIR) -> list[dict]:
 
 def load_plan(name: str, folder: Path = PLANS_DIR) -> dict | None:
     path = _file(name, folder)
-    return json.loads(path.read_text()) if path.is_file() else None
+    return upgrade_plan(json.loads(path.read_text())) if path.is_file() else None
 
 
 def save_plan(plan: dict, folder: Path = PLANS_DIR) -> None:

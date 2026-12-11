@@ -82,16 +82,21 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   `[data-team="on"]` = 5924 red #C4322B highlights and `--frame` outlines). `web/js/theme_boot.js` (plain script in `<head>`)
   applies the saved choice before the page draws; `web/js/theme.js` changes it (⚙ menu) and gives
   canvas/three.js code `cssColor()`. Never hard-code a UI color: add a variable for both modes.
-  The ⚙ menu (top bar) also holds the Plan picker, Kickoff and Data to collect.
+  The ⚙ menu (top bar) also holds the Plan picker, Units, Kickoff and Data to collect.
 - Drawing (Phase 4): `web/js/plan_editor.js` holds the plan, tools, undo/redo and auto-save
   (PUT `/api/plans/{name}` → gitignored `plans/`). It draws its own shapes on
   `FieldView.overlay` for instant dragging; the server is the source of truth for samples,
   headings and collisions (`sim/path.py`, `sim/geometry.py`, POST `/api/path/analyze`,
   POST `/api/gray-areas`). Plan format is documented at the top of `sim/path.py`.
   In 2D the left button belongs to the tools; right-drag pans.
-- Cycles: a path with `cycle: {repeat}` is a closed loop (one extra segment back to the first point).
-  The server unrolls it (`sim/path.expand_cycle`) so the normal profile drives every lap; samples get
-  `lap`, the response gets `cycle.laps` (times). Client: Cycle tool (L) in `plan_editor.js`.
+- Cycles: a path with `cycle: {repeat, loop_points: m}` starts with a closed loop (waypoints 0..m-1,
+  driven `repeat` times) and may continue after it (the exit: waypoints m.., leaving from waypoint 0).
+  Plan format_version 2 (`sim/path.upgrade_plan` reads version 1). Segment j does NOT always join
+  waypoint j to j+1 on a loop: use `sim/path.segment_ends` / `segmentStart`, `segmentEnd` and
+  `servedSegment` in `plan_editor.js`, never index waypoints by segment number. The server unrolls it
+  (`sim/path.expand_cycle`, with `segment_lap`) so the normal profile drives every lap; samples get
+  `lap` (= repeat on the exit), the response gets `cycle.laps`, `cycle.exit`, `cycle.lap_length_m`.
+  Client: Cycle tool (L); Point to point / Curved on the gold ring draws the exit.
 - Motion (Phase 5): `sim/profile.py` (forward/backward passes over the path samples) runs inside
   `/api/path/analyze` (`motion` + per-sample `v`, `t`, `phase`, `limit`); `web/js/playback.js` is the
   Play bar (`?t=1.5` opens at 1.5 s). Motion estimates live in `parts/defaults.json` → `motion`.

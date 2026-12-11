@@ -1,19 +1,27 @@
 """Plans and paths: the drawn routes, sampled into small steps with the robot's heading.
 
-A plan (plans/<name>.json, format_version 1) holds paths and defense zones:
+A plan (plans/<name>.json, format_version 2) holds paths and defense zones:
 
     paths[i].waypoints[j]  = {id, x, y, stop, heading_deg}   (heading_deg may be null)
     paths[i].segments[j]   = {type: "straight" | "curve", speed_mode, control: [x, y] | null}
                              segment j joins waypoint j to waypoint j+1; a curve is a
                              quadratic Bezier bent toward its control point
     paths[i].heading_points = [{id, segment, u, heading_deg}]   u = 0..1 of the segment length
-    paths[i].cycle         = {repeat: N} or absent   (optional; 1 <= N <= MAX_LAPS)
+    paths[i].cycle         = {repeat: N, loop_points: m} or absent   (1 <= N <= MAX_LAPS, 2 <= m <= W)
     zones[k]               = {id, type: "defense", polygon, speed_cap_fraction, delay_s}
 
-Cycles: a path with "cycle" is a closed loop. It has one segment more than waypoints-1: the
-last segment runs from the last waypoint back to the first. It is driven N times in a row
-(expand_cycle unrolls it into one ordinary path), starting and ending at rest at the first
-point. Whether the robot stops at the first point between laps follows that point's Stop / Reach.
+Cycles: a path with "cycle" starts with a closed loop, driven N times, and may then continue.
+With W waypoints, waypoints 0..m-1 are the loop: segments 0..m-1, segment m-1 runs back to
+waypoint 0. Waypoints m..W-1 are the exit, driven once after the last lap: segment m runs from
+waypoint 0 to waypoint m, and each later segment j from waypoint j-1 to waypoint j. So a cycle
+path always has as many segments as waypoints (W), and m = W means there is no exit. This is the
+only exception to "segment j joins waypoint j to waypoint j+1"; segment_ends() knows the rule
+(in JS: segmentStart / segmentEnd in plan_editor.js). expand_cycle unrolls it into one ordinary
+path. Whether the robot stops at waypoint 0 between laps, and before the exit, follows that
+point's Stop / Reach; the path ends at rest at waypoint 0 (no exit) or at the last exit point.
+
+Format versions: 1 had no loop_points (the whole path was the loop). upgrade_plan() turns a
+version 1 plan into version 2; validate_plan accepts both, and version 2 needs loop_points.
 
 Stop / Reach: stop=True means the robot slows to a stop at that waypoint; stop=False (Reach)
 means it rolls through. The first waypoint starts at rest and the last one always ends at rest.
@@ -29,12 +37,46 @@ CURVE_STEPS = 200
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9 _-]{1,60}$")
 SPEED_MODES = {"slow", "normal", "max"}
 MAX_LAPS = 20
+PLAN_FORMAT = 2  # format_version written by the editor (see the top of this file)
+
+
+def upgrade_plan(plan: dict) -> dict:
+    """A version 1 plan as version 2 (a loop's loop_points = all its waypoints). Returns a copy."""
+    if plan.get("format_version") != 1:
+        return plan
+    paths = []
+    for path in plan.get("paths", []):
+        if isinstance(path.get("cycle"), dict) and "loop_points" not in path["cycle"]:
+            path = {**path, "cycle": {**path["cycle"], "loop_points": len(path.get("waypoints", []))}}
+        paths.append(path)
+    return {**plan, "format_version": PLAN_FORMAT, "paths": paths}
+
+
+def loop_points(path: dict) -> int:
+    """How many waypoints form the loop of a cycle path (0 for an ordinary path)."""
+    cycle = path.get("cycle")
+    if not cycle:
+        return 0
+    return cycle.get("loop_points", len(path.get("waypoints", [])))
+
+
+def segment_ends(path: dict, j: int) -> tuple[int, int]:
+    """Waypoint indexes where segment j of a drawn path starts and ends (cycle rule above)."""
+    m = loop_points(path)
+    if not m:
+        return j, j + 1
+    if j < m - 1:
+        return j, j + 1
+    if j == m - 1:
+        return j, 0
+    return (0 if j == m else j - 1), j
 
 
 def validate_plan(plan: dict) -> list[str]:
     problems = []
-    if plan.get("format_version") != 1:
-        problems.append("format_version must be 1")
+    version = plan.get("format_version")
+    if version not in (1, PLAN_FORMAT):
+        problems.append(f"format_version must be 1 or {PLAN_FORMAT}")
     if not NAME_PATTERN.match(str(plan.get("name", ""))):
         problems.append("name must be 1-60 letters, numbers, spaces, - or _")
     for p, path in enumerate(plan.get("paths", [])):
@@ -46,6 +88,11 @@ def validate_plan(plan: dict) -> list[str]:
                 problems.append(f"path {p}: cycle repeat must be a whole number from 1 to {MAX_LAPS}")
             if len(waypoints) < 2 or len(segments) != len(waypoints):
                 problems.append(f"path {p}: a cycle needs 2+ waypoints and one segment back to the first")
+            m = cycle.get("loop_points") if isinstance(cycle, dict) else None
+            if m is None and version == 1:
+                m = len(waypoints)
+            if not isinstance(m, int) or isinstance(m, bool) or not 2 <= m <= len(waypoints):
+                problems.append(f"path {p}: cycle loop_points must be a whole number from 2 to the number of points")
         elif waypoints and len(segments) != len(waypoints) - 1:
             problems.append(f"path {p}: needs exactly one segment between each pair of waypoints")
         for w in waypoints:
@@ -70,25 +117,33 @@ def validate_plan(plan: dict) -> list[str]:
 
 
 def expand_cycle(path: dict) -> dict:
-    """A cycle path unrolled into one ordinary path: its loop N times, ending at the first point.
+    """A cycle path unrolled into one ordinary path: its loop N times, then the exit (if any).
 
-    Lap k's segment j becomes segment k*n + j (n = segments per lap); heading points move with
-    their segment. A path without "cycle" is returned unchanged.
+    Lap k's loop segment j becomes segment k*m + j (m = loop points = segments per lap); exit
+    segment j becomes N*m + (j - m). Heading points move with their segment. The result also
+    has "segment_lap": for each unrolled segment its lap (0..N-1), or N for the exit.
+    A path without "cycle" is returned unchanged.
     """
     cycle = path.get("cycle")
     if not cycle:
         return path
     waypoints, segments = path["waypoints"], path["segments"]
-    n, repeat = len(segments), cycle["repeat"]
+    m, repeat = loop_points(path), cycle["repeat"]
     first = {**waypoints[0], "stop": bool(waypoints[0].get("stop"))}
+    heading_points = path.get("heading_points", [])
     out_w = [dict(first)]
-    out_s, out_h = [], []
+    out_s, out_h, laps = [], [], []
     for lap in range(repeat):
-        out_w += [dict(w) for w in waypoints[1:]] + [dict(first)]
-        out_s += [dict(seg) for seg in segments]
-        out_h += [{**h, "segment": h["segment"] + lap * n} for h in path.get("heading_points", [])]
+        out_w += [dict(w) for w in waypoints[1:m]] + [dict(first)]
+        out_s += [dict(seg) for seg in segments[:m]]
+        out_h += [{**h, "segment": h["segment"] + lap * m} for h in heading_points if h["segment"] < m]
+        laps += [lap] * m
+    out_w += [dict(w) for w in waypoints[m:]]
+    out_s += [dict(seg) for seg in segments[m:]]
+    out_h += [{**h, "segment": repeat * m + h["segment"] - m} for h in heading_points if h["segment"] >= m]
+    laps += [repeat] * (len(segments) - m)
     return {**{k: v for k, v in path.items() if k != "cycle"}, "waypoints": out_w, "segments": out_s,
-            "heading_points": out_h}
+            "heading_points": out_h, "segment_lap": laps}
 
 
 def segment_points(start: dict, end: dict, segment: dict, steps: int = CURVE_STEPS) -> list[tuple]:

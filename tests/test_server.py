@@ -1,3 +1,4 @@
+import math
 from fastapi.testclient import TestClient
 import pytest
 
@@ -59,9 +60,13 @@ def test_limits_endpoint_rejects_bad_input():
 def test_plans_round_trip(tmp_path, monkeypatch):
     from sim import plans
     monkeypatch.setattr(plans, "PLANS_DIR", tmp_path)
-    plan = {"format_version": 1, "name": "Test plan", "paths": [], "zones": []}
+    plan = {"format_version": 2, "name": "Test plan", "paths": [], "zones": []}
     assert client.put("/api/plans/Test plan", json=plan).status_code == 200
     assert client.get("/api/plans").json()[0]["name"] == "Test plan"
+    assert client.get("/api/plans/Test plan").json() == plan
+    # A version 1 plan (saved before loops could continue) loads as version 2.
+    old = {**plan, "format_version": 1}
+    assert client.put("/api/plans/Test plan", json=old).status_code == 200
     assert client.get("/api/plans/Test plan").json() == plan
     assert client.put("/api/plans/Other", json=plan).status_code == 400  # name mismatch
     assert client.get("/api/plans/..%2Fsecrets").status_code in (400, 404)
@@ -98,7 +103,7 @@ def test_cycle_lap_times():
     w = lambda i, x, y: {"id": f"w{i}", "x": x, "y": y, "stop": True, "heading_deg": 0}
     s = {"type": "straight", "speed_mode": "max", "control": None}
     path = {"waypoints": [w(0, 2, 2), w(1, 5, 2), w(2, 5, 4)], "segments": [s, s, s], "heading_points": [],
-            "cycle": {"repeat": 3}}
+            "cycle": {"repeat": 3, "loop_points": 3}}
     r = client.post("/api/path/analyze?season=2026", json={"path": path, "robot": {}})
     assert r.status_code == 200
     body = r.json()
@@ -107,6 +112,10 @@ def test_cycle_lap_times():
     assert sum(lap["time_s"] for lap in laps) == pytest.approx(body["motion"]["time_s"], abs=1e-6)
     assert laps[1]["time_s"] == pytest.approx(laps[2]["time_s"], rel=1e-3)
     assert {smp["lap"] for smp in body["samples"]} == {0, 1, 2}
+    assert body["cycle"]["exit"] is None
+    assert body["cycle"]["lap_length_m"] == pytest.approx(3 + 2 + math.hypot(3, 2), abs=1e-6)
+    no_points = {**path, "cycle": {"repeat": 3}}  # format 2 needs loop_points
+    assert client.post("/api/path/analyze?season=2026", json={"path": no_points, "robot": {}}).status_code == 400
     bad = client.post("/api/path/analyze?season=2026", json={"path": {**path, "cycle": {"repeat": 99}}, "robot": {}})
     assert bad.status_code == 400
 
@@ -118,3 +127,34 @@ def test_data_to_collect_page():
     page = client.get("/collect.html")
     assert page.status_code == 200 and 'data-src="/api/docs/data-to-collect"' in page.text
     assert 'data-stopwatch="off"' in page.text
+
+
+def test_cycle_with_exit_times_and_laps():
+    """2 laps of a triangle, then drive on: lap times + exit time = total, exit samples are lap 2."""
+    w = lambda i, x, y: {"id": f"w{i}", "x": x, "y": y, "stop": True, "heading_deg": 0}
+    s = {"type": "straight", "speed_mode": "max", "control": None}
+    path = {"waypoints": [w(0, 2, 2), w(1, 5, 2), w(2, 5, 4), w(3, 2, 6), w(4, 3, 7)], "segments": [s] * 5,
+            "heading_points": [], "cycle": {"repeat": 2, "loop_points": 3}}
+    body = client.post("/api/path/analyze?season=2026", json={"path": path, "robot": {}}).json()
+    cycle = body["cycle"]
+    assert [lap["lap"] for lap in cycle["laps"]] == [1, 2]
+    exit_ = cycle["exit"]
+    assert exit_ is not None and exit_["t_start"] == pytest.approx(cycle["laps"][-1]["t_end"])
+    assert sum(lap["time_s"] for lap in cycle["laps"]) + exit_["time_s"] == pytest.approx(body["motion"]["time_s"], abs=1e-6)
+    assert exit_["length_m"] == pytest.approx(4 + math.hypot(1, 1), abs=1e-6)  # (2,2)->(2,6)->(3,7)
+    assert cycle["lap_length_m"] == pytest.approx(3 + 2 + math.hypot(3, 2), abs=1e-6)
+    assert {smp["lap"] for smp in body["samples"]} == {0, 1, 2}
+    assert (body["samples"][-1]["x"], body["samples"][-1]["y"]) == pytest.approx((3, 7))
+
+
+def test_cycle_exit_is_checked_for_collisions():
+    """A wall hit only on the exit is found (laps 3+ are skipped, the exit never is)."""
+    w = lambda i, x, y: {"id": f"w{i}", "x": x, "y": y, "stop": True, "heading_deg": 0}
+    s = {"type": "straight", "speed_mode": "max", "control": None}
+    path = {"waypoints": [w(0, 2, 2), w(1, 3, 2), w(2, 2, 0.1)], "segments": [s] * 3,
+            "heading_points": [], "cycle": {"repeat": 4, "loop_points": 2}}
+    body = client.post("/api/path/analyze?season=2026", json={"path": path, "robot": {}}).json()
+    hits = body["collisions"]
+    assert hits and all(h["reason"] == "wall" for h in hits)
+    exit_start = body["cycle"]["exit"]
+    assert any(h["s_start"] >= body["length_m"] - exit_start["length_m"] - 1e-6 for h in hits)

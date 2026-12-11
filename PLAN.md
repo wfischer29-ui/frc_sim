@@ -302,6 +302,8 @@ sessions.
 ### Phase 8 — Cycles and match modes (after kickoff, 3 sessions)
 - ✅ Cycle tool (loop + repeat count), built early on request (2026-12-06): `cycle: {repeat}` in the
   plan format, unrolled by `sim/path.expand_cycle`; lap times in Charts & data.
+- ✅ Loops that continue (2026-12-10): `cycle.loop_points`, plan format_version 2; after the laps
+  the robot drives on from the loop's start (architect review: format, edge cases, tests).
 - Auto mode, full match mode with endgame/climb actions,
   game piece mode.
 - Built as reusable "match model" pieces so the 1000-match simulation can use them later.

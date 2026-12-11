@@ -365,6 +365,9 @@ export class FieldView {
   resize() {
     const { clientWidth: w, clientHeight: h } = this.container;
     if (w === 0 || h === 0) return;
+    // Setting a canvas's size, even to the same size, clears it: skip it when nothing changed.
+    if (w === this.size?.w && h === this.size?.h) return;
+    this.size = { w, h };
     this.renderer.setSize(w, h, false);
     this.perspCamera.aspect = w / h;
     this.perspCamera.updateProjectionMatrix();

@@ -143,9 +143,11 @@ export class Playback {
     const speed = u.speed.unit === 'm/s' ? `${v.toFixed(2)} m/s` : `${(v * 3.28084).toFixed(1)} ft/s`;
     const what = a.limit === 'start' ? 'starting' : { accel: 'speeding up', brake: 'braking', cruise: `held back by ${LIMIT_TEXT[a.limit] ?? a.limit}` }[a.phase] ?? '';
     this.el.time.textContent = `${this.time.toFixed(2)} / ${total.toFixed(2)} s`;
-    const laps = samples.at(-1).lap;
-    const lap = laps != null ? `lap ${a.lap + 1} of ${laps + 1} · ` : '';
+    // Loops: "lap 2 of 3", then "after the loop" on the exit (lap = repeat there).
+    const repeat = this.editor.analysis[this.pathIndex]?.cycle?.repeat;
+    const lap = repeat == null || a.lap == null ? '' : a.lap < repeat ? `lap ${a.lap + 1} of ${repeat} · ` : 'after the loop · ';
     this.el.readout.textContent = `${lap}${speed} · ${what}`;
+    this.el.readout.title = this.el.readout.textContent; // the full text if it's cut off
   }
 
   buildRobot() {
