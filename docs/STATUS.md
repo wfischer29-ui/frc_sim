@@ -59,34 +59,33 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 | 3 Parts and robot settings | Done |
 | 4 Drawing tools | Done |
 | 5 Physics engine | Engine and review done. Waiting on a MoSim recording and a BLine curved-path time from a teammate |
-| 6 Data window (charts, battery model, metrics) | **Nearly done.** 6.1–6.4 done; 6.5 review done (regen check, ux-review, its fixes); a few ux items left (below) |
+| 6 Data window (charts, battery model, metrics) | Done (2026-12-10); a few small ux items left (below) |
 | 7 Kickoff day | 2027 kickoff: follow `docs/KICKOFF.md` |
 | 8 Cycles and match modes | Cycle tool done early; auto mode and match mode later |
 
 ## Next steps, in order
 
-1. **Phase 6: the data window.** Steps: 6.1 battery model ✅ · 6.2 sag slows the robot ✅ · 6.3 metrics ✅,
-   one file each, plus the `add-metric` skill · 6.4 speed and voltage charts ✅ · 6.5 review: the regen peak
-   (14.4 V when braking) was checked by the physics-expert ✅ (correct, an upper bound; tests and
-   docs added, `docs/VALIDATION.md` Phase 6.5). The ux-review found a bug (straights between
-   two rounded corners were driven as curves: fixed and tested) and wording problems (fixed:
-   clearer metric names, a Resting line and a note under the voltage chart, units on chart labels,
-   "This robot (any path)" heading, Reset asks first; a first visit starts
-   with Robot settings collapsed so the charts fit on a laptop). Left from the ux-review:
+Teammates are already using the simulator and sending requests through the user (most of the
+2026-12-10 work came from them). Their requests come first; this list is for when there are none.
+
+1. **A warning when the same plan is open in two tabs** (an older tab can overwrite a newer plan:
+   it recreated "Phase5 example" on 2026-12-10). Small, and it prevents lost work.
+2. **The Play robot climbs BUMPs and the CHARGE STATION** instead of sinking into them (the field
+   file has the heights; drawing only).
+3. **Leftovers from the Phase 6 ux-review:**
    - Time and top speed show twice (the ⏱ line and the metrics).
-   - Lap marks on the charts for loops; "Path too short" for paths under ~10 cm.
+   - Lap marks on the charts for loops (and where the drive after the loop starts).
+   - "Path too short" for paths under ~10 cm.
    - "Energy used" has no sense of scale (needs the battery's capacity from a spec sheet).
    - A link from the voltage numbers to the battery settings.
-2. **Show it to teammates.**
-   - The local demo plans are renamed ("Demo drive", "Long winding drive").
-   - Hand out the Data to collect page (`/collect.html`).
-3. **Smaller items:**
-   - The Play robot is a 3D box now (frame + bumpers, sizes from Robot settings, 2026-12-10) and
-     field parts in front of it hide it; it still drives at floor height, so it sinks into BUMPs
-     and the CHARGE STATION instead of climbing them.
-   - A warning when the same plan is open in two tabs.
-   - Optionally move the Kickoff button into the File menu (it's for the kickoff team, not drivers).
-   - `docs/ARCHITECTURE.md`.
+4. **Phase 8: auto mode, then match mode** (repeat cycles until time runs out, then climb). Loops
+   that continue are the base for it.
+5. **Kickoff prep** (early January): read through `docs/KICKOFF.md` once.
+6. **Maybe:** a `docs/FEEDBACK.md` list of teammates' requests (roles only, no names: the repo is
+   public); `docs/ARCHITECTURE.md`.
+
+Phase 6 is done: 6.1 battery model, 6.2 sag, 6.3 metrics, 6.4 charts, 6.5 review (regen peak
+checked by the physics-expert, ux-review and its fixes; `docs/VALIDATION.md`, Phase 6.5).
 
 ## Open questions
 
