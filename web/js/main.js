@@ -64,6 +64,7 @@ const editor = new PlanEditor(fieldView, {
   },
   onConflict: showConflict,
 });
+fieldView.onGroundMove = () => editor.drape();
 fieldView.controls2d.addEventListener('change', () => editor.redraw()); // handles keep their size on screen
 
 const playback = new Playback(fieldView, editor, {

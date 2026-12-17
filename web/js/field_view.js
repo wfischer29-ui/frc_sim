@@ -5,6 +5,7 @@
 // through a flat (orthographic) camera, so anything drawn lines up in both views.
 
 import * as THREE from 'three';
+import { climbables } from './ground.js';
 import { cssColor } from './theme.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
@@ -130,6 +131,7 @@ export class FieldView {
       if (object && element.tilt) object = this.makeTilter(element, object);
       if (object) this.fieldGroup.add(object);
     }
+    this.ground = climbables(field.elements ?? [], this.tilters); // what the Play robot climbs (ground.js)
 
     this.fit2d();
     if (this.mode === '3d') this.placePerspective(this.default3dState());
@@ -261,16 +263,19 @@ export class FieldView {
     return pivot;
   }
 
-  // Robot position from the Play bar ({x, y} in meters), or null when no robot is shown.
+  // Robot position from the Play bar ({x, y, wheels: [{x, y}]} in meters), or null when no robot is shown.
   setRobotPose(pose) {
     this.robotPose = pose;
   }
 
   updateTilters(dt) {
+    let moved = false;
     for (const t of this.tilters ?? []) {
-      const p = this.robotPose;
+      // The weight sits where the wheels on the platform are, so it tips as the first ones roll on.
+      const on = (this.robotPose?.wheels ?? []).filter((w) => insidePolygon(w, t.element.shape.polygon));
       let target = 0;
-      if (p && insidePolygon(p, t.element.shape.polygon)) {
+      if (on.length) {
+        const p = { x: on.reduce((a, w) => a + w.x, 0) / on.length, y: on.reduce((a, w) => a + w.y, 0) / on.length };
         const offset = t.element.tilt.axis === 'y' ? p.x - t.center.x : p.y - t.center.y;
         target = t.max * Math.max(-1, Math.min(1, offset / t.half));
       }
@@ -282,7 +287,9 @@ export class FieldView {
       // Rotating about +y lowers the +x side, so a robot past the center tips that side down.
       if (t.element.tilt.axis === 'y') t.pivot.rotation.y = t.angle;
       else t.pivot.rotation.x = -t.angle;
+      if (Math.abs(t.angle - (t.drawnAngle ?? 0)) > 0.002) { t.drawnAngle = t.angle; moved = true; }
     }
+    if (moved) this.onGroundMove?.(); // drawings lying on a tipping platform move with it
   }
 
   tick(now) {

@@ -6,6 +6,7 @@
 // of truth for samples, headings along the path and collisions (/api/path/analyze), and for
 // the gray areas (/api/gray-areas).
 
+import { surfaceHeight } from './ground.js';
 import * as THREE from 'three';
 import { units } from './units.js';
 
@@ -1198,7 +1199,34 @@ export class PlanEditor {
   }
 
   add(object, order) {
-    this.group.add(layer(object, order));
+    layer(object, order);
+    this.drape(object);
+    // Zone areas are one big flat shape that can't follow a BUMP, so they always show through.
+    this.group.add(order === LAYER.zone && object.isMesh ? object : fadeBehind(object));
+  }
+
+  // Lay a drawing on the ground: over a BUMP or CHARGE STATION it follows the surface, so the part
+  // the robot drives over isn't hidden inside it. Called again while a CHARGE STATION tips.
+  drape(object = this.group) {
+    const ground = this.view.ground ?? [];
+    if (!ground.length) return;
+    const at = new THREE.Vector3();
+    object.updateMatrixWorld(true);
+    object.traverse((o) => {
+      if (!o.geometry || o.userData.faint) return; // the faint copy shares its geometry
+      const position = o.geometry.getAttribute('position');
+      let moved = false;
+      for (let i = 0; i < position.count; i++) {
+        at.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+        const z = surfaceHeight(ground, at.x, at.y);
+        if (Math.abs(z - position.getZ(i)) < 1e-6) continue;
+        position.setZ(i, z);
+        moved = true;
+      }
+      if (!moved) return;
+      position.needsUpdate = true;
+      o.geometry.boundingSphere = null;
+    });
   }
 }
 
@@ -1447,6 +1475,30 @@ function layer(object, order) {
   return object;
 }
 
+// 3D only: where a field element is in front, draw just a faint copy, so paths don't hide the shape
+// of the HUB or a TRENCH. In 2D (seen straight down) everything stays on top at full strength.
+const BEHIND_OPACITY = 0.18;
+function fadeBehind(object) {
+  const drawn = [];
+  object.traverse((o) => { if (o.material) drawn.push(o); });
+  for (const o of drawn) {
+    const faint = o.clone(false);
+    faint.userData.faint = true;
+    faint.position.set(0, 0, 0);
+    faint.rotation.set(0, 0, 0);
+    faint.scale.set(1, 1, 1);
+    faint.material = o.material.clone();
+    faint.material.opacity *= BEHIND_OPACITY;
+    faint.material.depthTest = true;
+    o.onBeforeRender = (renderer, scene, camera) => { o.material.depthTest = Boolean(camera.isPerspectiveCamera); };
+    faint.onBeforeRender = (renderer, scene, camera) => {
+      faint.material.depthFunc = camera.isPerspectiveCamera ? THREE.GreaterDepth : THREE.NeverDepth;
+    };
+    o.add(faint);
+  }
+  return object;
+}
+
 function disposeChildren(group, { keepMaterials = false } = {}) {
   for (const child of group.children) {
     child.traverse((o) => {
@@ -1485,6 +1537,17 @@ function dashes(pts, on, off) {
   return out;
 }
 
+// The same polyline with a point at least every 4 cm, so it can bend over a BUMP (drape).
+function closeSpaced(pts) {
+  const out = pts.slice(0, 1);
+  for (let i = 1; i < pts.length; i++) {
+    const [[ax, ay], [bx, by]] = [pts[i - 1], pts[i]];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.04));
+    for (let k = 1; k <= n; k++) out.push(k === n ? pts[i] : [ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n]);
+  }
+  return out;
+}
+
 // A flat strip of the given width along a polyline (or along separate pieces: pairs of points).
 function ribbon(pts, width, pieces = false) {
   if (pieces) {
@@ -1499,6 +1562,7 @@ function ribbon(pts, width, pieces = false) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     return geometry;
   }
+  pts = closeSpaced(pts);
   const positions = [];
   const half = width / 2;
   const normals = pts.map((_, i) => {
@@ -1524,9 +1588,9 @@ function ribbon(pts, width, pieces = false) {
 }
 
 function outline(points, color, closed, opacity = 1) {
-  const pts = points.map(([x, y]) => new THREE.Vector3(x, y, 0));
+  const pts = closeSpaced(closed ? [...points, points[0]] : points).map(([x, y]) => new THREE.Vector3(x, y, 0));
   const geometry = new THREE.BufferGeometry().setFromPoints(pts);
-  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
   return closed ? new THREE.LineLoop(geometry, material) : new THREE.Line(geometry, material);
 }
 

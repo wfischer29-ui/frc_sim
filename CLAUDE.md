@@ -104,6 +104,9 @@ independent checks (see `PLAN.md` §9), not for routine edits.
 - Motion (Phase 5): `sim/profile.py` (forward/backward passes over the path samples) runs inside
   `/api/path/analyze` (`motion` + per-sample `v`, `t`, `phase`, `limit`); `web/js/playback.js` is the
   Play bar (`?t=1.5` opens at 1.5 s). Motion estimates live in `parts/defaults.json` → `motion`.
+- Play robot on ramps: `web/js/ground.js` gives the surface height of `bump` elements (their `profile`,
+  turned by the live angle of a `tilt` platform) and rests the robot's four wheels on it. Drawing only;
+  `sim/profile.py` still uses one safe BUMP speed.
 - Battery (Phase 6): `sim/battery.py` (motor stator/supply current, battery sag solved with the
   supply currents); its settings are in `parts/defaults.json` → `robot` (`battery_*`, `supply_*`,
   `other_loads_a`, `brownout_v`).

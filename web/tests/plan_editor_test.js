@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { PlanEditor } from '/js/plan_editor.js';
+import { climbables, restPose, surfaceHeight } from '/js/ground.js';
 import { renderPlanSummary } from '/js/plan_summary_view.js';
 import { ChartsView, lapSpans, ticks, valueAt } from '/js/charts_view.js';
 
@@ -325,6 +326,50 @@ try {
   check('a plan deleted elsewhere is not recreated', conflict?.missing === true && !saved.Shared);
   await editor.keepAsCopy();
   check('it can be saved again under its name', !conflict && saved.Shared?.paths[0].waypoints[0].x === 7);
+
+  // ---------- The ground under the Play robot (web/js/ground.js) ----------
+  // The 2026 BUMP: 1.1278 m long, 0.1654 m peak, 0.0155 m at its ends. Slope = 0.1499 / 0.5639 = 0.2658.
+  const near = (a, b, tol = 0.002) => Math.abs(a - b) <= tol;
+  const bump = { type: 'bump', height: 0.1654, shape: { polygon: [[4, 1], [5.1278, 1], [5.1278, 3], [4, 3]] },
+    profile: { along: 'x', reversed: false, points: [[0, 0], [0, 0.0155], [0.5639, 0.1654], [1.1278, 0.0155], [1.1278, 0]] } };
+  const ground = climbables([bump, { ...bump, type: 'obstacle', height: 2, shape: { polygon: [[8, 1], [9, 1], [9, 3]] } }]);
+  check('surface height: carpet, halfway up, peak', surfaceHeight(ground, 3, 2) === 0
+    && near(surfaceHeight(ground, 4.28195, 2), 0.09045, 1e-4) && near(surfaceHeight(ground, 4.5639, 2), 0.1654, 1e-4));
+  check('only bumps are climbed', surfaceHeight(ground, 8.8, 1.5) === 0);
+  const robot = { half: { l: 0.273, w: 0.273 }, radius: 0.0508 };
+  const rest = (x, y, deg) => restPose(ground, { x, y, heading: (deg * Math.PI) / 180, ...robot });
+  const flat = rest(2, 2, 30);
+  check('flat carpet: level at 0', flat.z === 0 && flat.front === 0 && flat.left === 0);
+  // Centered on the peak the wheels are 0.273 m down each side: 0.1654 - 0.273 x 0.2658 = 0.0928,
+  // plus the wheel touching the slope with its side: r (1 / cos 14.9 deg - 1) = 0.0018.
+  const peak = rest(4.5639, 2, 0);
+  check('on the peak: level, wheels on both slopes', near(peak.z, 0.0946) && near(peak.front, 0) && near(peak.left, 0), JSON.stringify(peak));
+  const shortRobot = restPose(ground, { x: 4.28, y: 2, heading: 0, half: { l: 0.15, w: 0.15 }, radius: 0.0508 });
+  check('driving up: the front is higher by the ramp slope', near(shortRobot.front, 0.2658, 0.005) && near(shortRobot.left, 0), JSON.stringify(shortRobot));
+  const sideways = restPose(ground, { x: 4.28, y: 2, heading: Math.PI / 2, half: { l: 0.15, w: 0.15 }, radius: 0.0508 });
+  check('sideways on the ramp: leans away from the peak', near(sideways.left, -0.2658, 0.005) && near(sideways.front, 0), JSON.stringify(sideways));
+  const edge = rest(4.35, 3.1, 20); // some wheels on the BUMP, some past its side
+  const sunk = edge.wheels.map((w, i) => {
+    const [f, l] = [[1, 1], [1, -1], [-1, -1], [-1, 1]][i];
+    return edge.z + f * 0.273 * edge.front + l * 0.273 * edge.left - surfaceHeight(ground, w.x, w.y);
+  });
+  check('no wheel sinks in at the edge of a BUMP', Math.min(...sunk) > -1e-9, JSON.stringify(sunk));
+  // Tipped 15 deg about a hinge at (4.5639, z 0): a point 0.4 m out on the low side of a flat top.
+  const plate = { type: 'bump', height: 0.2, shape: bump.shape, tilt: { axis: 'y' }, profile: { along: 'x', points: [[0, 0.2], [1.1278, 0.2]] } };
+  const tipped = climbables([plate], [{ element: plate, center: { x: 4.5639, y: 2, z: 0 }, angle: Math.PI / 12 }]);
+  // Plane through (0.2 sin15, 0.2 cos15) sloping down tan15: 0.19319 - (0.4 - 0.05176) x 0.26795 = 0.09987
+  check('a tipped platform: its low side is lower', near(surfaceHeight(tipped, 4.9639, 2), 0.09987, 1e-4), String(surfaceHeight(tipped, 4.9639, 2)));
+
+  // Path lines lie on the BUMP instead of running through it.
+  view.ground = ground;
+  editor.setPlan({ ...sample, name: 'Drape', paths: [{ id: 'd', heading_points: [], segments: [{ type: 'straight', speed_mode: 'max', control: null }],
+    waypoints: [{ id: 'a', x: 2, y: 2, stop: true }, { id: 'b', x: 7, y: 2, stop: true }] }] });
+  const line = editor.group.children.find((o) => o.isMesh);
+  const at = line.geometry.getAttribute('position');
+  const heights = Array.from({ length: at.count }, (_, i) => [at.getX(i), at.getZ(i)]);
+  check('a path follows the BUMP and is flat elsewhere', near(Math.max(...heights.map((h) => h[1])), 0.1654, 0.006)
+    && heights.filter(([x]) => x < 3.99 || x > 5.14).every((h) => h[1] === 0));
+  view.ground = [];
 
   // ---------- Plan summary ----------
   const summaryEl = document.createElement('div');

@@ -54,6 +54,11 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   old code: refresh them.
 - **Chart cleanup (2026-12-16):** lap names and lines on the charts of a loop, time and top speed
   shown once, "Battery settings" links next to the voltage numbers.
+- **The Play robot climbs (2026-12-16):** its four wheels rest on BUMPs and the 2023 CHARGE STATION
+  (`web/js/ground.js`, hand-checked in the browser test), and it tips with the platform. It has wheels
+  now. Drawing only: path times did not change.
+- **Paths fade behind objects in 3D (2026-12-16):** where the HUB or another part is in front, only a faint
+  copy of the line shows (`fadeBehind` in `plan_editor.js`). Over BUMPs lines follow the surface (`drape`). 2D is unchanged.
 
 ## Phase status (PLAN.md)
 
@@ -74,15 +79,13 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 Teammates are already using the simulator and sending requests through the user (most of the
 2026-12-10 work came from them). Their requests come first; this list is for when there are none.
 
-1. **The Play robot climbs BUMPs and the CHARGE STATION** instead of sinking into them (the field
-   file has the heights; drawing only).
-2. **Leftovers from the Phase 6 ux-review:**
+1. **Leftovers from the Phase 6 ux-review:**
    - "Path too short" for paths under ~10 cm.
    - "Energy used" has no sense of scale (needs the battery's capacity from a spec sheet).
-3. **Phase 8: auto mode, then match mode** (repeat cycles until time runs out, then climb). Loops
+2. **Phase 8: auto mode, then match mode** (repeat cycles until time runs out, then climb). Loops
    that continue are the base for it.
-4. **Kickoff prep** (early January): read through `docs/KICKOFF.md` once.
-5. **Maybe:** a `docs/FEEDBACK.md` list of teammates' requests (roles only, no names: the repo is
+3. **Kickoff prep** (early January): read through `docs/KICKOFF.md` once.
+4. **Maybe:** a `docs/FEEDBACK.md` list of teammates' requests (roles only, no names: the repo is
    public); `docs/ARCHITECTURE.md`.
 
 Phase 6 is done: 6.1 battery model, 6.2 sag, 6.3 metrics, 6.4 charts, 6.5 review (regen peak
