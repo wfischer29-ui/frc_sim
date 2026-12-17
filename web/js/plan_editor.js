@@ -40,7 +40,7 @@ export const TOOLS = {
   action: 'Action: click a point to set what the robot does there (pick up, score, climb, wait) and how long it takes. The robot stops for it.',
   cycle: 'Cycle: click a path to close it into a loop and set how many laps. Click a loop again to change the laps (0 opens it). To drive on after the laps, click the gold ring with Point to point or Curved.',
 };
-const FOUL_LABEL = { start: 'Illegal start', start_touch: 'Illegal start', crossing: 'Crosses the line', score_from: 'Outside the scoring area', climb_at: "Can't climb here" };
+const FOUL_LABEL = { start: 'Illegal start', start_touch: 'Illegal start', crossing: 'Crosses the line', score_from: 'Outside the scoring area', climb_at: "Can't climb here", pieces: 'Not enough pieces' };
 const MAX_LAPS = 20; // sim/path.py MAX_LAPS
 const PLAN_FORMAT = 3; // sim/path.py PLAN_FORMAT
 const DEFAULT_LAPS = 3;
@@ -1266,7 +1266,7 @@ export class PlanEditor {
       }
       // Broken rules, where they happen.
       for (const c of (!this.drag && this.mode() === 'auto' && this.analysis[pi]?.auto?.checks) || []) {
-        if ((c.level === 'foul' || c.id === 'climb_at') && c.x != null) this.addLabel(`⚠ ${FOUL_LABEL[c.id] ?? 'Rule'}`, c, { color: '--bad', below: true });
+        if ((c.level === 'foul' || ['climb_at', 'pieces'].includes(c.id)) && c.x != null) this.addLabel(`⚠ ${FOUL_LABEL[c.id] ?? 'Rule'}`, c, { color: '--bad', below: true });
       }
       // A loop's start: a gold ring around its first point (laps start and end here).
       if (path.cycle) this.add(ring(path.waypoints[0].x, path.waypoints[0].y, handle * 2, 0xf2b632), LAYER.handle);

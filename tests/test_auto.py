@@ -245,10 +245,33 @@ def test_2026_fuel_must_be_shot_from_the_alliance_zone():
     assert found["level"] == "foul" and found["rule"] == "G407"
 
 
-def test_preload_limit():
-    assert check(analyze(wp(4, 4, [act(option="fuel", count=8)]), wp(3, 4)), "preload") is None
-    assert check(analyze(wp(4, 4, [act(option="fuel", count=9)]), wp(3, 4)), "preload")["level"] == "warn"
-    assert check(analyze(wp(4, 4, [act("pickup")]), wp(3, 4, [act(option="fuel", count=30)])), "preload") is None
+def test_a_robot_cannot_score_more_than_it_has():
+    # 2026: starts with at most 8 FUEL. Each case: what it does -> points by hand.
+    def score(n):
+        return act(option="fuel", count=n)
+
+    def run(*actions):
+        body = analyze(wp(4, 4, list(actions)), wp(3, 4))
+        return body["auto"]["points"], check(body, "pieces")
+    assert run(score(8)) == (8, None)
+    points, found = run(score(9))
+    assert points == 8 and found["level"] == "warn" and "has only 8" in found["text"]
+    assert run(score(5), score(3)) == (8, None)
+    assert run(score(8), act("pickup", count=12), score(12)) == (20, None)
+    assert run(score(8), act("pickup", count=12), score(20))[0] == 8 + 12
+    assert run(score(8), score(1))[0] == 8  # none left
+    assert run(act("pickup"), score(30)) == (30, None)  # an older plan: how many is unknown
+
+
+def test_pieces_on_a_loop():
+    # 2025: preload 1, scored before lap 1; then 1 picked up and 1 scored per lap: 3 x L4 = 21. Without picking
+    # up on the way, only the preload counts.
+    def points(far):
+        body = analyze(wp(7.4, 4, [act(seconds=0.2, option="coral_l4", count=1)]), wp(6.4, 4, [far]), season="2025",
+                       cycle={"repeat": 2, "loop_points": 2})
+        return sum(a["points"] for a in body["auto"]["actions"])
+    assert points(act("pickup", 0.2, count=1)) == 21
+    assert points(act("wait", 0.2)) == 7
 
 
 def test_an_option_from_another_game_is_pointed_out():

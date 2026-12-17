@@ -21,6 +21,7 @@ export function newAction(kind, rules, id) {
     if (first) action.label = first.label; // still readable when the plan is opened in another season
     if (!action.option) action.points = 0;
   }
+  if (kind === 'pickup') action.count = 1;
   if (kind === 'score') action.count = action.option ? rules.preload_max?.value ?? 1 : 1;
   return action;
 }
@@ -30,7 +31,8 @@ export function actionName(action, rules, { short = false } = {}) {
   const options = optionsFor(action.kind, rules);
   const option = options.find((o) => o.id === action.option);
   const what = short && option && options.length === 1 ? '' : option?.label ?? (action.option ? action.label ?? action.option : '');
-  const count = action.kind === 'score' && (action.count ?? 1) > 1 ? `${action.count}${what ? ' ×' : ''}` : '';
+  // An older pick up has no count: nothing to show.
+  const count = ['score', 'pickup'].includes(action.kind) && (action.count ?? 1) > 1 ? `${action.count}${what ? ' ×' : ''}` : '';
   return [ACTIONS[action.kind].label, count, what].filter(Boolean).join(' ');
 }
 

@@ -7,7 +7,8 @@ A plan (plans/<name>.json, format_version 3) holds paths and defense zones:
                              what the robot does there, in order; it always stops for them.
                              kind: "pickup" | "score" | "climb" | "wait". option: id of a scoring
                              option in the season's match_rules.json, or null with the user's own
-                             points (per piece). label: the option's name, for when the plan is opened
+                             points (per piece). count: pieces scored or picked up (a pick up without it
+                             = unknown, so pieces aren't counted from there on). label: the option's name, for when the plan is opened
                              in another season. at_start: only used on a loop's first point, see below
     paths[i].segments[j]   = {type: "straight" | "curve", speed_mode, control: [x, y] | null}
                              segment j joins waypoint j to waypoint j+1; a curve is a

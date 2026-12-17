@@ -405,12 +405,15 @@ try {
   add('score');
   check('actions are added in order', actionsAt(1).map((a) => a.kind).join() === 'pickup,score');
   check('a score starts with the official option and the preload', actionsAt(1)[1].option === 'fuel' && actionsAt(1)[1].count === 8);
+  check('a pick up has a count', actionsAt(1)[0].count === 1);
+  type('How many', '12');
+  check('typing how many are picked up', actionsAt(1)[0].count === 12);
   const steps = editor.undoStack.length;
   const typedIn = type('Seconds', '2.5');
   check('typing seconds changes the action, in one undo step', actionsAt(1)[0].seconds === 2.5 && editor.undoStack.length === steps + 1);
   check('the box is not redrawn while typing', box.contains(typedIn));
   check('a bad number goes back to the last good one and says why', type('Seconds', '-3').value === '2.5' && actionsAt(1)[0].seconds === 2.5 && box.textContent.includes('0 to 160'));
-  check('half a piece is not used', type('How many', '2.5').value === '8' && actionsAt(1)[1].count === 8);
+  check('half a piece is not used', type('How many', '2.5', 1).value === '8' && actionsAt(1)[1].count === 8);
   key('z', { metaKey: true });
   check('undo works with the box open', actionsAt(1)[0].seconds === 1 && box.querySelector('[aria-label=Seconds]').value === '1');
   const what = box.querySelector('[aria-label=What]');
@@ -500,6 +503,7 @@ try {
   check('a clean auto fits', wrap([], good).startsWith('✓ Fits, 5.0 s to spare'));
   check('hitting something is never green', wrap([{ element: 'HUB', s_start: 1, s_end: 2, reason: 'obstacle' }], good).startsWith('⚠ Fits, but hits something'));
   check('a foul is never green', wrap([], { ...good, checks: auto.checks }).startsWith('⚠ Fits, but breaks 1 rule'));
+  check('scoring more than it has is never green', wrap([], { ...good, checks: [{ id: 'pieces', level: 'warn', text: 'x', page: 1 }] }).includes('scores more than it has'));
   const far = wrap([], { ...good, checks: [{ id: 'climb_at', level: 'warn', text: 'Too far from your TOWER to climb', gap_m: 2, reach_m: 0.3048, page: 46 }] });
   check('a climb out of reach is never green', far.startsWith("⚠ Fits, but can't climb there") && autoEl.textContent.includes('6.6 ft away'), autoEl.textContent);
   show(editor.rules);

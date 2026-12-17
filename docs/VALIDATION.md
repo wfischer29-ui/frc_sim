@@ -508,6 +508,7 @@ Tests: `tests/test_match_rules.py`, `tests/test_actions.py`, `tests/test_auto.py
 | Points | 2026: 8 × 1 + 15 = 23. 2025: LEAVE 3 + L4 7 + L1 3 = 13 | Pass |
 | Laps that fit | The suggested number fits and one more does not, both simulated | Pass |
 | Center line, 2026 | Back bumper 1 cm short of and 1 cm past x = 8.2959 m, both alliances | No foul / MAJOR FOUL |
+| Pieces, 2026 | Start with 8 FUEL: score 9 → 8 points and a warning; score 8, pick up 12, score 20 → 8 + 12 = 20 | Pass |
 | Climb within reach, 2026 | Frame edge 0.3048 m (12 in, R105) from the UPRIGHT, ± 1 cm: 15 / 0 points; blue at the red TOWER: 0 | Pass |
 | Climb, 2023 | Robot's center 9 cm inside / 11 cm outside the CHARGE STATION's edge: 12 / 0 points | Pass |
 | Starting position | A legal and an illegal start per season, both alliances | Pass |

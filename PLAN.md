@@ -313,6 +313,11 @@ sessions.
 - **1000-match kickoff simulation** (low/medium/high play × robot archetypes).
 - Auto code export in PathPlanner/Choreo format.
 - Robot log import and automatic calibration (§5.7).
+- **Match video analysis** (user's idea, 2026-12-16; starts only after the remaining stages): follow robots in event
+  livestreams, (1) for scouting and (2) to check the simulator against real driving: speeds, accelerations, cycle times,
+  seconds per action. Needs its own requirements → architecture → plan. Match mode should keep cycles and actions in a
+  form that measured ones can fill in too. To settle first: which videos we may use, and how accurate positions from
+  video are (test with our own robot, whose logs give the true answer). Video can't show currents, weight or gearing.
 - Electrical scenarios; more tools on the site; accounts for syncing plans across devices.
 
 ## 8. Risks

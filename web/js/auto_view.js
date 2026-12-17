@@ -30,7 +30,8 @@ function card({ number, auto, collisions = [], repeat, pathIndex }, rules, sever
   const hits = collisions.filter((h) => !auto.stop || h.s_start <= auto.stop.s);
   const broken = auto.checks.filter((c) => c.level === 'foul').length;
   const farClimb = auto.checks.some((c) => c.id === 'climb_at');
-  const problems = [hits.length && 'hits something', farClimb && "can't climb there", broken && `breaks ${broken} rule${broken > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+  const problems = [hits.length && 'hits something', farClimb && "can't climb there",
+    auto.checks.some((c) => c.id === 'pieces') && 'scores more than it has', broken && `breaks ${broken} rule${broken > 1 ? 's' : ''}`].filter(Boolean).join(', ');
   const name = several ? `Path ${number}: ` : '';
   let verdict = `${auto.time_s.toFixed(1)} s${problems ? `, but ${problems}` : ''}`;
   if (auto.fits === false) verdict = `✕ ${(-auto.left_s).toFixed(1)} s too long${problems ? `, and ${problems}` : ''}`;

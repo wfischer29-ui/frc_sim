@@ -11,6 +11,8 @@ How it counts (on the safe side):
 - The robot outline is the frame plus bumpers. Arms that reach further out are not modeled.
 - When time runs out the robot is taken to stop right there (really it coasts a little).
 
+- The robot can't score more pieces than it has: a full preload, plus what it picks up, minus what it
+  scored before. A pick up without a count stops this check (older plans).
 - A climb counts only where the robot can reach what it climbs ("at" in match_rules.json).
 
 Not checked: whether the robot is close enough to pick up or score, and contact with opponents.
@@ -125,7 +127,7 @@ def action_list(motion: dict, samples: list, length_s: float | None, rules: dict
         a = p["action"]
         option = options.get((a["kind"], a.get("option")))
         status = "done" if p["t_end"] <= end + EPS else "cut off" if p["t_start"] < end - EPS else "not reached"
-        worth = 0
+        worth = each = 0
         if a["kind"] in ("score", "climb"):
             each = option["points"] if option else a.get("points") or 0
             worth = each * (a.get("count", 1) if a["kind"] == "score" else 1)
@@ -136,9 +138,10 @@ def action_list(motion: dict, samples: list, length_s: float | None, rules: dict
         out.append({"id": a.get("id"), "kind": a["kind"], "option": a.get("option"), "label": option["label"] if option else a.get("label"),
                     "count": a.get("count", 1), "t_start": p["t_start"], "t_end": p["t_end"], "x": p["x"], "y": p["y"],
                     "lap": _lap(p["waypoint"], loop), "status": status, "worth": worth,
-                    "points": worth if status == "done" else 0, "gap_m": far,
+                    "points": worth if status == "done" else 0, "each": each, "known_count": "count" in a, "gap_m": far,
                     "why_not": f"too far from the {at['name']}" if far is not None else None,
                     "unknown_option": bool(a.get("option")) and option is None})
+    count_pieces(out, (rules or {}).get("preload_max"))
     # Climbs: one per robot, and the robot must still be up when the season checks it.
     judged_at_end = ((rules or {}).get("climb_judged") or {}).get("when") == "end"
     stop = min(end, samples[-1]["t"])
@@ -151,6 +154,22 @@ def action_list(motion: dict, samples: list, length_s: float | None, rules: dict
         else:
             counted = True
     return out
+
+
+def count_pieces(actions: list, preload: dict | None) -> None:
+    """Follow the pieces the robot has; a score only earns points for the ones it has (short = missing)."""
+    has = preload["value"] if preload else None
+    for a in actions:
+        if has is None or a["status"] == "not reached":
+            return
+        if a["kind"] == "pickup":
+            has = has + a["count"] if a["known_count"] else None
+        elif a["kind"] == "score":
+            if a["count"] > has:
+                a.update(short=a["count"] - has, had=has, why_not=f"the robot has only {has}" if has else "the robot has none left")
+                if a["status"] == "done":
+                    a["points"] = a["each"] * has
+            has = max(0, has - a["count"])
 
 
 def _lap(waypoint: int, loop: dict | None):
@@ -230,16 +249,13 @@ def rule_checks(samples: list, actions: list, size: dict, rules: dict, field: di
             text = (f"Too far from your {at['name']} to climb" if at["mode"] == "reach" else f"The robot climbs, but it isn't on your {at['name']}")
             add("climb_at", "warn", text, at, note=at["text"], t=a["t_start"], x=a["x"], y=a["y"], gap_m=a["gap_m"], reach_m=at.get("reach_m"))
 
-    # More pieces scored than the robot may start with, before picking any up.
-    most = rules.get("preload_max")
-    scored = 0
-    for a in actions:
-        if a["kind"] == "pickup":
-            break
-        if a["kind"] == "score" and a["status"] != "not reached":
-            scored += a["count"]
-    if most and scored > most["value"]:
-        add("preload", "warn", f"Scores {scored} before picking any up, but a robot starts with at most {most['value']}", most)
+    # More pieces scored than the robot has (count_pieces).
+    short = next((a for a in actions if a.get("short")), None)
+    if short:
+        most = rules["preload_max"]
+        has = f"has only {short['had']}" if short["had"] else "has none left"
+        add("pieces", "warn", f"Scores {short['count']}, but the robot {has}. It starts with at most {most['value']}: pick up more first, "
+            "or score fewer", most, t=short["t_start"], x=short["x"], y=short["y"])
 
     for label in sorted({a["label"] or a["option"] for a in actions if a["unknown_option"]}):
         add("option", "warn", f"\"{label}\" isn't a way to score in {rules['season']}: pick another", {})

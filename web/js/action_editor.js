@@ -68,6 +68,13 @@ export class ActionEditor {
     top.append(buttons);
     row.append(top);
 
+    if (action.kind === 'pickup') {
+      const line = make('div', 'action-line');
+      const field = numberField('How many', 'pieces', action.count ?? '', { min: 1, max: 999, step: 1 }, (v) => this.edit(i, { count: v }), true);
+      field.querySelector('input').placeholder = '?'; // an older plan: pieces aren't counted until it's typed
+      line.append(field);
+      row.append(line);
+    }
     if (action.kind === 'score' || action.kind === 'climb') {
       const line = make('div', 'action-line');
       if (action.kind === 'score') {
