@@ -96,7 +96,19 @@
     "points": 15,
     "per": "robot",
     "page": 47,
-    "note": "2 robots per alliance in AUTO; LEVEL 1 is the only level that counts in AUTO (p46)"
+    "note": "2 robots per alliance in AUTO; LEVEL 1 is the only level that counts in AUTO (p46)",
+    "at": {
+     "name": "TOWER",
+     "elements": [
+      "TOWER RUNGS",
+      "TOWER UPRIGHT"
+     ],
+     "mode": "reach",
+     "reach_m": 0.3048,
+     "text": "a ROBOT must touch a RUNG or UPRIGHT of its own TOWER (6.5.2), and may reach at most 12 in past its frame (R105, page 79)",
+     "rule": "6.5.2, R105",
+     "page": 46
+    }
    }
   ]
  },

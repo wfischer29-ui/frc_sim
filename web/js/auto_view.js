@@ -8,7 +8,7 @@ import { units } from './units.js';
 
 const CAVEAT = "If every action works. Distance and accuracy aren't checked.";
 const HOW = 'Counts only actions that finish before auto ends; pieces that land just after the buzzer are left out. '
-  + "The simulator can't tell if the robot is close enough to pick up, score or climb, and doesn't check contact with opponents.";
+  + "The simulator can't tell if the robot is close enough to pick up or score, and doesn't check contact with opponents.";
 
 // autos: [{number, auto (server result), collisions, repeat, pathIndex}]; rules: the season's match rules or null.
 export function renderAuto(el, { autos, rules, season, typedLength, several }, { onLength, onLaps }) {
@@ -29,7 +29,8 @@ function card({ number, auto, collisions = [], repeat, pathIndex }, rules, sever
   // Only what the robot drives before time runs out.
   const hits = collisions.filter((h) => !auto.stop || h.s_start <= auto.stop.s);
   const broken = auto.checks.filter((c) => c.level === 'foul').length;
-  const problems = [hits.length && 'hits something', broken && `breaks ${broken} rule${broken > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+  const farClimb = auto.checks.some((c) => c.id === 'climb_at');
+  const problems = [hits.length && 'hits something', farClimb && "can't climb there", broken && `breaks ${broken} rule${broken > 1 ? 's' : ''}`].filter(Boolean).join(', ');
   const name = several ? `Path ${number}: ` : '';
   let verdict = `${auto.time_s.toFixed(1)} s${problems ? `, but ${problems}` : ''}`;
   if (auto.fits === false) verdict = `✕ ${(-auto.left_s).toFixed(1)} s too long${problems ? `, and ${problems}` : ''}`;
@@ -53,8 +54,9 @@ function card({ number, auto, collisions = [], repeat, pathIndex }, rules, sever
   for (const check of auto.checks) {
     const icon = { ok: '✓', note: 'ℹ', warn: '⚠', foul: '⚠' }[check.level];
     const move = check.move_x_m ? `. Move the start ${distance(Math.abs(check.move_x_m))} toward the ${check.move_x_m > 0 ? 'red' : 'blue'} wall` : '';
+    const far = check.gap_m == null ? '' : check.reach_m ? `: ${distance(check.gap_m)} away, and a robot may reach only ${distance(check.reach_m)} past its frame` : `: its center is ${distance(check.gap_m)} away`;
     const when = check.t != null ? ` (at ${check.t.toFixed(1)} s)` : '';
-    const row = make('div', `auto-check ${check.level}`, `${icon} ${check.penalty && check.level === 'foul' ? `${check.penalty}: ` : ''}${check.text}${move}${when}`);
+    const row = make('div', `auto-check ${check.level}`, `${icon} ${check.penalty && check.level === 'foul' ? `${check.penalty}: ` : ''}${check.text}${far}${move}${when}`);
     if (check.rule || check.page) row.append(' ', make('span', 'auto-source', `[${[check.rule, check.page && `page ${check.page}`].filter(Boolean).join(', ')}]`));
     if (check.note) row.title = check.note;
     el.append(row);

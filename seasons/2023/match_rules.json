@@ -98,7 +98,17 @@
     "points": 8,
     "per": "robot",
     "page": 47,
-    "note": "1 robot per alliance in AUTO"
+    "note": "1 robot per alliance in AUTO",
+    "at": {
+     "name": "CHARGE STATION",
+     "elements": [
+      "CHARGE STATION"
+     ],
+     "mode": "over",
+     "text": "a DOCKED ROBOT touches only its CHARGE STATION, so its center must be over it",
+     "rule": "6.4.2",
+     "page": 47
+    }
    },
    {
     "id": "engaged",
@@ -106,7 +116,17 @@
     "points": 12,
     "per": "robot",
     "page": 47,
-    "note": "1 robot per alliance in AUTO"
+    "note": "1 robot per alliance in AUTO",
+    "at": {
+     "name": "CHARGE STATION",
+     "elements": [
+      "CHARGE STATION"
+     ],
+     "mode": "over",
+     "text": "a DOCKED ROBOT touches only its CHARGE STATION, so its center must be over it",
+     "rule": "6.4.2",
+     "page": 47
+    }
    }
   ]
  },

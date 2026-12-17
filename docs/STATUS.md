@@ -34,7 +34,7 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   - Rehearsed on three seasons: 20–30 minutes from field CAD to a reviewed field.
 - **GitHub:** public at https://github.com/wfischer29-ui/frc_sim, first pushed 2026-12-06 (37
   commits). Pushing, privacy and recovery are covered in `docs/GITHUB.md`.
-- **Tests:** `.venv/bin/python -m pytest` (190 passing on 2026-12-16), including a browser test of
+- **Tests:** `.venv/bin/python -m pytest` (195 passing on 2026-12-16), including a browser test of
   the drawing tools.
 
 - **Colors and the ⚙ menu (2026-12-10):** Dark / Light mode and a 5924 colors switch (team red
@@ -88,8 +88,8 @@ Teammates are already using the simulator and sending requests through the user 
    - "Energy used" has no sense of scale (needs the battery's capacity from a spec sheet).
 2. **Try auto mode with a real team auto:** draw one with the robot's own times and see if the result looks right
    (the user does this).
-3. **Auto mode leftovers:** warn when a climb is far from the TOWER; piece count on Pick up, so scoring more than was
-   picked up can be noticed; name the starting line on the field.
+3. **Auto mode leftovers:** piece count on Pick up, so scoring more than was picked up can be noticed; name the
+   starting line on the field. (Climbs out of reach of the TOWER: done 2026-12-16.)
 4. **Phase 8: match mode** (repeat cycles until time runs out, then climb). `sim/auto.py` is the base for it.
 5. **Kickoff prep** (early January): read through `docs/KICKOFF.md` once.
 6. **Maybe:** a `docs/FEEDBACK.md` list of teammates' requests (roles only, no names: the repo is

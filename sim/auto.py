@@ -11,15 +11,17 @@ How it counts (on the safe side):
 - The robot outline is the frame plus bumpers. Arms that reach further out are not modeled.
 - When time runs out the robot is taken to stop right there (really it coasts a little).
 
-Not checked: whether the robot is close enough to pick up, score or climb, and contact with opponents.
+- A climb counts only where the robot can reach what it climbs ("at" in match_rules.json).
+
+Not checked: whether the robot is close enough to pick up or score, and contact with opponents.
 The alliance is the half of the field the path starts on.
 """
 
 import bisect
 import math
 
-from sim.geometry import footprint, robot_size
-from sim.match_rules import for_alliance, to_alliance
+from sim.geometry import IN, footprint, robot_size
+from sim.match_rules import climb_elements, for_alliance, to_alliance
 from sim.path import MAX_LAPS
 
 EPS = 1e-6
@@ -70,6 +72,33 @@ def touches(box: list, polygon: list) -> bool:
             or any(_cross(a, b, c, d) for a, b in _edges(box) for c, d in _edges(polygon)))
 
 
+def gap(box: list, polygon: list) -> float:
+    """Shortest distance between two polygons (0 when they overlap)."""
+    if touches(box, polygon):
+        return 0.0
+
+    def to_edges(points, other):
+        return min(math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+                   for p in points for a, b in _edges(other) for dx, dy in [(b[0] - a[0], b[1] - a[1])]
+                   for t in [max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / max(dx * dx + dy * dy, 1e-12)))])
+    return min(to_edges(box, polygon), to_edges(polygon, box))
+
+
+def climb_gap(state: dict, at: dict, robot: dict, field: dict, alliance: str) -> float | None:
+    """How far (m) the robot is from being able to climb there; None = it can."""
+    shapes = [[tuple(p) for p in e["shape"]["polygon"]] for e in climb_elements(at, field, alliance)]
+    if not shapes:
+        return None  # the field file doesn't have it: can't tell
+    if at["mode"] == "over":
+        if any(_strictly_inside((state["x"], state["y"]), s) for s in shapes):
+            return None
+        far = min(gap([(state["x"], state["y"])] * 2, s) for s in shapes)
+        return far if far > EDGE_M else None
+    frame = footprint(state["x"], state["y"], state["heading_deg"], robot["frame_length_in"] * IN, robot["frame_width_in"] * IN)
+    far = min(gap(frame, s) for s in shapes)
+    return far if far > at["reach_m"] + EDGE_M else None
+
+
 # ---------- The timeline up to the buzzer ----------
 
 def state_at(samples: list, t: float) -> dict:
@@ -84,7 +113,8 @@ def state_at(samples: list, t: float) -> dict:
     return {**a, **mixed, "t": t, "heading_deg": a["heading_deg"] + turn * f}
 
 
-def action_list(motion: dict, samples: list, length_s: float | None, rules: dict | None, loop: dict | None) -> list[dict]:
+def action_list(motion: dict, samples: list, length_s: float | None, rules: dict | None, loop: dict | None,
+                robot: dict, field: dict) -> list[dict]:
     """Every action on the path in order, with when it happens, its points and whether it counts."""
     options = {(kind, o["id"]): o for kind, found in ((rules or {}).get("actions") or {}).items() for o in found}
     end = math.inf if length_s is None else length_s
@@ -99,10 +129,15 @@ def action_list(motion: dict, samples: list, length_s: float | None, rules: dict
         if a["kind"] in ("score", "climb"):
             each = option["points"] if option else a.get("points") or 0
             worth = each * (a.get("count", 1) if a["kind"] == "score" else 1)
+        at = option.get("at") if option and a["kind"] == "climb" else None
+        far = climb_gap(state_at(samples, p["t_start"]), at, robot, field, alliance_of(samples, field)) if at else None
+        if far is not None:
+            worth = 0
         out.append({"id": a.get("id"), "kind": a["kind"], "option": a.get("option"), "label": option["label"] if option else a.get("label"),
                     "count": a.get("count", 1), "t_start": p["t_start"], "t_end": p["t_end"], "x": p["x"], "y": p["y"],
                     "lap": _lap(p["waypoint"], loop), "status": status, "worth": worth,
-                    "points": worth if status == "done" else 0, "why_not": None,
+                    "points": worth if status == "done" else 0, "gap_m": far,
+                    "why_not": f"too far from the {at['name']}" if far is not None else None,
                     "unknown_option": bool(a.get("option")) and option is None})
     # Climbs: one per robot, and the robot must still be up when the season checks it.
     judged_at_end = ((rules or {}).get("climb_judged") or {}).get("when") == "end"
@@ -187,6 +222,14 @@ def rule_checks(samples: list, actions: list, size: dict, rules: dict, field: di
                 f"{'inside it' if place['mode'] == 'inside' else 'at least partly inside it'}", place, note=place["text"], t=wrong[0]["t_start"], x=wrong[0]["x"],
                 y=wrong[0]["y"], times=len(wrong), penalty=place.get("penalty"))
 
+    # Climbs where the robot can't reach what it climbs.
+    for option in rules["actions"].get("climb", []):
+        wrong = [a for a in actions if a["option"] == option["id"] and a["kind"] == "climb" and a["gap_m"] is not None and a["status"] != "not reached"]
+        if wrong:
+            at, a = option["at"], wrong[0]
+            text = (f"Too far from your {at['name']} to climb" if at["mode"] == "reach" else f"The robot climbs, but it isn't on your {at['name']}")
+            add("climb_at", "warn", text, at, note=at["text"], t=a["t_start"], x=a["x"], y=a["y"], gap_m=a["gap_m"], reach_m=at.get("reach_m"))
+
     # More pieces scored than the robot may start with, before picking any up.
     most = rules.get("preload_max")
     scored = 0
@@ -223,7 +266,7 @@ def auto_result(samples: list, motion: dict, robot: dict, field: dict, rules: di
     without rules; loop: {"repeat", "loop_points"} for a path that starts with a loop."""
     length = rules["auto"]["length_s"] if rules else length_s
     time_s = motion["time_s"]
-    actions = action_list(motion, samples, length, rules, loop)
+    actions = action_list(motion, samples, length, rules, loop, robot, field)
     checks, leave = [], None
     if rules and len(samples) > 1:
         checks, leave = rule_checks(samples, actions, robot_size(robot), rules, field, length)

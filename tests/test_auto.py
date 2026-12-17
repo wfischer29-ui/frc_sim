@@ -89,7 +89,7 @@ def test_defense_is_its_own_time():
 
 def test_points_add_up():
     # 2026: 8 FUEL x 1 + TOWER LEVEL 1 x 15 = 23. 2025: LEAVE 3 + L4 7 + L1 3 = 13.
-    a = analyze(wp(4, 4, [act(option="fuel", count=8)]), wp(2, 4, [act("climb", 3, option="tower_l1")]))["auto"]
+    a = analyze(wp(4, 4, [act(option="fuel", count=8)]), wp(1.7, 4, [act("climb", 3, option="tower_l1")]))["auto"]
     assert a["points"] == 23 and a["leave"] is None
     a = analyze(wp(7.4, 4, [act(option="coral_l4")]), wp(5.9, 1.5, [act("pickup")]), wp(5.9, 1.4, [act(option="coral_l1")]),
                 season="2025")["auto"]
@@ -102,14 +102,43 @@ def test_own_points_without_an_official_value():
 
 def test_climb_must_still_be_up_at_the_end():
     climb = act("climb", 2, option="tower_l1")
-    assert analyze(wp(4, 4), wp(2, 4, [climb, act("wait", 1)]))["auto"]["points"] == 15
-    left = analyze(wp(4, 4), wp(2, 4, [climb]), wp(3, 4))["auto"]
+    assert analyze(wp(4, 4), wp(1.7, 4, [climb, act("wait", 1)]))["auto"]["points"] == 15
+    left = analyze(wp(4, 4), wp(1.7, 4, [climb]), wp(3, 4))["auto"]
     assert left["points"] == 0 and "drives off" in left["actions"][0]["why_not"]
 
 
 def test_two_climbs_count_once():
     climb = act("climb", 2, option="tower_l1")
-    assert analyze(wp(4, 4), wp(2, 4, [climb, climb]))["auto"]["points"] == 15
+    assert analyze(wp(4, 4), wp(1.7, 4, [climb, climb]))["auto"]["points"] == 15
+
+
+UPRIGHT_X = 1.105  # front of the blue TOWER UPRIGHTS (docs/FIELD_2026_GEOMETRY.md)
+
+
+@pytest.mark.parametrize("past_m, counts", [(-0.01, True), (0.01, False)])
+def test_2026_climb_must_be_within_reach_of_the_tower(past_m, counts):
+    # 27 in frame: 0.3429 m from its center to its edge, then at most 12 in (0.3048 m) of reach (R105).
+    x = UPRIGHT_X + 0.3048 + 27 * 0.0254 / 2 + past_m
+    # y = 3.6 puts the frame straight in front of the UPRIGHT at y = 3.298 to 3.336 m.
+    body = analyze(wp(4, 3.6), wp(x, 3.6, [act("climb", 2, option="tower_l1")]))
+    assert body["auto"]["points"] == (15 if counts else 0)
+    found = check(body, "climb_at")
+    assert (found is None) == counts
+    if not counts:
+        assert found["gap_m"] == pytest.approx(0.3148, abs=0.002) and found["rule"] == "6.5.2, R105"
+
+
+def test_2026_climb_on_the_wrong_tower():
+    climb = act("climb", 1, option="tower_l1")
+    assert analyze(wp(12.5, 4.3), wp(14.9, 4.3, [climb]))["auto"]["points"] == 15  # red on the red TOWER
+    assert analyze(wp(4, 4.3), wp(14.9, 4.3, [climb]))["auto"]["points"] == 0  # blue on the red TOWER
+
+
+@pytest.mark.parametrize("x, points", [(3.1, 12), (2.9, 0)])
+def test_2023_docked_means_on_the_charge_station(x, points):
+    # The blue CHARGE STATION starts at x = 3.013 m; the robot's center must be over it.
+    body = analyze(wp(1.5, 2.7), wp(x, 2.7, [act("climb", 1, option="engaged")]), season="2023")
+    assert body["auto"]["actions"][0]["points"] == points
 
 
 # ---------- Laps ----------

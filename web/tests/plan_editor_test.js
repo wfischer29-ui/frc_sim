@@ -500,6 +500,8 @@ try {
   check('a clean auto fits', wrap([], good).startsWith('✓ Fits, 5.0 s to spare'));
   check('hitting something is never green', wrap([{ element: 'HUB', s_start: 1, s_end: 2, reason: 'obstacle' }], good).startsWith('⚠ Fits, but hits something'));
   check('a foul is never green', wrap([], { ...good, checks: auto.checks }).startsWith('⚠ Fits, but breaks 1 rule'));
+  const far = wrap([], { ...good, checks: [{ id: 'climb_at', level: 'warn', text: 'Too far from your TOWER to climb', gap_m: 2, reach_m: 0.3048, page: 46 }] });
+  check('a climb out of reach is never green', far.startsWith("⚠ Fits, but can't climb there") && autoEl.textContent.includes('6.6 ft away'), autoEl.textContent);
   show(editor.rules);
   autoEl.querySelector('.auto-laps button').click();
   check('the laps button gives the suggested laps', JSON.stringify(used) === '[[0,2]]');

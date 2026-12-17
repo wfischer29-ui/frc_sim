@@ -15,6 +15,9 @@ written once, for the blue alliance; "symmetry" says how the red half of the fie
     leave.judged      "any_time" during auto, or at the "end" of auto; leave is null without such points
     actions.score / actions.climb  = [{id, label, points, per: "piece" | "robot", page}]
                       "from" (optional) = where the robot must be to score it: {area, mode, blue_polygon, ...}
+                      "at" (optional, climbs) = what the robot must be at: {name, elements: field element names
+                      (or how they begin), mode: "reach" = frame within reach_m of one of them,
+                      "over" = the robot's center above one of them, text, rule, page}
     climb_judged      when a climb is checked (optional)
     reminders         rules the simulator can't check, shown as text: [{text, rule, page}]
 
@@ -64,10 +67,22 @@ def validate_match_rules(rules: dict, field: dict) -> list[str]:
         for o in options:
             if not (o.get("label") and o.get("page") and o.get("points", 0) > 0 and o.get("per") in ("piece", "robot")):
                 problems.append(f"actions.{kind} {o.get('id')}: needs label, points, per and page")
+            at = o.get("at")
+            if at:
+                if at.get("mode") not in ("reach", "over") or not at.get("page") or (at["mode"] == "reach" and not at.get("reach_m", 0) > 0):
+                    problems.append(f"actions.{kind} {o.get('id')}: at needs mode, page and (for reach) reach_m")
+                for alliance in ("blue", "red"):
+                    if not climb_elements(at, field, alliance):
+                        problems.append(f"actions.{kind} {o.get('id')}: the field has no {alliance} {at.get('elements')}")
             place = o.get("from")
             if place and (place.get("mode") not in ("inside", "overlap") or len(place.get("blue_polygon", [])) < 3 or not place.get("page")):
                 problems.append(f"actions.{kind} {o.get('id')}: from needs mode, blue_polygon and page")
     return problems
+
+
+def climb_elements(at: dict, field: dict, alliance: str) -> list[dict]:
+    """The field elements of one alliance that a climb's "at" names."""
+    return [e for e in field["elements"] if e.get("alliance") == alliance and e.get("name", "").startswith(tuple(at.get("elements", [])))]
 
 
 def to_alliance(polygon: list, rules: dict, field: dict, alliance: str) -> list[tuple]:
