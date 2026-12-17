@@ -318,6 +318,11 @@ sessions.
   seconds per action. Needs its own requirements → architecture → plan. Match mode should keep cycles and actions in a
   form that measured ones can fill in too. To settle first: which videos we may use, and how accurate positions from
   video are (test with our own robot, whose logs give the true answer). Video can't show currents, weight or gearing.
+  Starting point: Team 2102's **Parallax** (the user's inspiration) already tracks all six robots from event video and exports
+  JSON: [post](https://www.chiefdelphi.com/t/2102-build-thread-2026-2027-open-alliance/521559/79),
+  [results](https://parallax.team2102.org), [code](https://github.com/Paradox2102/frc-vision-scorer) (AGPL-3.0: copying its
+  code into ours would put our project under that license too; check before reusing any). First question then: use or
+  work with Parallax, or build our own?
 - Electrical scenarios; more tools on the site; accounts for syncing plans across devices.
 
 ## 8. Risks

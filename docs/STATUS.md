@@ -90,7 +90,10 @@ Teammates are already using the simulator and sending requests through the user 
    (the user does this).
 3. **Auto mode leftover:** name the starting line on the field. (Climbs out of reach and scoring more pieces than the
    robot has: done 2026-12-16.)
-4. **Phase 8: match mode** (repeat cycles until time runs out, then climb). `sim/auto.py` is the base for it.
+4. **Phase 8: match mode: start here next session.** Nothing built yet. Proposed to the user, not confirmed: first one robot
+   and one strategy (how many cycles fit, what would it score?), then comparing strategies, whole alliances later. Begin
+   with questions and a plan to approve, as for auto mode. `sim/auto.py` is the base; keep cycles and actions in a form
+   that times measured from video can fill in.
 5. **Kickoff prep** (early January): read through `docs/KICKOFF.md` once.
 6. **After all the stages above: match video analysis** from livestreams, for scouting and for checking the simulator
    against real matches (`PLAN.md`, Later). Don't start it earlier.
@@ -101,6 +104,10 @@ Phase 6 is done: 6.1 battery model, 6.2 sag, 6.3 metrics, 6.4 charts, 6.5 review
 checked by the physics-expert, ux-review and its fixes; `docs/VALIDATION.md`, Phase 6.5).
 
 ## Open questions
+
+- **Moving away from a local server** (user asked, 2026-12-16): possible later, not decided. Options: run the Python physics
+  inside the browser (a plain website, could still work offline), or host the server online (shared plans, but needs
+  logins, upkeep and internet).
 
 - **Old server still running:** if new features don't show up, a server started before the
   change (without auto-reload) may still be running old code. Restart it. On 2026-12-10 one from
