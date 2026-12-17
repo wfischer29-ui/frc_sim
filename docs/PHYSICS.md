@@ -35,7 +35,8 @@ Drivetrain efficiency still reduces the *force* at the wheel while accelerating.
 | Forward pass | speed up as hard as allowed: motor torque falls with speed, weight transfer, grip shared with turning (√(a_forward² + a_sideways²) ≤ min(μg, tipping)), and spinning up takes torque: a = F ÷ (m + I·(dheading/ds) ÷ r) | sideways limit set exactly at tipping, no safety margin (ESTIMATE); spinning cap uses the motor curve at robot speed, not the fastest wheel's (ESTIMATE) |
 | Backward pass | braking with full current-limited torque; gearbox friction helps slow down, so force = torque × ratio ÷ (efficiency × radius) | |
 | Turning time | a heading change takes at least a trapezoid turn: top turn rate v_top ÷ 0.386 m, turn acceleration 4 × wheel force × 0.386 m ÷ I. If the drive would be quicker, that stretch is driven slower; a heading change within 5 cm is a turn in place (stop, turn, go). | I = m·(L² + W²) ÷ 12 with the bumpers' size (ESTIMATE: uniform box) |
-| Time | Δs ÷ average speed, summed (a step at rest at both ends: 2√(Δs ÷ a)); plus each defense zone's delay | |
+| Time | Δs ÷ average speed, summed (a step at rest at both ends: 2√(Δs ÷ a)); plus pauses | |
+| Pauses | actions at a point (pick up, score, climb, wait), turns in place and a defense zone's delay: the robot stands still and only the electronics draw current (3 A) | a real turn in place uses some motor power too, so its energy is slightly low |
 
 Checks: `tests/test_profile.py` (trapezoid and triangle by hand, exact Bezier curvature, the
 reviewer's hand calculations for a 5 m sprint and a 90° corner, Stop vs Reach, spinning, turn in

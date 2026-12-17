@@ -34,7 +34,7 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   - Rehearsed on three seasons: 20–30 minutes from field CAD to a reviewed field.
 - **GitHub:** public at https://github.com/wfischer29-ui/frc_sim, first pushed 2026-12-06 (37
   commits). Pushing, privacy and recovery are covered in `docs/GITHUB.md`.
-- **Tests:** `.venv/bin/python -m pytest` (123 passing on 2026-12-16), including a browser test of
+- **Tests:** `.venv/bin/python -m pytest` (190 passing on 2026-12-16), including a browser test of
   the drawing tools.
 
 - **Colors and the ⚙ menu (2026-12-10):** Dark / Light mode and a 5924 colors switch (team red
@@ -59,6 +59,10 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   now. Drawing only: path times did not change.
 - **Paths fade behind objects in 3D (2026-12-16):** where the HUB or another part is in front, only a faint
   copy of the line shows (`fadeBehind` in `plan_editor.js`). Over BUMPs lines follow the surface (`drape`). 2D is unchanged.
+- **Auto mode (2026-12-16, Phase 8):** Free drive | Auto switch, Action tool (A), Auto box at the top of Charts &
+  data, countdown on the Play bar, rules and points for 2023–2026. Rules checked by the rules-lawyer against the
+  manuals and official Q&A; page tried by the ux-reviewer and its main findings fixed. Saved plans are now
+  format_version 3: teammates with their own copy need the latest code to open them.
 
 ## Phase status (PLAN.md)
 
@@ -72,7 +76,7 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 | 5 Physics engine | Engine and review done. Waiting on a MoSim recording and a BLine curved-path time from a teammate |
 | 6 Data window (charts, battery model, metrics) | Done (2026-12-10); a few small ux items left (below) |
 | 7 Kickoff day | 2027 kickoff: follow `docs/KICKOFF.md` |
-| 8 Cycles and match modes | Cycle tool done early; auto mode and match mode later |
+| 8 Cycles and match modes | Cycle tool and auto mode done; match mode later |
 
 ## Next steps, in order
 
@@ -82,10 +86,13 @@ Teammates are already using the simulator and sending requests through the user 
 1. **Leftovers from the Phase 6 ux-review:**
    - "Path too short" for paths under ~10 cm.
    - "Energy used" has no sense of scale (needs the battery's capacity from a spec sheet).
-2. **Phase 8: auto mode, then match mode** (repeat cycles until time runs out, then climb). Loops
-   that continue are the base for it.
-3. **Kickoff prep** (early January): read through `docs/KICKOFF.md` once.
-4. **Maybe:** a `docs/FEEDBACK.md` list of teammates' requests (roles only, no names: the repo is
+2. **Try auto mode with a real team auto:** draw one with the robot's own times and see if the result looks right
+   (the user does this).
+3. **Auto mode leftovers:** warn when a climb is far from the TOWER; piece count on Pick up, so scoring more than was
+   picked up can be noticed; name the starting line on the field.
+4. **Phase 8: match mode** (repeat cycles until time runs out, then climb). `sim/auto.py` is the base for it.
+5. **Kickoff prep** (early January): read through `docs/KICKOFF.md` once.
+6. **Maybe:** a `docs/FEEDBACK.md` list of teammates' requests (roles only, no names: the repo is
    public); `docs/ARCHITECTURE.md`.
 
 Phase 6 is done: 6.1 battery model, 6.2 sag, 6.3 metrics, 6.4 charts, 6.5 review (regen peak
@@ -99,6 +106,8 @@ checked by the physics-expert, ux-review and its fixes; `docs/VALIDATION.md`, Ph
 
 - **2026 NEUTRAL ZONE depth:** 283 in (manual) vs 240 in (drawings). The CAD can't settle it, so
   this needs the official Q&A. Details in `docs/FIELD_2026_GEOMETRY.md` §8.
+- **2026 CENTER LINE edge (G403):** the manual doesn't say which edge of the tape counts. We use the far edge, as the
+  official 2024 Q&A (Q43) did for the same wording.
 - **Mouse-wheel zoom** on a real mouse can't be tested headless. A person needs to try it.
 
 ## Things that live only on this computer (not in git)

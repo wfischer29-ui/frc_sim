@@ -158,7 +158,7 @@ def test_start_touching_a_bump_is_illegal():
     bump = next(e for e in field["elements"] if e["type"] == "bump" and e["alliance"] == "blue")["shape"]["polygon"]
     y = sum(p[1] for p in bump) / len(bump)
     edge = min(p[0] for p in bump)
-    assert check(analyze(wp(edge - half() + 0.02, y), wp(1.5, y)), "start")["level"] == "foul"
+    assert check(analyze(wp(edge - half() + 0.02, y), wp(1.5, y)), "start_touch")["level"] == "foul"
 
 
 # ---------- Crossing the middle ----------
@@ -210,6 +210,8 @@ def test_leave_is_judged_any_time_or_at_the_end():
 def test_2026_fuel_must_be_shot_from_the_alliance_zone():
     shoot = act(option="fuel", count=8)
     assert check(analyze(wp(4, 4), wp(3, 4, [shoot])), "score_from") is None
+    start = check(analyze(wp(2, 4), wp(1.5, 4)), "start")  # line's near edge 3.978 m, front bumper at 2 m + half
+    assert start["move_x_m"] == pytest.approx(3.978 - 2 - half(), abs=1e-6)
     found = check(analyze(wp(4, 4), wp(6, 4, [shoot])), "score_from")
     assert found["level"] == "foul" and found["rule"] == "G407"
 
@@ -221,7 +223,9 @@ def test_preload_limit():
 
 
 def test_an_option_from_another_game_is_pointed_out():
-    assert check(analyze(wp(4, 4, [act(option="coral_l4")]), wp(3, 4)), "option")["level"] == "warn"
+    body = analyze(wp(4, 4, [act(option="coral_l4", label="CORAL on L4")]), wp(3, 4))
+    assert check(body, "option")["level"] == "warn" and "CORAL on L4" in check(body, "option")["text"]
+    assert body["auto"]["points"] == 0
 
 
 # ---------- A season without rules ----------

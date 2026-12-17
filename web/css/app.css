@@ -110,7 +110,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   border-radius: 18px; max-width: 100%; width: max-content;
   background: var(--glass); border: 1px solid var(--frame);
 }
-.toolbar button { font-size: 13px; border-radius: 999px; white-space: nowrap; }
+.toolbar button { font-size: 13px; border-radius: 999px; white-space: nowrap; padding: 5px 8px; }
 .field-canvas { flex: 1; position: relative; min-width: 0; }
 .field-canvas canvas { display: block; width: 100%; height: 100%; }
 .field-footer {
@@ -313,3 +313,54 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
 }
 
+
+/* ---------- Auto mode ---------- */
+/* What the robot does at a point (web/js/action_editor.js), over the field next to the point. */
+.action-box {
+  position: absolute; z-index: 3; width: 326px; max-height: calc(100% - 8px); overflow-y: auto; padding: 8px 10px;
+  border-radius: 8px; background: var(--panel); border: 1px solid var(--accent); font-size: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.action-box[hidden] { display: none; }
+.action-head, .action-line { display: flex; align-items: center; gap: 8px; }
+.action-head { justify-content: space-between; margin-bottom: 4px; }
+.action-row { padding: 6px 8px; margin-bottom: 6px; border-radius: 6px; background: var(--panel-2); display: grid; gap: 6px; }
+.action-line > strong { flex: 1; }
+.action-line select { flex: 1; min-width: 0; padding: 4px 6px; }
+.action-box button { padding: 3px 8px; font-size: 12px; }
+.action-buttons { display: flex; gap: 4px; }
+.action-number { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--muted); }
+.action-number input, .auto-length input {
+  width: 58px; font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px;
+}
+.action-error { color: var(--bad); }
+.action-add { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); }
+.action-note { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
+/* The result (web/js/auto_view.js), at the top of Charts & data. */
+.auto-results { display: grid; gap: 8px; margin-bottom: 8px; }
+.auto-results:empty { display: none; }
+.auto-card { padding: 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--accent); }
+.auto-head { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; font-weight: 600; }
+.auto-good { color: var(--ok); }
+.auto-bad { color: var(--bad); }
+.auto-points { white-space: nowrap; }
+.auto-sub, .auto-empty { color: var(--muted); font-size: 12px; margin: 0; }
+.auto-list { list-style: none; margin: 6px 0; padding: 0; font-size: 12px; display: grid; gap: 2px; }
+.auto-list li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
+.auto-list small { color: var(--muted); grid-column: 1 / -1; }
+.auto-list .missed, .auto-list .missed small { color: var(--bad); }
+.auto-earned { font-weight: 600; }
+.auto-cut { font-size: 12px; margin-top: 4px; color: var(--warn); }
+.auto-laps { font-size: 12px; margin: 6px 0; }
+.auto-laps button { padding: 2px 8px; font-size: 12px; }
+.auto-check { font-size: 12px; padding: 5px 8px; border-radius: 6px; margin-top: 4px; }
+.auto-check.ok { color: var(--ok); padding: 0; }
+.auto-check.note { color: var(--muted); padding: 0; }
+.auto-check.warn { background: var(--warn-bg); color: var(--warn-text); }
+.auto-check.foul { background: var(--bad-bg); color: var(--bad-soft); }
+.auto-source { opacity: 0.75; }
+.auto-reminders { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.auto-reminders summary { cursor: pointer; }
+.auto-reminders div { margin: 4px 0 0 14px; }
+.auto-length { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }

@@ -3,11 +3,12 @@
 A plan (plans/<name>.json, format_version 3) holds paths and defense zones:
 
     paths[i].waypoints[j]  = {id, x, y, stop, heading_deg}   (heading_deg may be null)
-    paths[i].waypoints[j].actions = [{id, kind, seconds, option, count, points, at_start}] (optional)
+    paths[i].waypoints[j].actions = [{id, kind, seconds, option, label, count, points, at_start}] (optional)
                              what the robot does there, in order; it always stops for them.
                              kind: "pickup" | "score" | "climb" | "wait". option: id of a scoring
                              option in the season's match_rules.json, or null with the user's own
-                             points (per piece). at_start: only used on a loop's first point, see below
+                             points (per piece). label: the option's name, for when the plan is opened
+                             in another season. at_start: only used on a loop's first point, see below
     paths[i].segments[j]   = {type: "straight" | "curve", speed_mode, control: [x, y] | null}
                              segment j joins waypoint j to waypoint j+1; a curve is a
                              quadratic Bezier bent toward its control point
@@ -151,6 +152,8 @@ def action_problems(action: dict) -> list[str]:
         problems.append(f"action seconds must be from 0 to {MAX_ACTION_S}")
     if "count" in action and (not isinstance(action["count"], int) or not _number(action["count"], 1, 999)):
         problems.append("action count must be a whole number from 1 to 999")
+    if action.get("label") is not None and not (isinstance(action["label"], str) and len(action["label"]) <= 80):
+        problems.append("action label must be text of at most 80 characters")
     if action.get("points") is not None and not _number(action["points"], 0, 999):
         problems.append("action points must be from 0 to 999")
     return problems

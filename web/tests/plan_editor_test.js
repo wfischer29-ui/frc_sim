@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { PlanEditor } from '/js/plan_editor.js';
 import { climbables, restPose, surfaceHeight } from '/js/ground.js';
 import { renderPlanSummary } from '/js/plan_summary_view.js';
+import { ActionEditor } from '/js/action_editor.js';
+import { groupActions, renderAuto } from '/js/auto_view.js';
 import { ChartsView, lapSpans, ticks, valueAt } from '/js/charts_view.js';
 
 const results = [];
@@ -15,6 +17,7 @@ const saved = {};
 const puts = [];
 const versions = {}; // like sim/plans.py: a save must be based on the latest version
 let versionCount = 0;
+let lastAnalyze = null; // the last path sent to the server
 let slowSave = 0; // ms a save takes
 const saveAs = (name, plan) => { saved[name] = plan; versions[name] = `v${++versionCount}`; };
 window.fetch = async (url, options = {}) => {
@@ -35,6 +38,7 @@ window.fetch = async (url, options = {}) => {
     return saved[name] ? reply(JSON.parse(JSON.stringify(saved[name])), 200, versions[name]) : reply({ detail: 'missing' }, 404);
   }
   if (u.pathname === '/api/path/analyze') {
+    lastAnalyze = JSON.parse(options.body);
     return reply({ length_m: 1, samples: [{ x: 0, y: 0, s: 0, heading_deg: 0 }], segment_start_s: [0], waypoint_s: [0, 1], collisions: [] });
   }
   if (u.pathname === '/api/gray-areas') return reply({ heading_deg: 0, polygons: [], wall_bands: [] });
@@ -47,9 +51,12 @@ const view = {
   field: { size: { length: 16, width: 8 } },
   renderer: { domElement: document.createElement('canvas') },
   metersPerPixel: () => 0.01,
+  toScreen: (x, y) => ({ x: x * 100, y: (8 - y) * 100 }),
 };
 let conflict = null;
-const editor = new PlanEditor(view, { getSeason: () => '2026', onConflict: (c) => { conflict = c; } });
+const editor = new PlanEditor(view, { getSeason: () => '2026', onConflict: (c) => { conflict = c; },
+  onChange: () => actionEditor?.refresh(), onActionTarget: () => actionEditor?.render() });
+let actionEditor = null;
 const plan = () => editor.plan;
 const path = (i = 0) => editor.plan.paths[i];
 const ev = { shiftKey: false };
@@ -370,6 +377,138 @@ try {
   check('a path follows the BUMP and is flat elsewhere', near(Math.max(...heights.map((h) => h[1])), 0.1654, 0.006)
     && heights.filter(([x]) => x < 3.99 || x > 5.14).every((h) => h[1] === 0));
   view.ground = [];
+
+  // ---------- Auto mode: actions at points ----------
+  {
+  const line3 = (id, y, extra = {}) => ({ id, heading_points: [], segments: [1, 2].map(() => ({ type: 'straight', speed_mode: 'max', control: null })),
+    waypoints: [2, 5, 8].map((x, i) => ({ id: `${id}${i}`, x, y, stop: i !== 1, heading_deg: null })), ...extra });
+  const field = document.createElement('div');
+  field.style.cssText = 'position:relative;width:1600px;height:800px';
+  document.body.append(field);
+  actionEditor = new ActionEditor(field, editor);
+  const box = actionEditor.el;
+  const add = (kind) => box.querySelector(`[data-add=${kind}]`).click();
+  const type = (label, value, i = 0) => {
+    const input = box.querySelectorAll(`[aria-label="${label}"]`)[i];
+    input.value = value;
+    input.dispatchEvent(new Event('change'));
+    return input;
+  };
+  const actionsAt = (i, p = 0) => path(p).waypoints[i].actions ?? [];
+  editor.setRules({ preload_max: { value: 8 }, actions: { score: [{ id: 'fuel', label: 'FUEL', points: 1 }], climb: [] } });
+  editor.setPlan({ ...sample, name: 'Actions', paths: [line3('a', 4)] });
+  editor.setTool('action');
+  check('the action box is closed at first', box.hidden);
+  click(5, 4);
+  check('clicking a point opens its action box', !box.hidden && box.textContent.includes('Path 1, point 2'));
+  add('pickup');
+  add('score');
+  check('actions are added in order', actionsAt(1).map((a) => a.kind).join() === 'pickup,score');
+  check('a score starts with the official option and the preload', actionsAt(1)[1].option === 'fuel' && actionsAt(1)[1].count === 8);
+  const steps = editor.undoStack.length;
+  const typedIn = type('Seconds', '2.5');
+  check('typing seconds changes the action, in one undo step', actionsAt(1)[0].seconds === 2.5 && editor.undoStack.length === steps + 1);
+  check('the box is not redrawn while typing', box.contains(typedIn));
+  check('a bad number goes back to the last good one and says why', type('Seconds', '-3').value === '2.5' && actionsAt(1)[0].seconds === 2.5 && box.textContent.includes('0 to 160'));
+  check('half a piece is not used', type('How many', '2.5').value === '8' && actionsAt(1)[1].count === 8);
+  key('z', { metaKey: true });
+  check('undo works with the box open', actionsAt(1)[0].seconds === 1 && box.querySelector('[aria-label=Seconds]').value === '1');
+  const what = box.querySelector('[aria-label=What]');
+  what.value = '__other__';
+  what.dispatchEvent(new Event('change'));
+  type('Points', '2.5');
+  check('Other: the user types the points', actionsAt(1)[1].option === null && actionsAt(1)[1].points === 2.5);
+  box.querySelector('[aria-label="Do this one earlier"]').click();
+  check('an action can be moved earlier', actionsAt(1).map((a) => a.kind).join() === 'score,pickup');
+  check('its name is drawn on the field', editor.labels.children.length === 1);
+  editor.setTool('stopreach');
+  check('another tool closes the box', box.hidden);
+  click(5, 4);
+  check('a point with actions cannot become Reach', path().waypoints[1].stop === false && editor.summary().paths[0].stops === 3);
+  editor.setTool('action');
+  click(5, 4);
+  key('Delete');
+  editor.deleteSelection(); // the toolbar's 🗑
+  check('Delete with the box open keeps the point and the plan', path()?.waypoints.length === 3);
+  box.querySelector('[aria-label="Remove this action"]').click();
+  box.querySelector('[aria-label="Remove this action"]').click();
+  check('removing every action leaves none behind', !('actions' in path().waypoints[1]));
+  key('Escape');
+  check('Escape closes the box', box.hidden);
+  click(3.5, 4);
+  check('clicking the line opens nothing', box.hidden);
+
+  // The mode is saved with the plan and sent to the server.
+  check('old plans open in Free drive', editor.mode() === 'free');
+  editor.setMode('auto');
+  await wait(700);
+  check('Auto is saved and sent to the server', saved.Actions.mode === 'auto' && lastAnalyze.auto !== null);
+  editor.setAutoLength(12);
+  await wait(50);
+  check('a typed auto length is sent', lastAnalyze.auto.length_s === 12);
+  editor.setMode('free');
+  await wait(50);
+  check('Free drive sends no auto', lastAnalyze.auto === null);
+
+  // Joining, closing and opening paths keeps their actions.
+  const act = (id, extra = {}) => ({ id, kind: 'wait', seconds: 1, ...extra });
+  const ids = (i, p = 0) => actionsAt(i, p).map((a) => `${a.id}${a.at_start === false ? '-' : ''}`).join();
+  const [first, second] = [line3('a', 4), line3('b', 6)];
+  first.waypoints[2].actions = [act('end')];
+  second.waypoints[0].actions = [act('start')];
+  editor.setPlan({ ...sample, name: 'Join', paths: [first, second] });
+  editor.setTool('select');
+  drag({ x: 2, y: 6 }, { x: 8, y: 4 });
+  check('joined paths keep the actions of both points', plan().paths.length === 1 && ids(2) === 'end,start');
+  const back = line3('c', 4);
+  Object.assign(back.waypoints[2], { x: 2.05, y: 4.05, actions: [act('home')] });
+  back.waypoints[0].actions = [act('preload')];
+  editor.setPlan({ ...sample, name: 'Close', paths: [back] });
+  editor.setTool('cycle');
+  window.prompt = () => '3';
+  click(5, 4);
+  check('closing a loop keeps what the robot does on coming back', path().waypoints.length === 2 && ids(0) === 'home-,preload', ids(0));
+  editor.setTool('action');
+  click(2, 4);
+  check('a loop start asks about before lap 1', [...box.querySelectorAll('[type=checkbox]')].map((c) => c.checked).join() === 'false,true');
+  editor.setLaps(0, 5);
+  check('Use N laps changes the loop', path().cycle.repeat === 5);
+  const exit = line3('d', 4, { cycle: { repeat: 2, loop_points: 2 } });
+  exit.segments.push({ ...exit.segments[0] });
+  exit.waypoints[0].actions = [act('home', { at_start: false }), act('preload')];
+  editor.setPlan({ ...sample, name: 'Open', paths: [exit] });
+  editor.setTool('cycle');
+  window.prompt = () => '0';
+  click(5, 4);
+  check('opening a loop: before driving only what happened before lap 1', ids(0) === 'preload' && actionsAt(2).length === 2 && !actionsAt(2).some((a) => 'at_start' in a));
+
+  // The Auto box.
+  const autoEl = document.createElement('div');
+  const done = { id: 's', kind: 'score', option: 'fuel', count: 2, status: 'done', points: 2, why_not: null, t_start: 0, t_end: 1.5, lap: 0 };
+  const auto = { fits: false, left_s: -1.5, time_s: 21.5, length_s: 20, points: 4, drive_s: 18.5, action_s: 3, defense_s: 0, leave: null,
+    actions: [done, { ...done }, { ...done, status: 'not reached', points: 0 }], laps_fit: { laps: 2, left_s: 3 }, reminders: [],
+    checks: [{ id: 'crossing', level: 'foul', text: 'CENTER LINE: no', rule: 'G403', page: 64, penalty: 'MAJOR FOUL', t: 5 }] };
+  const used = [];
+  const show = (rules, one = auto) => renderAuto(autoEl, { autos: [{ number: 1, pathIndex: 0, auto: one, repeat: 3 }], rules, season: '2026', several: false },
+    { onLength: (s) => used.push(s), onLaps: (p, n) => used.push([p, n]) });
+  show(editor.rules);
+  check('a loop action is one line for all laps', groupActions(auto.actions).length === 1 && autoEl.textContent.includes('+41.5 s each, 2 of 3 times (start + each lap) in time'), autoEl.textContent);
+  check('the auto box says too long, points and the rule', ['1.5 s too long', '4 points', 'MAJOR FOUL', 'G403, page 64'].every((t) => autoEl.textContent.includes(t)));
+  check('it says how much to save and the longest action', autoEl.textContent.includes('save 1.5 s. Longest action: Score 2 × FUEL, 4.5 s in all'), autoEl.textContent);
+  const good = { ...auto, fits: true, left_s: 5, checks: [] };
+  const wrap = (collisions, one) => { renderAuto(autoEl, { autos: [{ number: 1, pathIndex: 0, auto: one, collisions, repeat: 3 }], rules: editor.rules }, {}); return autoEl.querySelector('.auto-head').textContent; };
+  check('a clean auto fits', wrap([], good).startsWith('✓ Fits, 5.0 s to spare'));
+  check('hitting something is never green', wrap([{ element: 'HUB', s_start: 1, s_end: 2, reason: 'obstacle' }], good).startsWith('⚠ Fits, but hits something'));
+  check('a foul is never green', wrap([], { ...good, checks: auto.checks }).startsWith('⚠ Fits, but breaks 1 rule'));
+  show(editor.rules);
+  autoEl.querySelector('.auto-laps button').click();
+  check('the laps button gives the suggested laps', JSON.stringify(used) === '[[0,2]]');
+  check('with rules there is no length to type', !autoEl.querySelector('input'));
+  show(null, { ...auto, fits: null, left_s: null, length_s: null, laps_fit: null, checks: [] });
+  check('without rules the user types the auto length', Boolean(autoEl.querySelector('input')) && !autoEl.textContent.includes('too long'));
+  actionEditor = null;
+  field.remove();
+  }
 
   // ---------- Plan summary ----------
   const summaryEl = document.createElement('div');

@@ -9,6 +9,8 @@
 import { surfaceHeight } from './ground.js';
 import * as THREE from 'three';
 import { units } from './units.js';
+import { actionName, seconds } from './actions.js';
+import { cssColor } from './theme.js';
 
 const IN = 0.0254;
 const Z = 0.02; // overlay height above the carpet (it is drawn on top of everything anyway)
@@ -23,6 +25,7 @@ const DEFAULT_SPEED = 'max';
 const CURVE_DRAW_STEPS = 48;
 const PICK_PX = 10; // click tolerance in screen pixels
 const LAYER = { gray: 1, zone: 2, collision: 3, path: 4, handle: 5, robot: 6, ghost: 7 };
+const FADED = 0.22; // the part of a path that auto has no time for
 const NAME_PATTERN = /^[A-Za-z0-9 _-]{1,60}$/;
 const LAST_PLAN_KEY = '5924sim.plan';
 
@@ -34,8 +37,10 @@ export const TOOLS = {
   zone: 'Zone: click the corners of a defense zone. Click the first corner or press Enter to close it.',
   orientation: 'Orientation: move along a path to see the robot there. Click-drag on the path to set which way it faces (Shift snaps to 15°).',
   speed: 'Speed: click a segment to switch its speed mode: Slow → Normal → Max.',
+  action: 'Action: click a point to set what the robot does there (pick up, score, climb, wait) and how long it takes. The robot stops for it.',
   cycle: 'Cycle: click a path to close it into a loop and set how many laps. Click a loop again to change the laps (0 opens it). To drive on after the laps, click the gold ring with Point to point or Curved.',
 };
+const FOUL_LABEL = { start: 'Illegal start', start_touch: 'Illegal start', crossing: 'Crosses the line', score_from: 'Outside the scoring area' };
 const MAX_LAPS = 20; // sim/path.py MAX_LAPS
 const PLAN_FORMAT = 3; // sim/path.py PLAN_FORMAT
 const DEFAULT_LAPS = 3;
@@ -44,7 +49,11 @@ let nextId = 1;
 const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
 export class PlanEditor {
-  constructor(fieldView, { getSeason, onStatus, onAnalysis, onPlanList, onSaveState, onChange, onGrayHeading, onPlanSeason, onConflict }) {
+  constructor(fieldView, { getSeason, onStatus, onAnalysis, onPlanList, onSaveState, onChange, onGrayHeading, onPlanSeason, onConflict, onMode, onActionTarget }) {
+    this.onMode = onMode ?? (() => {}); // 'free' or 'auto'
+    this.onActionTarget = onActionTarget ?? (() => {}); // the Action tool's point changed
+    this.actionTarget = null; // {path: path id, waypoint: waypoint id}
+    this.rules = null; // the season's match rules (auto options and points), null = none
     this.onPlanSeason = onPlanSeason ?? (() => {});
     this.onConflict = onConflict ?? (() => {});
     this.onGrayHeading = onGrayHeading ?? (() => {});
@@ -72,7 +81,10 @@ export class PlanEditor {
 
     this.group = new THREE.Group();
     this.grayGroup = new THREE.Group();
-    this.view.overlay.add(this.grayGroup, this.group);
+    this.labels = new THREE.Group(); // action names next to their points
+    this.labels.renderOrder = 45; // a group's order counts first: over the handles and the Play robot (40)
+    this.labelTextures = new Map();
+    this.view.overlay.add(this.grayGroup, this.group, this.labels);
 
     this.saveTimer = null;
     this.saving = Promise.resolve(); // saves and checks run one after the other
@@ -132,6 +144,8 @@ export class PlanEditor {
     this.selection = null;
     this.drawing = null;
     this.analysis = [];
+    this.setActionTarget(null);
+    this.onMode(this.mode());
     // A plan belongs to the season it was drawn on: show that field.
     if (plan.season != null && String(plan.season) !== this.getSeason()) this.onPlanSeason(String(plan.season));
     this.redraw();
@@ -141,7 +155,7 @@ export class PlanEditor {
   }
 
   emptyPlan(name) {
-    return { format_version: PLAN_FORMAT, name, season: this.getSeason(), paths: [], zones: [] };
+    return { format_version: PLAN_FORMAT, name, season: this.getSeason(), mode: this.mode(), paths: [], zones: [] };
   }
 
   async create(name) {
@@ -339,6 +353,72 @@ export class PlanEditor {
     }
   }
 
+  // ---------- Free drive / Auto, and actions at points ----------
+
+  mode() {
+    return this.plan?.mode ?? 'free';
+  }
+
+  setMode(mode) {
+    if (!this.plan || mode === this.mode()) return;
+    this.plan.mode = mode;
+    this.planSettingChanged();
+    this.onMode(mode);
+  }
+
+  // Only used for a season without official rules.
+  setAutoLength(length) {
+    this.plan.auto_length_s = length;
+    this.planSettingChanged();
+  }
+
+  planSettingChanged() {
+    this.scheduleSave();
+    this.scheduleAnalyze(0);
+    this.redraw();
+  }
+
+  setRules(rules) {
+    this.rules = rules;
+    this.redraw();
+    this.onActionTarget();
+  }
+
+  newId(prefix) {
+    return newId(prefix);
+  }
+
+  setActionTarget(target) {
+    this.actionTarget = target;
+    this.redraw();
+    this.onActionTarget();
+  }
+
+  // The point the Action box is open for (found by id, so undo and other edits can't mix points up).
+  actionPoint() {
+    const t = this.actionTarget;
+    const pi = t ? this.plan?.paths.findIndex((p) => p.id === t.path) ?? -1 : -1;
+    const path = this.plan?.paths[pi];
+    const index = path ? path.waypoints.findIndex((w) => w.id === t.waypoint) : -1;
+    return index < 0 ? null : { path, pathNumber: pi + 1, index, waypoint: path.waypoints[index] };
+  }
+
+  changeActions(mutate) {
+    const found = this.actionPoint();
+    if (!found) return;
+    this.commit(() => {
+      const list = [...(found.waypoint.actions ?? [])];
+      mutate(list);
+      if (list.length) found.waypoint.actions = list;
+      else delete found.waypoint.actions;
+    });
+  }
+
+  setLaps(pathIndex, laps) {
+    const cycle = this.plan.paths[pathIndex]?.cycle;
+    if (cycle) this.commit(() => { cycle.repeat = laps; });
+  }
+
   // ---------- Undo / redo ----------
 
   snapshot() {
@@ -383,6 +463,7 @@ export class PlanEditor {
     if (this.drawing) this.finishDrawing();
     this.tool = tool;
     this.ghost = null;
+    if (this.actionTarget) this.setActionTarget(null);
     this.redraw();
     this.onStatus(TOOLS[tool]);
     this.scheduleGray();
@@ -463,6 +544,7 @@ export class PlanEditor {
     if (a.cycle) a.cycle.loop_points = loopPoints(a); // b becomes (part of) the drive after the loop
     const join = tail(a);
     if (join.heading_deg == null) join.heading_deg = b.waypoints[0].heading_deg ?? null;
+    if (b.waypoints[0].actions) join.actions = [...(join.actions ?? []), ...b.waypoints[0].actions];
     if (join !== a.waypoints[0]) join.stop = false; // now a middle point: roll through (Stop / Reach to change)
     const offset = a.segments.length;
     a.waypoints.push(...b.waypoints.slice(1));
@@ -514,6 +596,13 @@ export class PlanEditor {
       case 'stopreach':
         if (hit?.kind === 'waypoint') this.toggleStop(hit);
         break;
+      case 'action': {
+        const w = hit?.kind === 'waypoint' ? this.plan.paths[hit.path] : null;
+        this.setActionTarget(w && { path: w.id, waypoint: w.waypoints[hit.index].id });
+        this.onStatus(w || !this.nearestOnPaths(p, tol * 1.5) ? TOOLS.action
+          : 'Actions happen at points: click a square or ring on the path. To add a point, draw it with Point to point or Curved.');
+        break;
+      }
       case 'speed': {
         const seg = this.nearestOnPaths(p, tol * 1.5);
         if (seg) this.commit(() => {
@@ -583,7 +672,7 @@ export class PlanEditor {
     }
     const canvas = this.view.renderer.domElement;
     const hit = this.hitTest(p, tol);
-    const clickable = this.tool === 'select' ? Boolean(hit) : this.tool === 'stopreach' ? hit?.kind === 'waypoint' : true;
+    const clickable = this.tool === 'select' ? Boolean(hit) : ['stopreach', 'action'].includes(this.tool) ? hit?.kind === 'waypoint' : true;
     canvas.style.cursor = clickable ? (this.tool === 'select' ? 'grab' : 'crosshair') : 'default';
     if (this.drawing) this.redraw(); // rubber band to the pointer
   }
@@ -701,6 +790,10 @@ export class PlanEditor {
       this.onStatus('The first point always starts at rest and the last point always stops.');
       return;
     }
+    if (path.waypoints[hit.index].actions?.length) {
+      this.onStatus('The robot always stops here, because this point has an action. Remove the action first (Action tool) to roll through.');
+      return;
+    }
     this.commit(() => {
       const w = path.waypoints[hit.index];
       w.stop = !w.stop;
@@ -801,6 +894,7 @@ export class PlanEditor {
   // With nothing selected, the trash button offers to clear the field (undo brings it back).
   deleteSelection(whole = false) {
     const sel = this.selection;
+    if (!sel && this.actionTarget) return this.onStatus('To remove an action, use the 🗑 next to it in its box. To delete the point, pick it with Select first.');
     if (!sel) return this.clearAll();
     this.commit(() => {
       if (sel.kind === 'path' || (whole && sel.path != null)) {
@@ -842,7 +936,7 @@ export class PlanEditor {
     const texts = {
       waypoint: () => {
         const w = this.plan.paths[sel.path].waypoints[sel.index];
-        return `Path ${sel.path + 1}, point ${sel.index + 1}: ${w.stop ? 'Stop' : 'Reach'}${w.heading_deg != null ? `, facing ${w.heading_deg}°` : ''}. Drag to move, Delete to remove, Shift+Delete removes the whole path.`;
+        return `Path ${sel.path + 1}, point ${sel.index + 1}: ${w.actions?.length ? w.actions.map((a) => actionName(a, this.rules)).join(', ') : w.stop ? 'Stop' : 'Reach'}${w.heading_deg != null ? `, facing ${w.heading_deg}°` : ''}. Drag to move, Delete to remove, Shift+Delete removes the whole path.`;
       },
       control: () => 'Curve handle: drag to bend the curve. Delete makes the segment straight.',
       heading: () => 'Heading point: Delete removes it. Use the Orientation tool to turn it.',
@@ -874,7 +968,7 @@ export class PlanEditor {
       } else if (this.drawing) this.finishDrawing();
       else {
         this.selection = null;
-        this.redraw();
+        this.setActionTarget(null);
       }
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.selection) {
       e.preventDefault();
@@ -954,7 +1048,7 @@ export class PlanEditor {
         if (path.waypoints.length < 2) return null;
         const response = await fetch(`/api/path/analyze?season=${season}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path, robot: this.robot, zones: this.plan.zones }),
+          body: JSON.stringify({ path, robot: this.robot, zones: this.plan.zones, auto: this.mode() === 'auto' ? { length_s: this.plan.auto_length_s ?? null } : null }),
         });
         return response.ok ? response.json() : null;
       }));
@@ -974,10 +1068,12 @@ export class PlanEditor {
       paths: this.plan.paths.filter((path) => path.waypoints.length >= 2).map((path) => [path, this.plan.paths.indexOf(path)]).map(([path, i]) => ({
         number: i + 1,
         points: path.waypoints.length,
-        stops: path.waypoints.filter((w, j) => alwaysStops(path, j) || w.stop).length,
+        stops: path.waypoints.filter((w, j) => stopsAt(path, j)).length,
         cycle: this.analysis[i]?.cycle ?? null,
         length_m: this.analysis[i]?.length_m ?? 0,
         time_s: this.analysis[i]?.motion?.time_s ?? null,
+        action_time_s: this.analysis[i]?.motion?.action_time_s ?? 0,
+        auto: this.analysis[i]?.auto ?? null,
         zone_delay_s: this.analysis[i]?.motion?.zone_delay_s ?? 0,
         collisions: this.analysis[i]?.collisions ?? [],
         metrics: this.analysis[i]?.metrics ?? [],
@@ -1061,6 +1157,8 @@ export class PlanEditor {
 
   redraw() {
     disposeChildren(this.group);
+    for (const label of this.labels.children) label.material.dispose();
+    this.labels.clear();
     if (!this.plan || !this.view.field) return;
     const mpp = this.view.metersPerPixel();
     const handle = Math.max(0.06, 6 * mpp);
@@ -1079,20 +1177,33 @@ export class PlanEditor {
       // Draw what the robot really drives (rounded corners) once the server has worked it out;
       // while dragging, draw the quick local shape so it follows the mouse instantly.
       const served = !this.drag && this.analysis[pi]?.samples;
+      // Auto: where the robot is when time runs out. What comes after it is drawn faded.
+      const stop = !this.drag && this.mode() === 'auto' ? this.analysis[pi]?.auto?.stop : null;
       path.segments.forEach((seg, si) => {
         let pts = segmentPolyline(segmentStart(path, si), segmentEnd(path, si), seg);
+        let late = null; // the part auto has no time for
         if (served) {
           const sj = servedSegment(path, si); // a loop's segments: lap 1; exit segments: after the last lap
-          const own = served.filter((p) => p.segment === sj).map((p) => [p.x, p.y]);
+          const own = served.filter((p) => p.segment === sj);
           const next = served.find((p) => p.segment === sj + 1);
-          if (next) own.push([next.x, next.y]);
-          if (own.length >= 2) pts = own;
+          if (next) own.push(next);
+          if (own.length >= 2) {
+            const xy = (list) => list.map((p) => [p.x, p.y]);
+            pts = xy(own);
+            if (stop && own.at(-1).s > stop.s) {
+              const at = [stop.x, stop.y];
+              const inTime = own.filter((p) => p.s <= stop.s);
+              pts = inTime.length ? [...xy(inTime), at] : [];
+              late = inTime.length ? [at, ...xy(own.slice(inTime.length))] : xy(own);
+            }
+          }
         }
         const mode = SPEED_MODES[seg.speed_mode] ?? SPEED_MODES.normal;
         if (this.selection?.kind === 'path' && this.selection.path === pi) {
-          this.add(new THREE.Mesh(ribbon(pts, lineWidth * 3.2), flatMaterial(0xf2b632, 0.6)), LAYER.path);
+          this.add(new THREE.Mesh(ribbon(late ? [...pts, ...late] : pts, lineWidth * 3.2), flatMaterial(0xf2b632, 0.6)), LAYER.path);
         }
-        this.add(new THREE.Mesh(ribbon(pts, lineWidth * mode.width), flatMaterial(mode.color, 0.95)), LAYER.path);
+        if (pts.length > 1) this.add(new THREE.Mesh(ribbon(pts, lineWidth * mode.width), flatMaterial(mode.color, 0.95)), LAYER.path);
+        if (late?.length > 1) this.add(new THREE.Mesh(ribbon(late, lineWidth * mode.width), flatMaterial(mode.color, FADED)), LAYER.path);
         if (seg.type === 'curve' && seg.control && ['select', 'curve'].includes(this.tool)) {
           const [cx, cy] = seg.control;
           const a = segmentStart(path, si);
@@ -1118,7 +1229,7 @@ export class PlanEditor {
       // Where to stop speeding up (green bar) and where to start braking (red bar).
       for (const e of this.analysis[pi]?.motion?.events ?? []) {
         const color = e.to === 'brake' ? 0xff4d4d : e.from === 'accel' ? 0x3ecf8e : null;
-        if (color == null) continue;
+        if (color == null || (stop && e.s > stop.s)) continue;
         const sample = this.analysis[pi].samples.find((s) => s.s >= e.s) ?? e;
         const angle = Math.atan2(sample.y - e.y, sample.x - e.x) || this.pathAngle(pi, e.s);
         const half = lineWidth * 3.2;
@@ -1143,10 +1254,20 @@ export class PlanEditor {
 
       // Waypoints: square = Stop, ring = Reach.
       path.waypoints.forEach((w, i) => {
-        const stops = w.stop || alwaysStops(path, i);
-        const color = this.isSelected('waypoint', pi, i) ? 0xf2b632 : 0xffffff;
+        const stops = stopsAt(path, i);
+        const target = this.actionTarget?.waypoint === w.id && this.actionTarget.path === path.id;
+        const color = target || this.isSelected('waypoint', pi, i) ? 0xf2b632 : 0xffffff;
         this.add(stops ? square(w.x, w.y, handle * 1.1, color) : ring(w.x, w.y, handle, color), LAYER.handle);
+        this.addActionLabel(path, pi, w);
       });
+      if (stop) {
+        this.add(ring(stop.x, stop.y, handle * 1.5, 0xff4d4d), LAYER.handle);
+        this.addLabel(`Auto ends (${seconds(this.analysis[pi].auto.length_s)})`, stop, { color: '--bad', below: true });
+      }
+      // Broken rules, where they happen.
+      for (const c of (!this.drag && this.mode() === 'auto' && this.analysis[pi]?.auto?.checks) || []) {
+        if (c.level === 'foul' && c.x != null) this.addLabel(`⚠ ${FOUL_LABEL[c.id] ?? 'Rule'}`, c, { color: '--bad', below: true });
+      }
       // A loop's start: a gold ring around its first point (laps start and end here).
       if (path.cycle) this.add(ring(path.waypoints[0].x, path.waypoints[0].y, handle * 2, 0xf2b632), LAYER.handle);
     });
@@ -1181,6 +1302,44 @@ export class PlanEditor {
       holder.add(turn);
       this.add(holder, LAYER.ghost);
     }
+  }
+
+  // What the robot does at a point, next to it. In auto, what it never gets to is crossed out.
+  addActionLabel(path, pi, w) {
+    if (!w.actions?.length) return;
+    const results = this.mode() === 'auto' ? this.analysis[pi]?.auto?.actions : null;
+    const lines = w.actions.map((a) => {
+      const mine = results?.filter((r) => r.id === a.id) ?? [];
+      const missed = mine.length > 0 && !mine.some((r) => r.status === 'done');
+      return { missed, text: `${missed ? '✕ ' : ''}${actionName(a, this.rules, { short: true })} · ${seconds(a.seconds)}` };
+    });
+    this.addLabel(lines.map((l) => l.text).join('\n'), w, { faded: lines.every((l) => l.missed) });
+  }
+
+  // Text that stays the same size on screen when you zoom (a picture of the text on a sprite).
+  addLabel(text, at, { color = '--text', below = false, faded = false } = {}) {
+    const key = [text, cssColor(color), cssColor('--panel')].join('|');
+    if (!this.labelTextures.has(key)) {
+      if (this.labelTextures.size > 200) { // typing seconds makes many: start over now and then
+        for (const t of this.labelTextures.values()) t.dispose();
+        this.labelTextures.clear();
+      }
+      this.labelTextures.set(key, textTexture(text, cssColor(color) || '#ffffff', cssColor('--panel') || '#1b2029', cssColor('--border') || '#2f3846'));
+    }
+    const texture = this.labelTextures.get(key);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: faded ? 0.55 : 1, depthTest: false, depthWrite: false }));
+    const mpp = this.view.metersPerPixel();
+    const { width, height } = texture.userData;
+    sprite.scale.set(width * mpp, height * mpp, 1);
+    // Above the point (or below it); moved further out while it would cover another label.
+    const [w, h] = [width * mpp, height * mpp];
+    const step = below ? -1 : 1;
+    let y = at.y + step * (14 * mpp + h / 2);
+    const taken = this.labels.children.map((o) => ({ x: o.position.x, y: o.position.y, w: o.scale.x, h: o.scale.y }));
+    const covers = (o) => Math.abs(o.x - at.x) < (o.w + w) / 2 && Math.abs(o.y - y) < (o.h + h) / 2 - 1e-9;
+    for (let hit = taken.find(covers), n = 0; hit && n < 20; hit = taken.find(covers), n++) y = hit.y + step * ((hit.h + h) / 2 + 2 * mpp);
+    sprite.position.set(at.x, y, Z);
+    this.labels.add(sprite);
   }
 
   // Direction of travel on path pi at distance s (for drawing the event bars across the path).
@@ -1234,6 +1393,12 @@ export class PlanEditor {
 
 function makeWaypoint(q, stop, heading = null) {
   return { id: newId('w'), x: q.x, y: q.y, stop, heading_deg: heading };
+}
+
+// Does the robot come to rest at point i? (Stop, an action to do, or an end of the path.)
+function stopsAt(path, i) {
+  const w = path.waypoints[i];
+  return Boolean(w.stop || w.actions?.length || alwaysStops(path, i));
 }
 
 function makeSegment(type, a, b) {
@@ -1317,6 +1482,8 @@ function closeLoop(path, snap) {
   const last = path.waypoints.at(-1);
   if (path.waypoints.length > 2 && Math.hypot(last.x - first.x, last.y - first.y) < snap) {
     path.waypoints.pop(); // its segment now ends at the first point
+    // What the robot did there happens when it comes back, not before lap 1.
+    if (last.actions) first.actions = [...last.actions.map((a) => ({ ...a, at_start: false })), ...(first.actions ?? [])];
   } else {
     const type = path.segments.at(-1)?.type ?? 'straight';
     path.segments.push({ ...makeSegment(type, last, first), speed_mode: path.segments.at(-1)?.speed_mode ?? DEFAULT_SPEED });
@@ -1329,7 +1496,15 @@ function openLoop(path) {
     // Keep everything: the loop is driven once, back to a copy of its start, then the exit.
     // No segment moves (segment m - 1 now ends at the copy, segment m starts there).
     const start = path.waypoints[0];
-    path.waypoints.splice(m, 0, { ...start, id: newId('w'), heading_deg: start.heading_deg });
+    const copy = { ...start, id: newId('w'), heading_deg: start.heading_deg };
+    if (start.actions) {
+      // Before driving: only what also happened before lap 1. Back at the start: all of it.
+      copy.actions = start.actions.map(({ at_start, ...a }) => ({ ...a, id: newId('a') }));
+      const before = start.actions.filter((a) => a.at_start !== false);
+      if (before.length) start.actions = before;
+      else delete start.actions;
+    }
+    path.waypoints.splice(m, 0, copy);
     delete path.cycle;
     return;
   }
@@ -1507,6 +1682,34 @@ function disposeChildren(group, { keepMaterials = false } = {}) {
     });
   }
   group.clear();
+}
+
+// Lines of text on a rounded box, drawn at twice the size so it stays sharp. userData: size in css px.
+function textTexture(text, color, background, border) {
+  const lines = text.split('\n');
+  const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d');
+  const font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  g.font = font;
+  const width = Math.ceil(Math.max(...lines.map((l) => g.measureText(l).width))) + 14;
+  const height = lines.length * 16 + 6;
+  canvas.width = width * 2;
+  canvas.height = height * 2;
+  g.scale(2, 2);
+  g.font = font;
+  g.textBaseline = 'middle';
+  g.fillStyle = background;
+  g.strokeStyle = border;
+  g.beginPath();
+  g.roundRect(0.5, 0.5, width - 1, height - 1, 5);
+  g.fill();
+  g.stroke();
+  g.fillStyle = color;
+  lines.forEach((l, i) => g.fillText(l, 7, 3 + 16 * i + 8.5));
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.userData = { width, height };
+  return texture;
 }
 
 function polygonGeometry(points) {

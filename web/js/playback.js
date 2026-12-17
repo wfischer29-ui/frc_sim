@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { restPose } from './ground.js';
 import { units } from './units.js';
+import { ACTIONS } from './actions.js';
 import { cssColor, onThemeChange } from './theme.js';
 
 const IN = 0.0254;
@@ -93,9 +94,22 @@ export class Playback {
     return this.editor.analysis[this.pathIndex]?.samples ?? [];
   }
 
+  // How long to play: the whole path, or in auto until time runs out.
   duration() {
     const s = this.samples();
-    return s.length ? s.at(-1).t : 0;
+    return s.length ? Math.min(s.at(-1).t, this.auto()?.length_s ?? Infinity) : 0;
+  }
+
+  auto() {
+    return this.editor.analysis[this.pathIndex]?.auto ?? null;
+  }
+
+  // What the robot is doing while it stands still: "scoring, 1.2 s to go".
+  waiting(sample) {
+    const pause = this.editor.analysis[this.pathIndex]?.motion?.pauses?.[sample.pause];
+    if (!pause) return 'waiting';
+    const left = Math.max(0, pause.t_end - this.time);
+    return `${WAIT_TEXT[pause.kind] ?? ACTIONS[pause.action?.kind]?.doing ?? 'waiting'}, ${left.toFixed(1)} s to go`;
   }
 
   play() {
@@ -158,12 +172,15 @@ export class Playback {
     this.settle();
     const u = units();
     const speed = u.speed.unit === 'm/s' ? `${v.toFixed(2)} m/s` : `${(v * 3.28084).toFixed(1)} ft/s`;
-    const what = a.phase === 'pause' ? WAIT_TEXT[a.limit] ?? 'waiting' : a.limit === 'start' ? 'starting' : { accel: 'speeding up', brake: 'braking', cruise: `held back by ${LIMIT_TEXT[a.limit] ?? a.limit}` }[a.phase] ?? '';
-    this.el.time.textContent = `${this.time.toFixed(2)} / ${total.toFixed(2)} s`;
+    const what = a.phase === 'pause' ? this.waiting(a) : a.limit === 'start' ? 'starting' : { accel: 'speeding up', brake: 'braking', cruise: `held back by ${LIMIT_TEXT[a.limit] ?? a.limit}` }[a.phase] ?? '';
+    // Auto counts down like the field timer; otherwise time so far / total.
+    const auto = this.auto();
+    const timeUp = auto?.fits === false && this.time >= total - 1e-6;
+    this.el.time.textContent = auto?.length_s ? `⏱ ${Math.max(0, auto.length_s - this.time).toFixed(2)} s left` : `${this.time.toFixed(2)} / ${total.toFixed(2)} s`;
     // Loops: "lap 2 of 3", then "after the loop" on the exit (lap = repeat there).
     const repeat = this.editor.analysis[this.pathIndex]?.cycle?.repeat;
     const lap = repeat == null || a.lap == null ? '' : a.lap < repeat ? `lap ${a.lap + 1} of ${repeat} · ` : 'after the loop · ';
-    this.el.readout.textContent = `${lap}${speed} · ${what}`;
+    this.el.readout.textContent = timeUp ? 'Time is up: auto ends here' : `${lap}${speed} · ${what}`;
     this.el.readout.title = this.el.readout.textContent; // the full text if it's cut off
   }
 
@@ -246,7 +263,7 @@ export class Playback {
 }
 
 // Standing still: a pause in the timeline (sim/profile.py insert_pauses).
-const WAIT_TEXT = { action: 'doing an action', turning: 'turning in place', defense: 'held up by defense' };
+const WAIT_TEXT = { turning: 'turning in place', defense: 'held up by defense' };
 const LIMIT_TEXT = {
   'speed mode': 'the speed mode',
   'top speed': 'top speed',

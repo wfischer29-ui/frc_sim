@@ -73,6 +73,12 @@ Windows are docked, resizable and collapsible on laptop/desktop screens.
 ### Modes
 
 - Free drive, auto mode (later: auto code export), full match mode, game piece mode.
+- **Auto mode** (decided 2026-12-16):
+  - Named actions at points (Pick up, Score, Climb, Wait), each with the robot's own seconds. The robot stops for them.
+  - When time runs out the robot stops there, the rest of the path is faded, and missed actions are listed.
+  - The user sets the laps of a loop; the simulator says how many would fit.
+  - Rules follow the game: auto length, starting line or zone, center line warning, official auto points from the
+    game manual. Where there is no official value, the user types it.
 
 ### Kickoff
 

@@ -111,3 +111,13 @@ Open `http://localhost:8000/?season=<year>`, turn on Gray areas, and compare wit
 ## 5. Rules (a few hours, later)
 
 `rules-lawyer` agent and the `rules-extraction` skill: robot limits and driving rules with rule numbers.
+
+Auto mode needs one more file, `seasons/<year>/match_rules.json` (copy last year's; the format is at the top of
+`sim/match_rules.py`). Ask Claude to fill it in from the manual, every value with its page:
+
+- auto length, and how a robot must start (inside a zone or on a line, and what it may not touch);
+- the line robots may not cross in auto, which **edge** of its tape counts, and whether crossing alone is a foul;
+- leave points, preload limit, and auto points for every way to score and climb.
+
+Then let `rules-lawyer` compare it with the manual and the official Q&A. Until the file exists, auto mode works with
+an auto length and points you type yourself.

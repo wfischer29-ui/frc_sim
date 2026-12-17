@@ -99,7 +99,7 @@ def action_list(motion: dict, samples: list, length_s: float | None, rules: dict
         if a["kind"] in ("score", "climb"):
             each = option["points"] if option else a.get("points") or 0
             worth = each * (a.get("count", 1) if a["kind"] == "score" else 1)
-        out.append({"id": a.get("id"), "kind": a["kind"], "option": a.get("option"), "label": option["label"] if option else None,
+        out.append({"id": a.get("id"), "kind": a["kind"], "option": a.get("option"), "label": option["label"] if option else a.get("label"),
                     "count": a.get("count", 1), "t_start": p["t_start"], "t_end": p["t_end"], "x": p["x"], "y": p["y"],
                     "lap": _lap(p["waypoint"], loop), "status": status, "worth": worth,
                     "points": worth if status == "done" else 0, "why_not": None,
@@ -150,18 +150,28 @@ def rule_checks(samples: list, actions: list, size: dict, rules: dict, field: di
     in_place = contained(boxes[0], zone) if start["mode"] == "inside" else touches(boxes[0], zone)
     blocked = any(touches(boxes[0], [tuple(p) for p in e["shape"]["polygon"]])
                   for e in field["elements"] if e["type"] == start.get("not_touching"))
+    at = {"x": samples[0]["x"], "y": samples[0]["y"], "note": start["text"]}
     if in_place and not blocked:
         add("start", "ok", f"Legal start ({start['area']})", start)
-    else:
-        add("start", "foul", f"Illegal start: {start['text']}", start)
+    if not in_place:
+        # On a line: how far to move (+ = toward larger x, the red wall).
+        xs, line_xs = [x for x, _ in boxes[0]], [x for x, _ in zone]
+        move = min(line_xs) - max(xs) if max(xs) < min(line_xs) else max(line_xs) - min(xs)
+        problem = f"the robot isn't on your {start['area']}" if start["mode"] == "overlap" else f"part of the robot is outside your {start['area']}"
+        add("start", "foul", f"Illegal start: {problem}", start, **at, move_x_m=move if start["mode"] == "overlap" else None)
+    if blocked:
+        add("start_touch", "foul", f"Illegal start: the robot touches the {start['not_touching_name']}", start, **at)
 
     # Crossing the middle: d turns "across" into "larger" for both alliances.
     crossing, line, d = rules["crossing"], sides["crossing_x"] * sides["crossing_dir"], sides["crossing_dir"]
     reach = max if crossing["mode"] == "any" else min
     first = next((s for s, b in zip(driven, boxes) if reach(d * x for x, _ in b) > line + EPS), None)
     if first:
-        add("crossing", crossing["verdict"], f"{crossing['line']}: {crossing['text']}", crossing,
-            t=first["t"], x=first["x"], y=first["y"], penalty=crossing.get("penalty"), note=crossing.get("note"))
+        does, fix = ("reaches", "Keep the whole robot") if crossing["mode"] == "any" else ("fully crosses", "Keep part of the BUMPERS")
+        text = f"The robot {does} the {crossing['line']}"
+        text += f". {fix} on your side" if crossing["verdict"] == "foul" else f": {crossing['text']}"
+        add("crossing", crossing["verdict"], text, crossing, t=first["t"], x=first["x"], y=first["y"], penalty=crossing.get("penalty"),
+            note=" ".join(x for x in (crossing["text"][0].upper() + crossing["text"][1:] + ".", crossing.get("note")) if x))
 
     # Places a score must be made from.
     for option in rules["actions"].get("score", []):
@@ -173,7 +183,8 @@ def rule_checks(samples: list, actions: list, size: dict, rules: dict, field: di
         wrong = [a for a in actions if a["kind"] == "score" and a["option"] == option["id"] and a["status"] != "not reached"
                  and not fits(box(state_at(samples, a["t_start"])), area)]
         if wrong:
-            add("score_from", "foul", f"{option['label']}: {place['text']}", place, t=wrong[0]["t_start"], x=wrong[0]["x"],
+            add("score_from", "foul", f"Scores {option['label']} from outside your {place['area']}. Move that point until the BUMPERS are "
+                f"{'inside it' if place['mode'] == 'inside' else 'at least partly inside it'}", place, note=place["text"], t=wrong[0]["t_start"], x=wrong[0]["x"],
                 y=wrong[0]["y"], times=len(wrong), penalty=place.get("penalty"))
 
     # More pieces scored than the robot may start with, before picking any up.
@@ -187,7 +198,7 @@ def rule_checks(samples: list, actions: list, size: dict, rules: dict, field: di
     if most and scored > most["value"]:
         add("preload", "warn", f"Scores {scored} before picking any up, but a robot starts with at most {most['value']}", most)
 
-    for label in sorted({a["option"] for a in actions if a["unknown_option"]}):
+    for label in sorted({a["label"] or a["option"] for a in actions if a["unknown_option"]}):
         add("option", "warn", f"\"{label}\" isn't a way to score in {rules['season']}: pick another", {})
 
     leave = None

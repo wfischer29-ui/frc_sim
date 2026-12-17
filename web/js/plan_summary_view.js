@@ -17,7 +17,8 @@ export function renderPlanSummary(el, summary) {
     const lapLength = path.cycle?.lap_length_m ?? (path.cycle ? path.length_m / path.cycle.repeat : null);
     box.append(line(`Path ${path.number}${path.cycle ? ' (loop)' : ''}`, `${length(path.cycle ? lapLength : path.length_m)}${path.cycle ? ' per lap' : ''} · ${path.points} points · ${path.stops} stops`));
     if (path.time_s != null) {
-      const delay = path.zone_delay_s ? ` (incl. ${path.zone_delay_s.toFixed(1)} s defense delay)` : '';
+      const extra = [path.action_time_s && `${path.action_time_s.toFixed(1)} s of actions`, path.zone_delay_s && `${path.zone_delay_s.toFixed(1)} s defense delay`].filter(Boolean);
+      const delay = extra.length ? ` (incl. ${extra.join(', ')})` : '';
       box.append(line(`⏱ ${path.time_s.toFixed(2)} s${delay}`, null, 'time'));
     }
     if (path.cycle) {
@@ -30,7 +31,8 @@ export function renderPlanSummary(el, summary) {
       if (after) box.append(line(`➜ then ${after.time_s.toFixed(2)} s after the loop`, length(after.length_m), 'time'));
     }
     if (!path.collisions.length) box.append(line('✓ Robot fits along the whole path', null, 'ok'));
-    for (const hit of path.collisions) box.append(line(collisionText(hit), null, 'hit'));
+    // In auto, the Auto box above already says so.
+    if (!path.auto) for (const hit of path.collisions) box.append(line(collisionText(hit), null, 'hit'));
     // The ⏱ line above already shows the time.
     box.append(metricsBlock((path.metrics ?? []).filter((m) => m.id !== 'path_time' || path.time_s == null)));
   }
@@ -38,7 +40,7 @@ export function renderPlanSummary(el, summary) {
   el.replaceChildren(box);
 }
 
-function collisionText(hit) {
+export function collisionText(hit) {
   const where = `${length(hit.s_start)}–${length(hit.s_end)} along the path`;
   if (hit.reason === 'too_tall') {
     return `⚠ Too tall for the ${hit.element} (${height(hit.robot_height_m)} robot, ${height(hit.clearance_m)} clearance), ${where}. Lower Robot height or route around it.`;

@@ -304,8 +304,9 @@ sessions.
   plan format, unrolled by `sim/path.expand_cycle`; lap times in Charts & data.
 - ✅ Loops that continue (2026-12-10): `cycle.loop_points`, plan format_version 2; after the laps
   the robot drives on from the loop's start (architect review: format, edge cases, tests).
-- Auto mode, full match mode with endgame/climb actions,
-  game piece mode.
+- ✅ Auto mode (2026-12-16): actions at points with seconds (plan format_version 3), the game's auto rules and points
+  (`match_rules.json`), time limit, laps that fit, Auto box (`sim/auto.py`).
+- Full match mode with endgame/climb actions, game piece mode.
 - Built as reusable "match model" pieces so the 1000-match simulation can use them later.
 
 ### Later (ideas list)

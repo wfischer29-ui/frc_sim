@@ -29,6 +29,7 @@ export class ChartsView {
   update(analysis, title = '') {
     this.samples = analysis?.samples ?? [];
     this.laps = lapSpans(analysis?.cycle);
+    this.autoEnd = analysis?.auto?.fits === false ? analysis.auto.length_s : null;
     const specs = (analysis?.metrics ?? []).filter((m) => m.kind === 'chart' && m.x && m.y && this.samples.length > 1);
     if (!specs.length) {
       this.charts = [];
@@ -168,6 +169,21 @@ export class ChartsView {
       ctx.fillText(`${r.label} ${r.y.toFixed(digits)} ${unit}`, width - PAD.right - 4, sy(r.y) + (ctx.textBaseline === 'top' ? 2 : -2));
     }
     ctx.setLineDash([]);
+
+    // Auto: what comes after the buzzer is shaded.
+    if (xKey === 't' && this.autoEnd != null && this.autoEnd < xMax) {
+      const x = sx(this.autoEnd);
+      ctx.save();
+      ctx.fillStyle = cssColor('--overlay');
+      ctx.fillRect(x, top, width - PAD.right - x, plotH);
+      ctx.strokeStyle = ctx.fillStyle = cssColor('--bad');
+      line(ctx, x, top, x, top + plotH);
+      const right = width - PAD.right - x > 60;
+      ctx.textAlign = right ? 'left' : 'right';
+      ctx.textBaseline = 'middle'; // halfway up: the top and bottom have the reference lines' names
+      ctx.fillText('auto ends', x + (right ? 4 : -4), top + plotH / 2);
+      ctx.restore();
+    }
 
     // The data line.
     ctx.strokeStyle = COLORS[metric.id] ?? cssColor('--text');

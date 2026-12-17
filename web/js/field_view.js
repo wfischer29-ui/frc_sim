@@ -464,6 +464,13 @@ export class FieldView {
   }
 
   // Size of one screen pixel in meters (2D view), so click targets stay the same size on screen.
+  // Where a spot on the field is drawn, in css pixels from the canvas' top left corner.
+  toScreen(x, y) {
+    this.activeCamera.updateMatrixWorld();
+    const p = new THREE.Vector3(x, y, 0).project(this.activeCamera);
+    return { x: ((p.x + 1) / 2) * this.container.clientWidth, y: ((1 - p.y) / 2) * this.container.clientHeight };
+  }
+
   metersPerPixel() {
     const visible = (this.orthoCamera.top - this.orthoCamera.bottom) / this.orthoCamera.zoom;
     return visible / Math.max(1, this.container.clientHeight);

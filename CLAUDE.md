@@ -77,7 +77,7 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   user changed (`5924sim.robot.v2`), so changed defaults still reach everyone.
 - `web/js/units.js`: Imperial/Metric toggle is display-only. Settings stay in inches/pounds
   (what the API takes) and results come back in SI; convert only in the UI.
-- Link options: `?view=3d`, `?look=x,y,distance[,azimuth,tilt]`, `?units=metric`, `?gray=1`, `?season=2023`, `?plan=NAME`, `?theme=light`, `?team=1`.
+- Link options: `?view=3d`, `?look=x,y,distance[,azimuth,tilt]`, `?units=metric`, `?gray=1`, `?season=2023`, `?plan=NAME`, `?theme=light`, `?team=1`. Free drive / Auto is saved in the plan (`mode`).
 - Colors: every color is a CSS variable in `web/css/app.css` (dark default, `[data-theme="light"]`,
   `[data-team="on"]` = 5924 red #C4322B highlights and `--frame` outlines). `web/js/theme_boot.js` (plain script in `<head>`)
   applies the saved choice before the page draws; `web/js/theme.js` changes it (⚙ menu) and gives
@@ -110,6 +110,15 @@ independent checks (see `PLAN.md` §9), not for routine edits.
 - Battery (Phase 6): `sim/battery.py` (motor stator/supply current, battery sag solved with the
   supply currents); its settings are in `parts/defaults.json` → `robot` (`battery_*`, `supply_*`,
   `other_loads_a`, `brownout_v`).
+- Auto mode (Phase 8): `seasons/<year>/match_rules.json` (format at the top of `sim/match_rules.py`; written for blue,
+  red is computed; every value has its manual page; `crossing.blue_x` is the tape edge that decides) →
+  `sim/auto.py` (time limit, finished / missed actions, points, laps that fit, rule checks) → `auto` in
+  `/api/path/analyze` when the request has `auto` → `web/js/auto_view.js` (Auto box). A season without the file
+  works with a typed length (`plan.auto_length_s`) and typed points.
+- Actions: plan format_version 3, `waypoints[j].actions` (top of `sim/path.py`), edited by `web/js/action_editor.js`
+  through `editor.changeActions`; names in `web/js/actions.js`. Actions, turns in place and defense delays are real
+  pauses in the samples (`insert_pauses` in `sim/profile.py`: phase "pause", several samples at the same `s`),
+  listed in `motion.pauses`. On a loop's first point they also happen before lap 1 unless `at_start` is false.
 - Metrics (Phase 6): one file per metric in `sim/metrics/` (format at the top of its `__init__.py`);
   `/api/path/analyze` returns `metrics`; `web/js/plan_summary_view.js` shows them generically. Add
   one with the `add-metric` skill. Chart metrics (`kind: chart`, `{x, y, lines}` naming sample fields)

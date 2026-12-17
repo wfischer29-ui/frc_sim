@@ -493,3 +493,22 @@ its two end points: between two arc points that is the arc's. Fix: keep the line
 | Corners still arcs | Peak curvature 6.67 1/m = 1 / 0.15 m | Pass |
 | Regression test | `test_straight_between_two_rounded_corners_is_straight` fails before the fix, passes after | Pass |
 | Long winding drive plan | 16.57 s → 12.24 s (it has six such straights). Demo drive: no change (5.96 s) | — |
+
+## Phase 8: auto mode (2026-12-16)
+
+Tests: `tests/test_match_rules.py`, `tests/test_actions.py`, `tests/test_auto.py`, and the browser test.
+
+| Check | How | Result |
+|---|---|---|
+| Rules and points, 2023–2026 | rules-lawyer read the manuals on its own, then compared; official Q&A for the line edges | Points, lengths and starts right. Center line was 1 in off (middle of the tape, not the edge that counts): fixed |
+| Red side | Computed from blue; its start edge lands on the red tape of the CAD (2026: the drawings) | Pass |
+| Action time | 2 s + 3 s of actions make the path exactly 5 s longer | Pass |
+| Energy while waiting | 12.5 V × 3 A × 5 s = 187.5 J = 0.0521 Wh | Pass, after two fixes: the last braking current was dropped, and motor drag was charged at standstill |
+| Old paths | Six sample drives before and after: same times | Pass. Energy changed only with a defense delay (0.570 → 0.585 Wh) and a turn in place (0.725 → 0.691 Wh) |
+| Points | 2026: 8 × 1 + 15 = 23. 2025: LEAVE 3 + L4 7 + L1 3 = 13 | Pass |
+| Laps that fit | The suggested number fits and one more does not, both simulated | Pass |
+| Center line, 2026 | Back bumper 1 cm short of and 1 cm past x = 8.2959 m, both alliances | No foul / MAJOR FOUL |
+| Starting position | A legal and an illegal start per season, both alliances | Pass |
+
+Not modeled: the power a real turn in place takes (it counts as electronics only, so energy is slightly low), the robot
+coasting after time runs out, pieces that score in the 3 s after auto, and whether the robot is close enough to score.

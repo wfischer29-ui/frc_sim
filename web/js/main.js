@@ -3,6 +3,8 @@
 import { FieldView } from './field_view.js';
 import { setupLayout } from './layout.js';
 import { PlanEditor, TOOLS } from './plan_editor.js';
+import { ActionEditor } from './action_editor.js';
+import { renderAuto } from './auto_view.js';
 import { renderPlanSummary } from './plan_summary_view.js';
 import { Playback } from './playback.js';
 import { ChartsView } from './charts_view.js';
@@ -43,6 +45,7 @@ const editor = new PlanEditor(fieldView, {
   onStatus: (text) => { toolMessage = text; setStatus(text); },
   onAnalysis: (summary) => {
     renderPlanSummary(planInfoEl, (lastPlanSummary = summary));
+    showAuto();
     playback?.update();
   },
   onPlanList: (list, current) => {
@@ -63,9 +66,13 @@ const editor = new PlanEditor(fieldView, {
     saveStateEl.classList.toggle('error', text.startsWith('Not saved'));
   },
   onConflict: showConflict,
+  onMode: showMode,
+  onChange: () => actionEditor.refresh(),
+  onActionTarget: () => actionEditor?.render(),
 });
+const actionEditor = new ActionEditor(document.getElementById('field-canvas'), editor);
 fieldView.onGroundMove = () => editor.drape();
-fieldView.controls2d.addEventListener('change', () => editor.redraw()); // handles keep their size on screen
+fieldView.controls2d.addEventListener('change', () => { editor.redraw(); actionEditor.place(); }); // handles keep their size on screen
 
 const playback = new Playback(fieldView, editor, {
   bar: document.getElementById('play-bar'),
@@ -80,6 +87,26 @@ const playback = new Playback(fieldView, editor, {
 });
 // Clicking a chart pauses and moves the robot to that moment.
 const charts = new ChartsView(document.getElementById('charts'), (t) => { playback.pause(); playback.seek(t); });
+
+// ---------- Free drive | Auto ----------
+
+function showMode(mode) {
+  for (const key of ['free', 'auto']) {
+    const button = document.getElementById(`mode-${key}`);
+    button.classList.toggle('active', key === mode);
+    button.setAttribute('aria-pressed', String(key === mode));
+  }
+  if (mode === 'free') document.getElementById('auto-info').replaceChildren();
+}
+
+function showAuto() {
+  if (editor.mode() !== 'auto') return;
+  const autos = (lastPlanSummary?.paths ?? []).filter((p) => p.auto)
+    .map((p) => ({ number: p.number, pathIndex: p.number - 1, auto: p.auto, collisions: p.collisions, repeat: p.cycle?.repeat }));
+  renderAuto(document.getElementById('auto-info'), {
+    autos, rules: editor.rules, season: seasonSelect.value, typedLength: editor.plan.auto_length_s, several: autos.length > 1,
+  }, { onLength: (s) => editor.setAutoLength(s), onLaps: (path, laps) => editor.setLaps(path, laps) });
+}
 
 // The yellow box above the field: the open plan was changed, renamed or deleted in another tab.
 function showConflict(conflict) {
@@ -126,7 +153,7 @@ function setupToolbar() {
   document.getElementById('redo').addEventListener('click', () => editor.redo());
   document.getElementById('delete').addEventListener('click', (e) => editor.deleteSelection(e.shiftKey));
 
-  const keys = { v: 'select', p: 'straight', c: 'curve', s: 'stopreach', z: 'zone', o: 'orientation', d: 'speed', l: 'cycle' };
+  const keys = { v: 'select', p: 'straight', c: 'curve', s: 'stopreach', z: 'zone', o: 'orientation', d: 'speed', l: 'cycle', a: 'action' };
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, select, textarea')) return;
     const key = e.key.toLowerCase();
@@ -169,6 +196,8 @@ function showHover(info) {
 }
 
 function setView(mode, options) {
+  if (mode === '3d') editor.setActionTarget(null);
+  setStatus(mode === '3d' ? '3D is for looking around: drag to orbit. Pick any tool to go back to 2D and edit.' : toolMessage);
   fieldView.setMode(mode, options);
   button2d.classList.toggle('active', mode === '2d');
   button3d.classList.toggle('active', mode === '3d');
@@ -206,7 +235,9 @@ async function loadSeason(season) {
   setStatus(`Loading ${season} field…`);
   try {
     const field = await getJson(`/api/seasons/${season}/field`);
+    const rules = await fetch(`/api/seasons/${season}/match-rules`);
     fieldView.setField(field);
+    editor.setRules(rules.ok ? await rules.json() : null); // 404: no official auto rules yet
     showFieldInfo(field);
     setStatus(toolMessage);
   } catch (err) {
@@ -280,6 +311,7 @@ function setupThemeMenu() {
   onThemeChange((next) => {
     show(next);
     fieldView.applyTheme();
+    editor.redraw(); // action labels use the theme's colors
     charts.draw();
   });
   show(theme());
@@ -303,6 +335,7 @@ function setupUnitsToggle() {
     show(name);
     if (lastLimits) renderLimits(limitsEl, lastLimits);
     if (lastPlanSummary) renderPlanSummary(planInfoEl, lastPlanSummary);
+    showAuto();
     charts.draw();
   });
   show(unitSystem());
@@ -318,6 +351,7 @@ async function start() {
   setupUnitsToggle();
   setupToolbar();
   setupConflictBox();
+  for (const mode of ['free', 'auto']) document.getElementById(`mode-${mode}`).addEventListener('click', () => editor.setMode(mode));
   startRobotSettings();
   button2d.addEventListener('click', () => setView('2d'));
   button3d.addEventListener('click', () => setView('3d'));
