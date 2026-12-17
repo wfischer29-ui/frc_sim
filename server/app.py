@@ -12,12 +12,14 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from sim import plans
+from sim.auto import auto_result, laps_that_fit
 from sim.drivetrain import check_rules, compute_limits, resolve_robot
 from sim.geometry import find_collisions, gray_areas
 from sim.match_rules import load_match_rules
 from sim.metrics import compute_metrics, context_for
 from sim.parts import load_parts, load_robot_limits
-from sim.path import action_problems, PLAN_FORMAT, expand_cycle, loop_points, sample_path, stop_for_actions, validate_plan
+from sim.path import (MAX_ACTION_S, PLAN_FORMAT, action_problems, expand_cycle, loop_points, sample_path, stop_for_actions,
+                      validate_plan)
 from sim.profile import simulate_path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -150,7 +152,9 @@ def delete_plan(name: str, if_match: str | None = Header(default=None)) -> dict:
 def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
     """Sample a drawn path (with headings), find where the robot would hit something, and
     work out the fastest way to drive it (speed and time at every sample).
-    Body: {"path": {...}, "robot": {robot settings}, "zones": [defense zones]}."""
+    Body: {"path": {...}, "robot": {robot settings}, "zones": [defense zones], "auto": null or
+    {"length_s": seconds or null}}. With "auto" the result has an `auto` part (sim/auto.py); length_s
+    only counts when the season has no match_rules.json."""
     field = get_field(season)
     robot = _robot(body.get("robot") or {})
     try:
@@ -186,7 +190,29 @@ def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
     # Metrics (sim/metrics/, one file each): numbers, warnings and chart definitions for this path.
     sampled["metrics"] = compute_metrics(
         context_for(sampled, driven, body.get("robot") or {}, field, body.get("zones") or []))
+    if body.get("auto") is not None:
+        # None until there is something to drive (one point, or two in the same place).
+        sampled["auto"] = None if sampled["motion"]["time_s"] <= 0 else analyze_auto(sampled, path, body, robot, field, season, corner_cut)
     return sampled
+
+
+def analyze_auto(sampled: dict, path: dict, body: dict, robot: dict, field: dict, season: str, corner_cut: float) -> dict:
+    typed = body["auto"].get("length_s") if isinstance(body["auto"], dict) else None
+    if typed is not None and not (type(typed) in (int, float) and 1 <= typed <= MAX_ACTION_S):
+        raise HTTPException(status_code=400, detail=f"The auto length must be from 1 to {MAX_ACTION_S} seconds")
+    cycle = sampled.get("cycle")
+    loop = cycle and {"repeat": cycle["repeat"], "loop_points": cycle["loop_points"]}
+    result = auto_result(sampled["samples"], sampled["motion"], robot, field, load_match_rules(season), typed, loop)
+    result["laps_fit"] = None
+    if cycle and result["length_s"]:
+        def time_for(repeat):
+            if repeat == cycle["repeat"]:
+                return sampled["motion"]["time_s"]
+            driven = expand_cycle(stop_for_actions({**path, "cycle": {**path["cycle"], "repeat": repeat}}))
+            again = sample_path(driven, corner_cut=corner_cut)
+            return simulate_path(again, driven, body.get("robot") or {}, field, body.get("zones") or [])["time_s"]
+        result["laps_fit"] = laps_that_fit(time_for, cycle["repeat"], result["length_s"], cycle["laps"][-1]["time_s"])
+    return result
 
 
 def cycle_summary(sampled: dict, path: dict) -> dict:

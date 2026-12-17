@@ -29,6 +29,7 @@ Actions on a loop's first point happen every time the robot comes back to it, an
 (scoring the preload) unless the action says at_start: false.
 
     mode                   = "free" (default) | "auto"   auto: time limit, points and auto rules
+    auto_length_s          = seconds (optional), only used when the season has no match_rules.json
 
 Format versions: 1 had no loop_points (the whole path was the loop); 2 had no actions and no mode.
 upgrade_plan() turns older plans into version 3; validate_plan accepts them all (from 2 on, loops
@@ -96,6 +97,8 @@ def validate_plan(plan: dict) -> list[str]:
         problems.append(f"format_version must be 1, 2 or {PLAN_FORMAT}")
     if plan.get("mode", "free") not in PLAN_MODES:
         problems.append(f"mode must be one of {sorted(PLAN_MODES)}")
+    if plan.get("auto_length_s") is not None and not _number(plan["auto_length_s"], 1, MAX_ACTION_S):
+        problems.append(f"auto_length_s must be from 1 to {MAX_ACTION_S}")
     if not NAME_PATTERN.match(str(plan.get("name", ""))):
         problems.append("name must be 1-60 letters, numbers, spaces, - or _")
     for p, path in enumerate(plan.get("paths", [])):
