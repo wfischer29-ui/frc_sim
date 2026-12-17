@@ -92,6 +92,7 @@ def test_brownout_warning_only_when_it_happens():
     _, bad = analyze(STRAIGHT, {"battery_resistance_ohm": 0.05, "wiring_resistance_ohm": 0.01})
     assert bad["brownout"]["kind"] == "warning" and bad["brownout"]["level"] == "bad"
     assert bad["lowest_voltage"]["level"] == "bad"
+    assert bad["brownout"]["settings"] == bad["lowest_voltage"]["settings"] == "battery"  # link to the settings
 
 
 def test_energy_is_the_battery_total():

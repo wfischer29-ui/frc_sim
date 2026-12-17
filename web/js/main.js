@@ -62,6 +62,7 @@ const editor = new PlanEditor(fieldView, {
     saveStateEl.textContent = text;
     saveStateEl.classList.toggle('error', text.startsWith('Not saved'));
   },
+  onConflict: showConflict,
 });
 fieldView.controls2d.addEventListener('change', () => editor.redraw()); // handles keep their size on screen
 
@@ -78,6 +79,28 @@ const playback = new Playback(fieldView, editor, {
 });
 // Clicking a chart pauses and moves the robot to that moment.
 const charts = new ChartsView(document.getElementById('charts'), (t) => { playback.pause(); playback.seek(t); });
+
+// The yellow box above the field: the open plan was changed, renamed or deleted in another tab.
+function showConflict(conflict) {
+  document.getElementById('conflict-box').hidden = !conflict;
+  if (!conflict) return;
+  const { name, missing, unsaved } = conflict;
+  document.getElementById('conflict-text').textContent =
+    `⚠ "${name}" was ${missing ? 'deleted or renamed' : 'changed'} in another tab. `
+    + (unsaved ? "This tab's latest changes are not saved." : 'This tab shows an older version.');
+  const load = document.getElementById('conflict-load');
+  load.textContent = missing ? 'Close this version' : 'Load the newer version';
+  load.title = unsaved ? "Drops this tab's unsaved changes" : '';
+  document.getElementById('conflict-copy').textContent = missing ? 'Save this version again' : 'Save this version as a copy';
+}
+
+function setupConflictBox() {
+  const action = (id, fn) => document.getElementById(id).addEventListener('click', async () => {
+    try { await fn(); } catch (err) { setStatus(err.message); }
+  });
+  action('conflict-load', () => editor.loadNewer());
+  action('conflict-copy', () => editor.keepAsCopy());
+}
 
 function setupToolbar() {
   const toolButtons = [...document.querySelectorAll('.toolbar [data-tool]')];
@@ -226,6 +249,14 @@ async function startRobotSettings() {
     };
     const settings = new RobotSettings(document.getElementById('robot-settings'), parts, { onChange });
     onChange({ ...settings.settings });
+    // "Battery settings" links next to the voltage numbers.
+    document.getElementById('data-window').addEventListener('click', (e) => {
+      const link = e.target.closest('.settings-link');
+      if (!link) return;
+      const win = document.getElementById('specs-window');
+      if (win.classList.contains('collapsed')) win.querySelector('.collapse').click();
+      settings.showGroup(link.dataset.settings);
+    });
   } catch (err) {
     renderLimitsError(limitsEl, `Could not load the parts library: ${err.message}`);
   }
@@ -285,6 +316,7 @@ async function start() {
   setupThemeMenu();
   setupUnitsToggle();
   setupToolbar();
+  setupConflictBox();
   startRobotSettings();
   button2d.addEventListener('click', () => setView('2d'));
   button3d.addEventListener('click', () => setView('3d'));

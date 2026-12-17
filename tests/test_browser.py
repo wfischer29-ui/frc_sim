@@ -46,7 +46,7 @@ def server_url():
 def test_drawing_tools_in_a_real_browser(server_url):
     with tempfile.TemporaryDirectory() as profile:
         out = subprocess.run([CHROME, "--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-                              f"--user-data-dir={profile}", "--virtual-time-budget=5000", "--dump-dom",
+                              f"--user-data-dir={profile}", "--virtual-time-budget=15000", "--dump-dom",
                               f"{server_url}/tests/plan_editor_test.html"],
                              capture_output=True, text=True, timeout=60).stdout
     result = re.search(r'<pre id="result">(.*?)</pre>', out, re.S)

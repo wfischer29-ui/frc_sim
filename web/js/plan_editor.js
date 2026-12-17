@@ -43,8 +43,9 @@ let nextId = 1;
 const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
 export class PlanEditor {
-  constructor(fieldView, { getSeason, onStatus, onAnalysis, onPlanList, onSaveState, onChange, onGrayHeading, onPlanSeason }) {
+  constructor(fieldView, { getSeason, onStatus, onAnalysis, onPlanList, onSaveState, onChange, onGrayHeading, onPlanSeason, onConflict }) {
     this.onPlanSeason = onPlanSeason ?? (() => {});
+    this.onConflict = onConflict ?? (() => {});
     this.onGrayHeading = onGrayHeading ?? (() => {});
     this.view = fieldView;
     this.getSeason = getSeason;
@@ -73,6 +74,10 @@ export class PlanEditor {
     this.view.overlay.add(this.grayGroup, this.group);
 
     this.saveTimer = null;
+    this.saving = Promise.resolve(); // saves and checks run one after the other
+    this.version = null; // the saved version this tab's plan is based on (the server's ETag)
+    this.conflict = null; // {missing}: the plan changed (or disappeared) in another tab
+    this.unsaved = false;
     this.analyzeTimer = null;
     this.analyzeRequest = 0;
     this.grayTimer = null;
@@ -80,6 +85,10 @@ export class PlanEditor {
     this.lastFinish = 0;
 
     window.addEventListener('keydown', (e) => this.handleKey(e));
+    // Coming back to this tab: did another one change the plan meanwhile?
+    window.addEventListener('focus', () => this.checkForNewer());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.checkForNewer(); });
+    window.addEventListener('beforeunload', (e) => { if (this.conflict && this.unsaved) e.preventDefault(); });
   }
 
   // ---------- Plans: load, save, list ----------
@@ -90,7 +99,7 @@ export class PlanEditor {
     const wanted = new URLSearchParams(location.search).get('plan') ?? localStorage.getItem(LAST_PLAN_KEY);
     const name = list.find((p) => p.name === wanted)?.name ?? list[0]?.name;
     if (name) await this.open(name);
-    else await this.create('My plan');
+    else await this.create(await this.uniqueName('My plan'));
   }
 
   async fetchList() {
@@ -100,12 +109,19 @@ export class PlanEditor {
   }
 
   async open(name) {
+    await this.leavePlan();
     const response = await fetch(`/api/plans/${encodeURIComponent(name)}`);
     if (!response.ok) throw new Error((await response.json()).detail);
-    this.setPlan(await response.json());
+    this.setPlan(await response.json(), response.headers.get('ETag'));
   }
 
-  setPlan(plan) {
+  // version: the server's version of this plan (what the next save is based on).
+  setPlan(plan, version = null) {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    this.version = version;
+    this.unsaved = false;
+    this.setConflict(null);
     this.plan = upgradePlan({ paths: [], zones: [], ...plan });
     // A path left with one point (drawing never finished) isn't a path.
     this.plan.paths = this.plan.paths.filter((p) => p.waypoints.length >= 2);
@@ -128,30 +144,115 @@ export class PlanEditor {
   }
 
   async create(name) {
+    await this.leavePlan();
     const plan = this.emptyPlan(name);
-    await this.put(plan);
-    this.setPlan(plan);
+    this.setPlan(plan, await this.put(plan));
   }
 
-  async put(plan) {
+  // Save a plan and return its new version. version: what the change is based on (null = a new
+  // plan, whose name must be free). Throws with err.conflict when another tab got there first.
+  async put(plan, version = null) {
     const response = await fetch(`/api/plans/${encodeURIComponent(plan.name)}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plan),
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...(version ? { 'If-Match': version } : { 'If-None-Match': '*' }) },
+      body: JSON.stringify(plan),
     });
-    if (!response.ok) throw new Error((await response.json()).detail);
+    if (!response.ok) throw await planError(response);
+    return response.headers.get('ETag');
+  }
+
+  async remove(name, version) {
+    const response = await fetch(`/api/plans/${encodeURIComponent(name)}`, { method: 'DELETE', headers: { 'If-Match': version } });
+    if (!response.ok) throw await planError(response);
   }
 
   scheduleSave() {
+    this.unsaved = true;
+    if (this.conflict) return this.setConflict(this.conflict); // nothing is saved until the user chooses
     clearTimeout(this.saveTimer);
     this.onSaveState('Saving…');
+    this.saveTimer = setTimeout(() => this.saveNow(), 400);
+  }
+
+  // Saves wait for each other: each one is based on the version the one before it made.
+  saveNow() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
     const plan = this.plan;
-    this.saveTimer = setTimeout(async () => {
+    this.saving = this.saving.then(async () => {
+      if (plan !== this.plan || this.conflict) return;
+      this.unsaved = true;
       try {
-        await this.put(plan);
+        this.version = await this.put(plan, this.version);
+        if (this.saveTimer) return; // changed again meanwhile: that save is on its way
+        this.unsaved = false;
         this.onSaveState('Saved');
       } catch (err) {
-        this.onSaveState(`Not saved: ${err.message}`);
+        if (err.conflict) await this.findConflict();
+        if (!this.conflict) this.onSaveState(`Not saved: ${err.message}`);
       }
-    }, 400);
+    });
+    return this.saving;
+  }
+
+  // ---------- The same plan open in two tabs ----------
+
+  checkForNewer() {
+    this.saving = this.saving.then(() => this.findConflict());
+    return this.saving;
+  }
+
+  // Compare the saved plan with the version this tab is based on.
+  async findConflict() {
+    const { plan, version } = this;
+    if (!plan || !version) return;
+    try {
+      const response = await fetch(`/api/plans/${encodeURIComponent(plan.name)}`);
+      if (plan !== this.plan || version !== this.version || (!response.ok && response.status !== 404)) return;
+      if (response.status === 404) this.setConflict({ missing: true });
+      else if (response.headers.get('ETag') !== version) this.setConflict({ missing: false });
+    } catch { /* server not running: the next save says so */ }
+  }
+
+  setConflict(conflict) {
+    this.conflict = conflict;
+    if (conflict) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+      this.onSaveState(this.unsaved ? 'Not saved' : 'Older version');
+    }
+    this.onConflict(conflict && { ...conflict, name: this.plan.name, unsaved: this.unsaved });
+  }
+
+  // Before switching to another plan: finish saving this one, and never drop it during a conflict.
+  async leavePlan() {
+    if (!this.plan) return;
+    if (this.saveTimer) this.saveNow();
+    await this.saving;
+    if (this.conflict) {
+      this.onPlanList(await (await fetch('/api/plans')).json(), this.plan.name);
+      throw new Error('This plan changed in another tab: first choose what to do in the yellow box above the field.');
+    }
+  }
+
+  // Conflict choice 1: drop this tab's version and show the saved one (or, if it's gone, another plan).
+  async loadNewer() {
+    const name = this.plan.name;
+    const response = await fetch(`/api/plans/${encodeURIComponent(name)}`);
+    if (response.ok) this.setPlan(await response.json(), response.headers.get('ETag'));
+    else if (response.status === 404) {
+      this.plan = null;
+      this.setConflict(null);
+      await this.start();
+    } else throw await planError(response);
+  }
+
+  // Conflict choice 2: keep this tab's version as a plan of its own; the other one stays as it is.
+  async keepAsCopy() {
+    const name = await this.uniqueName(this.conflict?.missing ? this.plan.name : `${this.plan.name.slice(0, 49)} copy`);
+    const copy = { ...JSON.parse(JSON.stringify(this.plan)), name };
+    this.setPlan(copy, await this.put(copy));
+    this.onStatus(`Saved this tab's version as "${name}".`);
   }
 
   // New plans: unusable characters are dropped (e.g. "Wes's plan" -> "Wess plan"), and a name
@@ -188,18 +289,29 @@ export class PlanEditor {
     const exists = (await (await fetch('/api/plans')).json()).some((p) => p.name === clean);
     if (exists) return window.alert(`There is already a plan named "${clean}".`);
     name = clean;
-    clearTimeout(this.saveTimer);
+    await this.leavePlan();
+    const oldVersion = this.version;
+    this.version = await this.put({ ...this.plan, name });
     this.plan.name = name;
-    await this.put(this.plan);
-    await fetch(`/api/plans/${encodeURIComponent(old)}`, { method: 'DELETE' });
     localStorage.setItem(LAST_PLAN_KEY, name);
+    try {
+      await this.remove(old, oldVersion);
+    } catch (err) {
+      if (!err.conflict) throw err;
+      this.onStatus(`"${old}" was changed in another tab, so both plans were kept.`);
+    }
     this.fetchList();
   }
 
   async deletePlan() {
     if (!window.confirm(`Delete the plan "${this.plan.name}"? This can't be undone (export it first to keep a copy).`)) return;
-    clearTimeout(this.saveTimer);
-    await fetch(`/api/plans/${encodeURIComponent(this.plan.name)}`, { method: 'DELETE' });
+    await this.leavePlan();
+    try {
+      await this.remove(this.plan.name, this.version);
+    } catch (err) {
+      if (err.conflict) await this.findConflict();
+      throw err;
+    }
     this.plan = null;
     localStorage.removeItem(LAST_PLAN_KEY);
     await this.start();
@@ -218,8 +330,8 @@ export class PlanEditor {
     try {
       const plan = JSON.parse(await file.text());
       plan.name = await this.uniqueName(plan.name ?? file.name.replace(/\.json$/i, ''));
-      await this.put(plan);
-      this.setPlan(plan);
+      await this.leavePlan();
+      this.setPlan(plan, await this.put(plan));
       this.onStatus(`Imported "${plan.name}".`);
     } catch (err) {
       this.onStatus(`Could not import that file: ${err.message}`);
@@ -865,7 +977,6 @@ export class PlanEditor {
         cycle: this.analysis[i]?.cycle ?? null,
         length_m: this.analysis[i]?.length_m ?? 0,
         time_s: this.analysis[i]?.motion?.time_s ?? null,
-        peak_m_s: this.analysis[i]?.motion?.top_speed_reached_m_s ?? null,
         zone_delay_s: this.analysis[i]?.motion?.zone_delay_s ?? 0,
         collisions: this.analysis[i]?.collisions ?? [],
         metrics: this.analysis[i]?.metrics ?? [],
@@ -1113,6 +1224,13 @@ function makeSegment(type, a, b) {
 // runs from waypoint 0 to waypoint m, each later segment j from waypoint j-1 to waypoint j.
 
 // A version 1 plan (loops had no loop_points: the whole path was the loop) as version 2.
+// What the server said went wrong; 412 = another tab changed the plan first.
+async function planError(response) {
+  const error = new Error((await response.json()).detail);
+  error.conflict = response.status === 412;
+  return error;
+}
+
 function upgradePlan(plan) {
   for (const path of plan.paths ?? []) {
     if (path.cycle && path.cycle.loop_points == null) path.cycle.loop_points = path.waypoints.length;

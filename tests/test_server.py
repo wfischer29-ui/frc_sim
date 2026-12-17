@@ -74,6 +74,30 @@ def test_plans_round_trip(tmp_path, monkeypatch):
     assert client.get("/api/plans/Test plan").status_code == 404
 
 
+def test_an_old_tab_cannot_overwrite_a_newer_plan(tmp_path, monkeypatch):
+    from sim import plans
+    monkeypatch.setattr(plans, "PLANS_DIR", tmp_path)
+    url = "/api/plans/Shared"
+    plan = {"format_version": 2, "name": "Shared", "paths": [], "zones": []}
+    new = {"If-None-Match": "*"}
+    first = client.put(url, json=plan, headers=new).headers["etag"]
+    assert client.put(url, json=plan, headers=new).status_code == 412  # the name is taken
+    # Two tabs open the same version; tab A saves twice, each time from its own last version.
+    assert client.get(url).headers["etag"] == first
+    second = client.put(url, json={**plan, "season": 2025}, headers={"If-Match": first}).headers["etag"]
+    newer = {**plan, "season": 2026}
+    third = client.put(url, json=newer, headers={"If-Match": second}).headers["etag"]
+    assert len({first, second, third}) == 3
+    # Tab B still has the first version: it can't save or delete, and A's work is untouched.
+    assert client.put(url, json=plan, headers={"If-Match": first}).status_code == 412
+    assert client.delete(url, headers={"If-Match": first}).status_code == 412
+    assert client.get(url).json() == newer
+    # After a delete, an old tab can't bring the plan back by auto-saving.
+    assert client.delete(url, headers={"If-Match": third}).json() == {"deleted": True}
+    assert client.put(url, json=newer, headers={"If-Match": third}).status_code == 412
+    assert client.get(url).status_code == 404
+
+
 def test_analyze_path_through_the_hub():
     # Blue HUB is around x = 4.6 m, y = 4.0 m: driving straight across the field hits it.
     path = {"waypoints": [{"id": "a", "x": 2.0, "y": 4.03, "stop": True, "heading_deg": 0},

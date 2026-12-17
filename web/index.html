@@ -81,6 +81,12 @@
   <main class="workspace">
     <section class="field-window" aria-label="Field">
       <div class="field-top">
+        <!-- Shown when the open plan was changed, renamed or deleted in another tab. -->
+        <div id="conflict-box" class="conflict-box" role="alert" hidden>
+          <span id="conflict-text"></span>
+          <button id="conflict-load"></button>
+          <button id="conflict-copy"></button>
+        </div>
         <nav class="toolbar" aria-label="Drawing tools">
         <!-- Tool order follows the layout sketch (docs/LAYOUT.md); Select and the actions are extra. -->
         <button data-tool="select" class="active" title="Select (V): drag points, curve handles and zone corners. Drag a path's start onto another path's end to join them into one path">Select <kbd>V</kbd></button>

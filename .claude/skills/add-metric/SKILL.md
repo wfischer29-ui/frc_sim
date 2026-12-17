@@ -25,6 +25,7 @@ Nothing else needs to change. The format is documented at the top of `sim/metric
    If something is missing, add it to `sim/profile.py` (SI units), not to the metric.
 3. **Write `sim/metrics/<id>.py`**, copying the closest existing metric:
    - `METRIC = {"id", "label", "kind", "unit", "order", "help"}`. `id` = file name.
+     Optional `"settings": "battery"` adds a link to that group of Robot settings.
      `kind`: `number`, `warning` (shown only when it fires) or `chart`.
      `unit`: one of `s, m/s, V, A, Wh, %, ""` (the page converts m/s to ft/s; add a unit to
      `UNITS` and to `DIGITS` in `web/js/plan_summary_view.js` only if really needed).

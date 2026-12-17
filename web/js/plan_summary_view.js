@@ -18,7 +18,7 @@ export function renderPlanSummary(el, summary) {
     box.append(line(`Path ${path.number}${path.cycle ? ' (loop)' : ''}`, `${length(path.cycle ? lapLength : path.length_m)}${path.cycle ? ' per lap' : ''} · ${path.points} points · ${path.stops} stops`));
     if (path.time_s != null) {
       const delay = path.zone_delay_s ? ` (incl. ${path.zone_delay_s.toFixed(1)} s defense delay)` : '';
-      box.append(line(`⏱ ${path.time_s.toFixed(2)} s${delay}`, `top ${speed(path.peak_m_s)}`, 'time'));
+      box.append(line(`⏱ ${path.time_s.toFixed(2)} s${delay}`, null, 'time'));
     }
     if (path.cycle) {
       const laps = path.cycle.laps;
@@ -31,7 +31,8 @@ export function renderPlanSummary(el, summary) {
     }
     if (!path.collisions.length) box.append(line('✓ Robot fits along the whole path', null, 'ok'));
     for (const hit of path.collisions) box.append(line(collisionText(hit), null, 'hit'));
-    box.append(metricsBlock(path.metrics ?? []));
+    // The ⏱ line above already shows the time.
+    box.append(metricsBlock((path.metrics ?? []).filter((m) => m.id !== 'path_time' || path.time_s == null)));
   }
   if (summary.zones) box.append(line(`${summary.zones} defense zone${summary.zones > 1 ? 's' : ''}`));
   el.replaceChildren(box);
@@ -74,6 +75,16 @@ function line(left, right = null, cls = '') {
 
 // ---------- Metrics ----------
 
+// A small link to the group of Robot settings a number depends on (main.js opens it on a click).
+export function settingsLink(group) {
+  const button = Object.assign(document.createElement('button'), {
+    className: 'settings-link', textContent: `${group[0].toUpperCase()}${group.slice(1)} settings`,
+    title: 'Open the Robot settings this number depends on',
+  });
+  button.dataset.settings = group;
+  return button;
+}
+
 const DIGITS = { s: 2, V: 2, A: 0, Wh: 2, '%': 0 };
 
 function metricValue(metric) {
@@ -89,6 +100,7 @@ function metricsBlock(metrics) {
   for (const m of metrics.filter((x) => x.kind === 'warning')) {
     const row = line(`⚠ ${m.value}`, null, `hit level-${m.level}`);
     row.title = m.help;
+    if (m.settings) row.append(settingsLink(m.settings));
     box.append(row);
   }
   const numbers = metrics.filter((x) => x.kind === 'number');
@@ -102,6 +114,7 @@ function metricsBlock(metrics) {
     const name = Object.assign(document.createElement('span'), { className: 'metric-name', textContent: m.label });
     const value = Object.assign(document.createElement('span'), { className: 'metric-value', textContent: metricValue(m) });
     const detail = Object.assign(document.createElement('span'), { className: 'metric-detail', textContent: m.detail ?? '' });
+    if (m.settings) detail.append(' ', settingsLink(m.settings));
     row.append(name, value, detail);
     table.append(row);
   }

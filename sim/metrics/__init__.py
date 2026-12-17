@@ -10,6 +10,7 @@ Every module in this folder that defines METRIC is a metric:
         "order": 60,                    # position in the list (small first)
         "help": "What it means, in one sentence (tooltip).",
         "note": "Optional: one short line always shown under a chart (for what the tooltip can't hide).",
+        "settings": "battery",          # optional: link to the Robot settings group it depends on
     }
 
     def compute(ctx: MetricContext) -> dict | None:
@@ -31,6 +32,7 @@ from functools import cached_property
 from sim.profile import path_curvature
 
 KINDS = ("number", "warning", "chart")
+SETTINGS_GROUPS = ("battery",)  # data-group headings in web/js/robot_settings.js
 UNITS = ("s", "m/s", "V", "A", "Wh", "%", "")
 
 
@@ -84,6 +86,8 @@ def validate_metric(meta: dict) -> list[str]:
         problems.append(f"metric {meta.get('id')}: kind must be one of {KINDS}")
     if meta.get("unit") not in UNITS:
         problems.append(f"metric {meta.get('id')}: unit must be one of {UNITS}")
+    if "settings" in meta and meta["settings"] not in SETTINGS_GROUPS:
+        problems.append(f"metric {meta.get('id')}: settings must be one of {SETTINGS_GROUPS}")
     return problems
 
 
@@ -99,7 +103,7 @@ def compute_metrics(ctx: MetricContext) -> list[dict]:
             continue
         results.append({"id": meta["id"], "label": meta["label"], "kind": meta["kind"], "unit": meta["unit"],
                         "help": meta["help"], "level": "ok", "detail": "",
-                        **({"note": meta["note"]} if "note" in meta else {}), **out})
+                        **{k: meta[k] for k in ("note", "settings") if k in meta}, **out})
     return results
 
 

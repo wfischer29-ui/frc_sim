@@ -7,7 +7,7 @@ start.bat (Windows), or:  .venv/bin/uvicorn server.app:app --reload
 import json
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -92,6 +92,8 @@ def robot_limits(settings: dict = Body(default={}), season: str = "2026") -> dic
 
 
 # ---------- Plans (drawn paths and zones), saved in plans/ ----------
+# The ETag header is the plan's version. A tab sends it back as If-Match when it saves or deletes;
+# 412 means another tab changed the plan since. If-None-Match: * = only save if the name is free.
 
 @app.get("/api/plans")
 def list_plans() -> list[dict]:
@@ -99,33 +101,39 @@ def list_plans() -> list[dict]:
 
 
 @app.get("/api/plans/{name}")
-def get_plan(name: str) -> dict:
+def get_plan(name: str, response: Response) -> dict:
     try:
-        plan = plans.load_plan(name, plans.PLANS_DIR)
+        found = plans.load_plan_version(name, plans.PLANS_DIR)
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
-    if plan is None:
+    if found is None:
         raise HTTPException(status_code=404, detail=f"No plan named {name}")
+    plan, response.headers["ETag"] = found
     return plan
 
 
 @app.put("/api/plans/{name}")
-def put_plan(name: str, plan: dict = Body(...)) -> dict:
+def put_plan(name: str, response: Response, plan: dict = Body(...),
+             if_match: str | None = Header(default=None), if_none_match: str | None = Header(default=None)) -> dict:
     if plan.get("name") != name:
         raise HTTPException(status_code=400, detail="The plan's name must match the address")
     try:
-        plans.save_plan(plan, plans.PLANS_DIR)
+        response.headers["ETag"] = plans.save_plan(plan, plans.PLANS_DIR, if_match, if_none_match == "*")
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
+    except plans.PlanConflict as err:
+        raise HTTPException(status_code=412, detail=str(err)) from err
     return {"saved": name}
 
 
 @app.delete("/api/plans/{name}")
-def delete_plan(name: str) -> dict:
+def delete_plan(name: str, if_match: str | None = Header(default=None)) -> dict:
     try:
-        return {"deleted": plans.delete_plan(name, plans.PLANS_DIR)}
+        return {"deleted": plans.delete_plan(name, plans.PLANS_DIR, if_match)}
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
+    except plans.PlanConflict as err:
+        raise HTTPException(status_code=412, detail=str(err)) from err
 
 
 @app.post("/api/path/analyze")

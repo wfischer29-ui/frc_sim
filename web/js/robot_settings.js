@@ -136,6 +136,7 @@ export class RobotSettings {
     adv(`Wheel inset from frame (${L})`, 'wheel_inset_in', len('wheel_inset_in'));
 
     const heading = document.createElement('div');
+    heading.dataset.group = 'battery';
     heading.className = 'settings-subhead';
     heading.textContent = 'Battery and current (see Data to collect)';
     advanced.append(heading);
@@ -166,6 +167,15 @@ export class RobotSettings {
     });
     this.container.append(this.resetButton);
     this.updateResetButton();
+  }
+
+  // Open Advanced, scroll to a group of settings (its data-group) and put the cursor in its first box.
+  showGroup(group) {
+    const heading = this.container.querySelector(`[data-group="${group}"]`);
+    if (!heading) return;
+    heading.closest('details').open = true;
+    heading.scrollIntoView({ block: 'start' });
+    heading.nextElementSibling?.querySelector('input')?.focus({ preventScroll: true });
   }
 
   updateResetButton() {

@@ -1,6 +1,6 @@
 """Warning when the battery would brown out on this path."""
 
-METRIC = {"id": "brownout", "label": "Brownout", "kind": "warning", "unit": "", "order": 5,
+METRIC = {"id": "brownout", "label": "Brownout", "kind": "warning", "unit": "", "order": 5, "settings": "battery",
           "help": "The battery voltage would fall below the brownout voltage at full throttle on this path."}
 
 

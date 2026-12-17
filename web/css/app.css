@@ -100,6 +100,11 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
 }
 .field-top > * { pointer-events: auto; }
+.conflict-box {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; padding: 8px 12px;
+  border-radius: 8px; font-size: 13px; background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn);
+}
+.conflict-box[hidden] { display: none; }
 .toolbar {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px 10px;
   border-radius: 18px; max-width: 100%; width: max-content;
@@ -281,6 +286,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .metric-name, .metric-value { margin-top: 4px; }
 .metric-detail { color: var(--muted); font-size: 11px; grid-column: 1 / -1; }
 .metric-detail:empty { display: none; }
+.settings-link {
+  align-self: flex-start; padding: 0; border: 0; background: none; font-size: 11px; white-space: nowrap;
+  color: var(--accent-text); text-decoration: underline;
+}
 .metric.level-warn .metric-value { color: var(--warn); }
 .metric.level-bad .metric-value { color: var(--bad); }
 

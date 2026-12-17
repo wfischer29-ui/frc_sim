@@ -3,7 +3,7 @@
 A handoff note so work can pick up after a break, a new computer, or a fresh Claude session.
 Update it at the end of each working session. Detailed phase plans are in `PLAN.md`.
 
-*Last updated: 2026-12-10.*
+*Last updated: 2026-12-16.*
 
 ## Working now
 
@@ -34,7 +34,7 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
   - Rehearsed on three seasons: 20–30 minutes from field CAD to a reviewed field.
 - **GitHub:** public at https://github.com/wfischer29-ui/frc_sim, first pushed 2026-12-06 (37
   commits). Pushing, privacy and recovery are covered in `docs/GITHUB.md`.
-- **Tests:** `.venv/bin/python -m pytest` (117 passing on 2026-12-10), including a browser test of
+- **Tests:** `.venv/bin/python -m pytest` (123 passing on 2026-12-16), including a browser test of
   the drawing tools.
 
 - **Colors and the ⚙ menu (2026-12-10):** Dark / Light mode and a 5924 colors switch (team red
@@ -48,6 +48,12 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 - **Joining paths (2026-12-10):** with Select, drag a path's start onto another path's end (or an
   end onto a start): it snaps, and they become one path (`findMergeTarget` / `mergePaths` in
   `plan_editor.js`). A path dropped on a loop's end becomes more of its exit.
+- **Two-tab warning (2026-12-16):** a save based on an older version of a plan is refused, and a
+  yellow box above the field offers "Load the newer version" or "Save this version as a copy".
+  Also covers plans deleted or renamed in another tab. Tabs opened before this change still run the
+  old code: refresh them.
+- **Chart cleanup (2026-12-16):** lap names and lines on the charts of a loop, time and top speed
+  shown once, "Battery settings" links next to the voltage numbers.
 
 ## Phase status (PLAN.md)
 
@@ -68,20 +74,15 @@ Update it at the end of each working session. Detailed phase plans are in `PLAN.
 Teammates are already using the simulator and sending requests through the user (most of the
 2026-12-10 work came from them). Their requests come first; this list is for when there are none.
 
-1. **A warning when the same plan is open in two tabs** (an older tab can overwrite a newer plan:
-   it recreated "Phase5 example" on 2026-12-10). Small, and it prevents lost work.
-2. **The Play robot climbs BUMPs and the CHARGE STATION** instead of sinking into them (the field
+1. **The Play robot climbs BUMPs and the CHARGE STATION** instead of sinking into them (the field
    file has the heights; drawing only).
-3. **Leftovers from the Phase 6 ux-review:**
-   - Time and top speed show twice (the ⏱ line and the metrics).
-   - Lap marks on the charts for loops (and where the drive after the loop starts).
+2. **Leftovers from the Phase 6 ux-review:**
    - "Path too short" for paths under ~10 cm.
    - "Energy used" has no sense of scale (needs the battery's capacity from a spec sheet).
-   - A link from the voltage numbers to the battery settings.
-4. **Phase 8: auto mode, then match mode** (repeat cycles until time runs out, then climb). Loops
+3. **Phase 8: auto mode, then match mode** (repeat cycles until time runs out, then climb). Loops
    that continue are the base for it.
-5. **Kickoff prep** (early January): read through `docs/KICKOFF.md` once.
-6. **Maybe:** a `docs/FEEDBACK.md` list of teammates' requests (roles only, no names: the repo is
+4. **Kickoff prep** (early January): read through `docs/KICKOFF.md` once.
+5. **Maybe:** a `docs/FEEDBACK.md` list of teammates' requests (roles only, no names: the repo is
    public); `docs/ARCHITECTURE.md`.
 
 Phase 6 is done: 6.1 battery model, 6.2 sag, 6.3 metrics, 6.4 charts, 6.5 review (regen peak

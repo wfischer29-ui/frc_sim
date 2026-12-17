@@ -1,5 +1,6 @@
 // Shows the robot's limits from /api/robot/limits in the Charts & data window.
 
+import { settingsLink } from './plan_summary_view.js';
 import { units } from './units.js';
 
 const G = 9.80665;
@@ -76,6 +77,7 @@ function batteryRow(battery) {
     `${Math.round(battery.full_throttle_peak_current_a)} A peak · brownout at ${battery.brownout_v} V` +
     ` · ${battery.sprint_min_bus_v.toFixed(1)} V if the driver eases off as the wheels slip`);
   if (margin < 0.5) lowStat.classList.add('warn');
+  lowStat.append(settingsLink('battery'));
   lowStat.title = margin < 0 ? 'Brownout: the control system starts cutting motor power.'
     : margin < 0.5 ? 'Close to brownout. A weaker battery (higher Battery Beak resistance) would brown out.' : '';
   return statRow([

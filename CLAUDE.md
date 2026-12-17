@@ -89,6 +89,10 @@ independent checks (see `PLAN.md` §9), not for routine edits.
   headings and collisions (`sim/path.py`, `sim/geometry.py`, POST `/api/path/analyze`,
   POST `/api/gray-areas`). Plan format is documented at the top of `sim/path.py`.
   In 2D the left button belongs to the tools; right-drag pans.
+- Plan versions: GET/PUT `/api/plans/{name}` return an `ETag`; the page sends it back as `If-Match`
+  (`If-None-Match: *` for a new plan) and 412 means another tab changed the plan (`PlanConflict` in
+  `sim/plans.py`; `findConflict`, `leavePlan`, `loadNewer`, `keepAsCopy` in `plan_editor.js`). Saves are
+  chained on `editor.saving`; always go through `put()` / `remove()` so the version stays right.
 - Cycles: a path with `cycle: {repeat, loop_points: m}` starts with a closed loop (waypoints 0..m-1,
   driven `repeat` times) and may continue after it (the exit: waypoints m.., leaving from waypoint 0).
   Plan format_version 2 (`sim/path.upgrade_plan` reads version 1). Segment j does NOT always join

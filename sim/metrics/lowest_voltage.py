@@ -1,6 +1,6 @@
 """Lowest battery voltage, compared with brownout."""
 
-METRIC = {"id": "lowest_voltage", "label": "Lowest voltage, full stick", "kind": "number", "unit": "V", "order": 80,
+METRIC = {"id": "lowest_voltage", "label": "Lowest voltage, full stick", "kind": "number", "unit": "V", "order": 80, "settings": "battery",
           "help": "Lowest battery voltage at full throttle (every drive motor at its limit) at the speeds of this "
                   "path: what a driver at full stick asks for. Below the brownout voltage the control system cuts motor power."}
 

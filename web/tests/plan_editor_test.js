@@ -3,7 +3,8 @@
 
 import * as THREE from 'three';
 import { PlanEditor } from '/js/plan_editor.js';
-import { ChartsView, ticks, valueAt } from '/js/charts_view.js';
+import { renderPlanSummary } from '/js/plan_summary_view.js';
+import { ChartsView, lapSpans, ticks, valueAt } from '/js/charts_view.js';
 
 const results = [];
 const check = (name, ok, detail = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ` ${detail}`}`);
@@ -11,19 +12,26 @@ const check = (name, ok, detail = '') => results.push(`${ok ? 'PASS' : 'FAIL'} $
 // ---------- Fake server ----------
 const saved = {};
 const puts = [];
+const versions = {}; // like sim/plans.py: a save must be based on the latest version
+let versionCount = 0;
+let slowSave = 0; // ms a save takes
+const saveAs = (name, plan) => { saved[name] = plan; versions[name] = `v${++versionCount}`; };
 window.fetch = async (url, options = {}) => {
   const u = new URL(url, location.href);
-  const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+  const reply = (body, status = 200, etag = null) => ({ ok: status < 400, status, json: async () => body, headers: new Headers(etag ? { ETag: etag } : {}) });
   const name = decodeURIComponent(u.pathname.split('/').pop());
   if (u.pathname === '/api/plans') return reply(Object.keys(saved).map((n) => ({ name: n })));
   if (u.pathname.startsWith('/api/plans/')) {
+    const match = options.headers?.['If-Match'];
+    if ((match && match !== versions[name]) || (options.headers?.['If-None-Match'] && saved[name])) return reply({ detail: 'conflict' }, 412);
     if (options.method === 'PUT') {
-      saved[name] = JSON.parse(options.body);
+      if (slowSave) await new Promise((r) => setTimeout(r, slowSave));
+      saveAs(name, JSON.parse(options.body));
       puts.push(name);
-      return reply({ saved: name });
+      return reply({ saved: name }, 200, versions[name]);
     }
-    if (options.method === 'DELETE') { delete saved[name]; return reply({ deleted: true }); }
-    return saved[name] ? reply(saved[name]) : reply({ detail: 'missing' }, 404);
+    if (options.method === 'DELETE') { delete saved[name]; delete versions[name]; return reply({ deleted: true }); }
+    return saved[name] ? reply(JSON.parse(JSON.stringify(saved[name])), 200, versions[name]) : reply({ detail: 'missing' }, 404);
   }
   if (u.pathname === '/api/path/analyze') {
     return reply({ length_m: 1, samples: [{ x: 0, y: 0, s: 0, heading_deg: 0 }], segment_start_s: [0], waypoint_s: [0, 1], collisions: [] });
@@ -39,7 +47,8 @@ const view = {
   renderer: { domElement: document.createElement('canvas') },
   metersPerPixel: () => 0.01,
 };
-const editor = new PlanEditor(view, { getSeason: () => '2026' });
+let conflict = null;
+const editor = new PlanEditor(view, { getSeason: () => '2026', onConflict: (c) => { conflict = c; } });
 const plan = () => editor.plan;
 const path = (i = 0) => editor.plan.paths[i];
 const ev = { shiftKey: false };
@@ -279,7 +288,58 @@ try {
   check('a loop is never appended to another path', plan().paths.length === pathCount + 2 && path(0).cycle?.loop_points === 2);
   key('z', { metaKey: true });
 
+  // ---------- The same plan open in two tabs ----------
+  const sample = JSON.parse(JSON.stringify({ format_version: 2, paths: [path(pathCount)], zones: [] }));
+  const other = (name, laps) => saveAs(name, { ...sample, name, zones: [{ id: `other${laps}`, polygon: [[1, 1], [2, 1], [2, 2]] }] });
+  const edit = (x) => editor.commit(() => { path().waypoints[0].x = x; });
+  other('Shared', 0);
+  editor.setPlan({ ...sample, name: 'Scratch' }); // leave the plan above without a pending save
+  editor.plan = null;
+  await editor.open('Shared');
+  slowSave = 600; // the next edit's save starts before this one is finished
+  edit(2); await wait(500); edit(2.5); await wait(1800);
+  slowSave = 0;
+  check('quick edits do not conflict with their own saves', !conflict && saved.Shared.paths[0].waypoints[0].x === 2.5, JSON.stringify(conflict));
+  await editor.checkForNewer();
+  check('no warning when nothing changed elsewhere', !conflict);
+  other('Shared', 1);
+  await editor.checkForNewer();
+  check('coming back to an old tab warns', conflict?.missing === false && conflict.unsaved === false, JSON.stringify(conflict));
+  edit(3); await wait(600);
+  check('an old tab stops saving', conflict.unsaved === true && saved.Shared.zones[0].id === 'other1');
+  const refused = await editor.open('My plan').then(() => null, (e) => e.message);
+  check('switching plans waits for the choice', refused?.includes('another tab') && plan().name === 'Shared', String(refused));
+  await editor.keepAsCopy();
+  check('keep as a copy saves both versions', !conflict && plan().name === 'Shared copy'
+    && saved['Shared copy'].paths[0].waypoints[0].x === 3 && saved.Shared.zones[0].id === 'other1', Object.keys(saved).join());
+  await editor.open('Shared');
+  other('Shared', 2);
+  edit(5); await wait(600);
+  check('a save from an old version is refused and warns', conflict?.unsaved === true && saved.Shared.zones[0].id === 'other2');
+  await editor.loadNewer();
+  check('load the newer version', !conflict && plan().zones[0].id === 'other2');
+  edit(6); await wait(600);
+  check('saving works again after loading it', !conflict && saved.Shared.paths[0].waypoints[0].x === 6);
+  delete saved.Shared; delete versions.Shared;
+  edit(7); await wait(600);
+  check('a plan deleted elsewhere is not recreated', conflict?.missing === true && !saved.Shared);
+  await editor.keepAsCopy();
+  check('it can be saved again under its name', !conflict && saved.Shared?.paths[0].waypoints[0].x === 7);
+
+  // ---------- Plan summary ----------
+  const summaryEl = document.createElement('div');
+  renderPlanSummary(summaryEl, { name: 'P', zones: 0, paths: [{ number: 1, points: 2, stops: 2, cycle: null, length_m: 5, time_s: 4.25, collisions: [], metrics: [
+    { id: 'path_time', kind: 'number', label: 'Time', unit: 's', value: 4.25, level: 'ok' },
+    { id: 'lowest_voltage', kind: 'number', label: 'Lowest voltage', unit: 'V', value: 6.84, level: 'warn', settings: 'battery' }] }] });
+  check('the time is shown once', summaryEl.textContent.split('4.25').length === 2, summaryEl.textContent);
+  check('voltage links to the battery settings', summaryEl.querySelector('.settings-link')?.dataset.settings === 'battery');
+
   // ---------- Charts (web/js/charts_view.js) ----------
+  const lap = (n, t0, t1) => ({ lap: n, t_start: t0, t_end: t1 });
+  check('lap marks: two laps, then the drive after the loop',
+    JSON.stringify(lapSpans({ laps: [lap(1, 0, 3), lap(2, 3, 5)], exit: { t_start: 5, t_end: 6 } }).map((s) => [s.label, s.start, s.end]))
+    === '[["Lap 1",0,3],["Lap 2",3,5],["After loop",5,6]]');
+  check('no lap marks without a loop or for one lap', !lapSpans(null).length && !lapSpans({ laps: [lap(1, 0, 3)], exit: null }).length);
   check('time ticks every 1 s for a 3.82 s path', JSON.stringify(ticks(0, 3.82, 6)) === '[0,1,2,3]', JSON.stringify(ticks(0, 3.82, 6)));
   check('voltage ticks every 2 V', JSON.stringify(ticks(6.2, 15.5, 5)) === '[8,10,12,14]', JSON.stringify(ticks(6.2, 15.5, 5)));
   check('value between samples is interpolated', valueAt([[0, 0], [1, 10]], 0.25) === 2.5);

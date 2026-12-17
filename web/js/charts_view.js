@@ -7,6 +7,7 @@ import { cssColor } from './theme.js';
 
 const HEIGHT = 130; // css px per chart
 const PAD = { left: 38, right: 10, top: 8, bottom: 20 };
+const LAP_ROW = 14; // extra room above the plot for the lap names of a loop
 const COLORS = { speed_chart: '#4fa3ff', voltage_chart: '#3ecf8e' };
 // Reference lines and the Play marker follow the color mode (CSS variables, read at draw time).
 const LINE_VARS = { bad: '--bad', warn: '--warn' };
@@ -18,6 +19,7 @@ export class ChartsView {
     this.onSeek = onSeek;
     this.charts = [];
     this.samples = [];
+    this.laps = [];
     this.time = 0;
     new ResizeObserver(() => this.draw()).observe(el);
     this.update(null);
@@ -26,6 +28,7 @@ export class ChartsView {
   // analysis: one path's server analysis (samples + metrics); title: e.g. "Path 2" or ''.
   update(analysis, title = '') {
     this.samples = analysis?.samples ?? [];
+    this.laps = lapSpans(analysis?.cycle);
     const specs = (analysis?.metrics ?? []).filter((m) => m.kind === 'chart' && m.x && m.y && this.samples.length > 1);
     if (!specs.length) {
       this.charts = [];
@@ -112,10 +115,12 @@ export class ChartsView {
     if (metric.unit !== 'm/s') yMin -= yPad;
     yMax += yPad;
 
+    const laps = xKey === 't' ? this.laps : [];
+    const top = PAD.top + (laps.length ? LAP_ROW : 0);
     const plotW = width - PAD.left - PAD.right;
-    const plotH = HEIGHT - PAD.top - PAD.bottom;
+    const plotH = HEIGHT - top - PAD.bottom;
     const sx = (x) => PAD.left + (x / xMax) * plotW;
-    const sy = (y) => PAD.top + (1 - (y - yMin) / (yMax - yMin)) * plotH;
+    const sy = (y) => top + (1 - (y - yMin) / (yMax - yMin)) * plotH;
     chart.scale = { xInv: (px) => ((px - PAD.left) / plotW) * xMax };
 
     // Grid and axis labels.
@@ -134,11 +139,22 @@ export class ChartsView {
     ctx.textBaseline = 'top';
     for (const x of ticks(0, xMax, 6)) ctx.fillText(`${fmt(x)} s`, sx(x), HEIGHT - PAD.bottom + 4);
     ctx.save();
-    ctx.translate(9, PAD.top + plotH / 2);
+    ctx.translate(9, top + plotH / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.textBaseline = 'middle';
     ctx.fillText(unit, 0, 0);
     ctx.restore();
+
+    // Loops: a line where each lap (and the drive after the loop) starts, its name above the plot.
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = cssColor('--border') || muted;
+    laps.forEach((lap, i) => {
+      if (i) line(ctx, sx(lap.start), PAD.top, sx(lap.start), top + plotH);
+      const room = sx(lap.end) - sx(lap.start) - 4;
+      const label = [lap.label, lap.short].find((text) => ctx.measureText(text).width <= room);
+      if (label) ctx.fillText(label, (sx(lap.start) + sx(lap.end)) / 2, PAD.top + LAP_ROW / 2 - 2);
+    });
 
     // Reference lines (top speed, brownout...).
     ctx.setLineDash([4, 3]);
@@ -148,7 +164,7 @@ export class ChartsView {
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
       line(ctx, PAD.left, sy(r.y), width - PAD.right, sy(r.y));
-      ctx.textBaseline = sy(r.y) - PAD.top < 12 ? 'top' : 'bottom';
+      ctx.textBaseline = sy(r.y) - top < 12 ? 'top' : 'bottom';
       ctx.fillText(`${r.label} ${r.y.toFixed(digits)} ${unit}`, width - PAD.right - 4, sy(r.y) + (ctx.textBaseline === 'top' ? 2 : -2));
     }
     ctx.setLineDash([]);
@@ -166,7 +182,7 @@ export class ChartsView {
     const marker = cssColor('--accent') || '#f2b632';
     ctx.strokeStyle = marker;
     ctx.lineWidth = 1;
-    line(ctx, sx(t), PAD.top, sx(t), PAD.top + plotH);
+    line(ctx, sx(t), top, sx(t), top + plotH);
     ctx.fillStyle = marker;
     ctx.beginPath();
     ctx.arc(sx(t), sy(y), 3.5, 0, Math.PI * 2);
@@ -180,6 +196,15 @@ function line(ctx, x0, y0, x1, y1) {
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1, y1);
   ctx.stroke();
+}
+
+// Time spans to mark for a loop (the server's `cycle` summary): each lap, then the drive after it.
+// Nothing to tell apart (no loop, or a single lap and no drive after it) = no marks.
+export function lapSpans(cycle) {
+  if (!cycle) return [];
+  const spans = cycle.laps.map((l) => ({ start: l.t_start, end: l.t_end, label: `Lap ${l.lap}`, short: String(l.lap) }));
+  if (cycle.exit) spans.push({ start: cycle.exit.t_start, end: cycle.exit.t_end, label: 'After loop', short: '➜' });
+  return spans.length > 1 ? spans : [];
 }
 
 // Linear interpolation of y at x (points sorted by x).
