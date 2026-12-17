@@ -1,8 +1,13 @@
 """Plans and paths: the drawn routes, sampled into small steps with the robot's heading.
 
-A plan (plans/<name>.json, format_version 2) holds paths and defense zones:
+A plan (plans/<name>.json, format_version 3) holds paths and defense zones:
 
     paths[i].waypoints[j]  = {id, x, y, stop, heading_deg}   (heading_deg may be null)
+    paths[i].waypoints[j].actions = [{id, kind, seconds, option, count, points, at_start}] (optional)
+                             what the robot does there, in order; it always stops for them.
+                             kind: "pickup" | "score" | "climb" | "wait". option: id of a scoring
+                             option in the season's match_rules.json, or null with the user's own
+                             points (per piece). at_start: only used on a loop's first point, see below
     paths[i].segments[j]   = {type: "straight" | "curve", speed_mode, control: [x, y] | null}
                              segment j joins waypoint j to waypoint j+1; a curve is a
                              quadratic Bezier bent toward its control point
@@ -20,8 +25,14 @@ only exception to "segment j joins waypoint j to waypoint j+1"; segment_ends() k
 path. Whether the robot stops at waypoint 0 between laps, and before the exit, follows that
 point's Stop / Reach; the path ends at rest at waypoint 0 (no exit) or at the last exit point.
 
-Format versions: 1 had no loop_points (the whole path was the loop). upgrade_plan() turns a
-version 1 plan into version 2; validate_plan accepts both, and version 2 needs loop_points.
+Actions on a loop's first point happen every time the robot comes back to it, and also before lap 1
+(scoring the preload) unless the action says at_start: false.
+
+    mode                   = "free" (default) | "auto"   auto: time limit, points and auto rules
+
+Format versions: 1 had no loop_points (the whole path was the loop); 2 had no actions and no mode.
+upgrade_plan() turns older plans into version 3; validate_plan accepts them all (from 2 on, loops
+need loop_points).
 
 Stop / Reach: stop=True means the robot slows to a stop at that waypoint; stop=False (Reach)
 means it rolls through. The first waypoint starts at rest and the last one always ends at rest.
@@ -37,11 +48,17 @@ CURVE_STEPS = 200
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9 _-]{1,60}$")
 SPEED_MODES = {"slow", "normal", "max"}
 MAX_LAPS = 20
-PLAN_FORMAT = 2  # format_version written by the editor (see the top of this file)
+ACTION_KINDS = {"pickup", "score", "climb", "wait"}
+MAX_ACTION_S = 160
+PLAN_MODES = {"free", "auto"}
+PLAN_FORMAT = 3  # format_version written by the editor (see the top of this file)
 
 
 def upgrade_plan(plan: dict) -> dict:
-    """A version 1 plan as version 2 (a loop's loop_points = all its waypoints). Returns a copy."""
+    """An older plan as the current version (version 1: a loop's loop_points = all its waypoints).
+    Returns a copy; a current plan is returned unchanged."""
+    if plan.get("format_version") == 2:
+        return {**plan, "format_version": PLAN_FORMAT}
     if plan.get("format_version") != 1:
         return plan
     paths = []
@@ -75,8 +92,10 @@ def segment_ends(path: dict, j: int) -> tuple[int, int]:
 def validate_plan(plan: dict) -> list[str]:
     problems = []
     version = plan.get("format_version")
-    if version not in (1, PLAN_FORMAT):
-        problems.append(f"format_version must be 1 or {PLAN_FORMAT}")
+    if version not in (1, 2, PLAN_FORMAT):
+        problems.append(f"format_version must be 1, 2 or {PLAN_FORMAT}")
+    if plan.get("mode", "free") not in PLAN_MODES:
+        problems.append(f"mode must be one of {sorted(PLAN_MODES)}")
     if not NAME_PATTERN.match(str(plan.get("name", ""))):
         problems.append("name must be 1-60 letters, numbers, spaces, - or _")
     for p, path in enumerate(plan.get("paths", [])):
@@ -98,6 +117,7 @@ def validate_plan(plan: dict) -> list[str]:
         for w in waypoints:
             if not all(isinstance(w.get(k), (int, float)) for k in ("x", "y")):
                 problems.append(f"path {p}: waypoint {w.get('id')} needs numeric x and y")
+            problems += [f"path {p}: waypoint {w.get('id')}: {text}" for a in w.get("actions") or [] for text in action_problems(a)]
         for s, seg in enumerate(segments):
             if seg.get("type") not in ("straight", "curve"):
                 problems.append(f"path {p} segment {s}: type must be straight or curve")
@@ -116,6 +136,30 @@ def validate_plan(plan: dict) -> list[str]:
     return problems
 
 
+def _number(value, low, high) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high
+
+
+def action_problems(action: dict) -> list[str]:
+    problems = []
+    if action.get("kind") not in ACTION_KINDS:
+        problems.append(f"action kind must be one of {sorted(ACTION_KINDS)}")
+    if not _number(action.get("seconds"), 0, MAX_ACTION_S):
+        problems.append(f"action seconds must be from 0 to {MAX_ACTION_S}")
+    if "count" in action and (not isinstance(action["count"], int) or not _number(action["count"], 1, 999)):
+        problems.append("action count must be a whole number from 1 to 999")
+    if action.get("points") is not None and not _number(action["points"], 0, 999):
+        problems.append("action points must be from 0 to 999")
+    return problems
+
+
+def stop_for_actions(path: dict) -> dict:
+    """The path with Stop on every point that has actions (the robot stands still to do them)."""
+    if not any(w.get("actions") for w in path.get("waypoints", [])):
+        return path
+    return {**path, "waypoints": [{**w, "stop": True} if w.get("actions") else w for w in path["waypoints"]]}
+
+
 def expand_cycle(path: dict) -> dict:
     """A cycle path unrolled into one ordinary path: its loop N times, then the exit (if any).
 
@@ -131,7 +175,8 @@ def expand_cycle(path: dict) -> dict:
     m, repeat = loop_points(path), cycle["repeat"]
     first = {**waypoints[0], "stop": bool(waypoints[0].get("stop"))}
     heading_points = path.get("heading_points", [])
-    out_w = [dict(first)]
+    # Before lap 1, only the actions that also happen at the very start.
+    out_w = [{**first, "actions": [a for a in first.get("actions") or [] if a.get("at_start", True)]}]
     out_s, out_h, laps = [], [], []
     for lap in range(repeat):
         out_w += [dict(w) for w in waypoints[1:m]] + [dict(first)]

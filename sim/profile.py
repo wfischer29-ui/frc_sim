@@ -29,9 +29,11 @@ helps the robot slow down, so the braking force is torque x ratio / (efficiency 
 Turning time: a heading change can't happen faster than a trapezoid turn (top turn rate
 v_top / r_module, turn acceleration from the wheel force). If the drive would be quicker, the
 robot drives that stretch slower; a turn in place adds the time as a pause.
+Pauses: turns in place, actions at a point (pick up, score, climb, wait) and the fixed delay of a
+defense zone. The robot stands still; only the electronics draw current (insert_pauses).
 Corners: Reach corners are rounded in the path itself (sim/path.py round_corners).
 Battery (Phase 6): the accel and brake tables come from sim/powertrain.py (motors + sagging
-battery); electrical_pass adds voltage and current to every sample; SupplyTimer follows the
+battery); electrical_samples adds voltage and current to every sample; SupplyTimer follows the
 Phoenix 6 supply lower limit in the forward pass.
 Not modeled yet: wheel steering time, an off-center CG.
 """
@@ -42,6 +44,7 @@ from dataclasses import dataclass
 from sim.drivetrain import G, IN, LB, axle_limited_accel, resolve_robot
 from sim.geometry import _overlap, convex_hull, footprint, robot_size
 from sim.parts import load_parts
+from sim.path import wrap_deg
 from sim.powertrain import MODULES, Powertrain
 
 SPEED_TABLE_STEPS = 200
@@ -331,8 +334,10 @@ def solve_profile(s_values: list, caps: list, accel_at, brake_at, lateral) -> di
 def simulate_path(sampled: dict, path: dict, settings: dict | None, field: dict | None = None, zones: list | None = None) -> dict:
     """Speed and time along a sampled path. Returns per-sample v, t, phase and a summary."""
     samples = sampled["samples"]
+    samples[:] = [s for s in samples if not s.pop("pause_copy", False)]  # simulated before: start clean
     if len(samples) < 2:
-        return {"time_s": 0.0, "samples": samples, "events": [], "zone_delay_s": 0.0, "battery": None}
+        return {"time_s": 0.0, "samples": samples, "events": [], "zone_delay_s": 0.0, "action_time_s": 0.0,
+                "pauses": [], "battery": None}
     model = build_model(settings)
     zones = zones or []
     keys = sampled.get("heading_keys") or []
@@ -346,7 +351,7 @@ def simulate_path(sampled: dict, path: dict, settings: dict | None, field: dict 
             ia, ib = nearest_index(samples, sa - 0.03), nearest_index(samples, sb + 0.03)
             for i in range(ia, ib + 1):
                 rates[i] = 0.0
-            in_place.append((nearest_index(samples, sa), abs(math.radians((hb - ha + 540) % 360 - 180))))
+            in_place.append((nearest_index(samples, sa), abs(math.radians((hb - ha + 540) % 360 - 180)), sb, hb))
 
     caps = speed_caps(sampled, path, model, field, zones, rates)
     s_values = [s["s"] for s in samples]
@@ -378,32 +383,48 @@ def simulate_path(sampled: dict, path: dict, settings: dict | None, field: dict 
                 if v_turn < caps[i]["v"]:
                     caps[i] = {"v": v_turn, "why": "turning"}
             slowed = True
-    for i, _ in in_place:
+    for i, *_ in in_place:
         caps[i] = {"v": 0.0, "why": "turning"}
     if slowed or in_place:
         result = solve()
-    for i, angle in sorted(in_place):
-        extra = turn_time(angle, model)
-        result["t"][i:] = [t + extra for t in result["t"][i:]]
-
-    # Defense zones also cost a fixed delay each time the path enters one.
-    delay = 0.0
-    for zone in zones:
-        was_inside = False
-        for s in samples:
-            now = inside(s["x"], s["y"], zone["polygon"])
-            if now and not was_inside:
-                delay += zone.get("delay_s", 0.0)
-            was_inside = now
     for i, s in enumerate(samples):
         s.update(v=result["v"][i], t=result["t"][i], phase=result["phase"][i], limit=caps[i]["why"])
-    battery = electrical_pass(samples, model, lateral["scale"])
+    electrical_samples(samples, model, lateral["scale"])
+    events = phase_events(samples)
+
+    # Everything the robot stands still for: (sample, seconds, what).
+    stops = []
+    for i, angle, sb, hb in in_place:
+        stops.append((i, turn_time(angle, model), {"kind": "turning", "turn_to_deg": wrap_deg(hb)}))
+        for s in samples[i + 1:]:  # it has turned before it drives on
+            if s["s"] > sb + 1e-9:
+                break
+            s["heading_deg"] = wrap_deg(hb)
+    for j, w in enumerate(path["waypoints"]):
+        i = nearest_index(samples, sampled["waypoint_s"][j]) if w.get("actions") else None
+        for action in w.get("actions") or []:
+            stops.append((i, action["seconds"], {"kind": "action", "waypoint": j, "action": action}))
+    # Defense zones also cost a fixed delay each time the path enters one.
+    for zone in zones:
+        was_inside = False
+        for i, s in enumerate(samples):
+            now = inside(s["x"], s["y"], zone["polygon"])
+            if now and not was_inside and zone.get("delay_s", 0.0) > 0:
+                stops.append((i, zone["delay_s"], {"kind": "defense"}))
+            was_inside = now
+    pauses = insert_pauses(samples, stops, model, lateral["scale"])
+    battery = battery_summary(samples, model)
+
+    def paused(kind):
+        return sum(p["t_end"] - p["t_start"] for p in pauses if p["kind"] == kind)
 
     return {
-        "time_s": result["t"][-1] + delay,
-        "zone_delay_s": delay,
+        "time_s": samples[-1]["t"],
+        "zone_delay_s": paused("defense"),
+        "action_time_s": paused("action"),
+        "pauses": pauses,
         "top_speed_reached_m_s": max(result["v"]),
-        "events": phase_events(samples),
+        "events": events,
         "battery": battery,
         "model": {"top_speed_m_s": model.top_speed, "grip_accel_m_s2": model.a_grip,
                   "brake_accel_m_s2": model.brake, "start_accel_m_s2": model.accel_table[0][1],
@@ -413,13 +434,74 @@ def simulate_path(sampled: dict, path: dict, settings: dict | None, field: dict 
     }
 
 
-def electrical_pass(samples: list, model: DriveModel, scale: list) -> dict:
+def insert_pauses(samples: list, stops: list, model: DriveModel, scale: list) -> list[dict]:
+    """Put the pauses into the samples: the robot stands still for each, and everything after it
+    happens later. stops: [(sample index, seconds, info)], done in order at each sample.
+
+    At the same place this adds the arrival (still braking, so the stop's current is counted) and each
+    pause's start and end (speed 0, electronics current only), followed by the original sample with the
+    speed and current it drives on with. Added samples are marked pause_copy. Returns the pauses with their times: info + {t_start, t_end, s, x, y}.
+    """
+    at = {}
+    for i, seconds, info in stops:
+        at.setdefault(i, []).append((seconds, info))
+    battery = model.powertrain.battery  # standing still: the drive motors are off
+    resting = {"bus_v": battery["rest_v"] - battery["other_a"] * battery["resistance_ohm"],
+               "current_a": battery["other_a"], "motor_a": 0.0}
+    out, pauses, shift = [], [], 0.0
+    for i, s in enumerate(samples):
+        if i in at and i > 0:
+            before = samples[i - 1]
+            ds = s["s"] - before["s"]
+            a = (s["v"] ** 2 - before["v"] ** 2) / (2 * ds) if ds > 0 else 0.0
+            r = model.powertrain.demand(s["v"], model.mass * a / max(scale[i], 1e-9) / MODULES)
+            currents = {"bus_v": None, "current_a": None, "motor_a": None} if r["collapsed"] else {
+                "bus_v": r["bus_v"], "current_a": r["total_a"], "motor_a": r["stator_a"]}
+            out.append({**s, **currents, "t": s["t"] + shift, "phase": before["phase"], "pause_copy": True})
+        for seconds, info in at.get(i, []):
+            start = s["t"] + shift
+            shift += seconds
+            still = {**s, "v": 0.0, "phase": "pause", "limit": info["kind"], "pause": len(pauses), **resting, "pause_copy": True}
+            s["heading_deg"] = info.get("turn_to_deg", s["heading_deg"])
+            out += [{**still, "t": start}, {**still, "t": start + seconds, "heading_deg": s["heading_deg"]}]
+            pauses.append({**info, "t_start": start, "t_end": start + seconds, "s": s["s"], "x": s["x"], "y": s["y"]})
+        s["t"] += shift
+        if i in at and i == len(samples) - 1:
+            s.update(resting)  # the drive ends with a pause: nothing left to push
+        out.append(s)
+    samples[:] = out
+    return pauses
+
+
+def electrical_samples(samples: list, model: DriveModel, scale: list) -> None:
     """Battery voltage and currents at every sample of the finished profile.
 
     The wheels push m x a along the path (more while spinning up: a = F x scale / m), shared
     equally by the four wheels; sideways grip in curves comes from the tires, not the drive motors,
     so it costs no current. Adds bus_v (battery volts), current_a (from the battery) and motor_a
     (stator, one drive motor) to each sample.
+
+    (None, None, None) where the battery can't deliver the push at all (its voltage collapses).
+    """
+    pt = model.powertrain
+    n = len(samples)
+    guess = None
+    for i, s in enumerate(samples):
+        j = min(i, n - 2)
+        ds = samples[j + 1]["s"] - samples[j]["s"]
+        a = (samples[j + 1]["v"] ** 2 - samples[j]["v"] ** 2) / (2 * ds) if ds > 0 else 0.0
+        force = model.mass * a / max(scale[i], 1e-9) / MODULES
+        r = pt.demand(s["v"], force, guess=guess)
+        if r["collapsed"]:
+            s.update(bus_v=None, current_a=None, motor_a=None)
+            guess = None
+            continue
+        guess = r["bus_v"]
+        s.update(bus_v=r["bus_v"], current_a=r["total_a"], motor_a=r["stator_a"])
+
+
+def battery_summary(samples: list, model: DriveModel) -> dict:
+    """Lowest voltages, peak currents and energy over the finished timeline, pauses included.
 
     Two lowest voltages are reported:
     - following the profile (the push the robot really uses), and
@@ -431,22 +513,6 @@ def electrical_pass(samples: list, model: DriveModel, scale: list) -> dict:
     """
     pt = model.powertrain
     rest_v = pt.battery["rest_v"]
-    n = len(samples)
-    guess = None
-    collapsed = False
-    for i, s in enumerate(samples):
-        j = min(i, n - 2)
-        ds = samples[j + 1]["s"] - samples[j]["s"]
-        a = (samples[j + 1]["v"] ** 2 - samples[j]["v"] ** 2) / (2 * ds) if ds > 0 else 0.0
-        force = model.mass * a / max(scale[i], 1e-9) / MODULES
-        r = pt.demand(s["v"], force, guess=guess)
-        if r["collapsed"]:
-            collapsed = True
-            s.update(bus_v=None, current_a=None, motor_a=None)
-            guess = None
-            continue
-        guess = r["bus_v"]
-        s.update(bus_v=r["bus_v"], current_a=r["total_a"], motor_a=r["stator_a"])
     good = [s for s in samples if s["bus_v"] is not None]
     used = drawn = 0.0
     for p, q in zip(samples, samples[1:]):
@@ -474,7 +540,7 @@ def electrical_pass(samples: list, model: DriveModel, scale: list) -> dict:
         "regen_wh": drawn / 3600,
         "brownout_v": brownout_v,
         "rest_v": rest_v,
-        "brownout": collapsed or full_low[1] < brownout_v,
+        "brownout": len(good) < len(samples) or full_low[1] < brownout_v,
     }
 
 

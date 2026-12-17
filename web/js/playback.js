@@ -158,7 +158,7 @@ export class Playback {
     this.settle();
     const u = units();
     const speed = u.speed.unit === 'm/s' ? `${v.toFixed(2)} m/s` : `${(v * 3.28084).toFixed(1)} ft/s`;
-    const what = a.limit === 'start' ? 'starting' : { accel: 'speeding up', brake: 'braking', cruise: `held back by ${LIMIT_TEXT[a.limit] ?? a.limit}` }[a.phase] ?? '';
+    const what = a.phase === 'pause' ? WAIT_TEXT[a.limit] ?? 'waiting' : a.limit === 'start' ? 'starting' : { accel: 'speeding up', brake: 'braking', cruise: `held back by ${LIMIT_TEXT[a.limit] ?? a.limit}` }[a.phase] ?? '';
     this.el.time.textContent = `${this.time.toFixed(2)} / ${total.toFixed(2)} s`;
     // Loops: "lap 2 of 3", then "after the loop" on the exit (lap = repeat there).
     const repeat = this.editor.analysis[this.pathIndex]?.cycle?.repeat;
@@ -245,6 +245,8 @@ export class Playback {
   }
 }
 
+// Standing still: a pause in the timeline (sim/profile.py insert_pauses).
+const WAIT_TEXT = { action: 'doing an action', turning: 'turning in place', defense: 'held up by defense' };
 const LIMIT_TEXT = {
   'speed mode': 'the speed mode',
   'top speed': 'top speed',

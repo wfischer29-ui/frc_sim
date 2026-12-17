@@ -401,7 +401,7 @@ def test_cycle_loop_points_rules():
     old = {"format_version": 1, "name": "c", "paths": [
         {"waypoints": [wp(1, 1), wp(6, 1)], "segments": [seg(), seg()], "cycle": {"repeat": 3}}]}
     new = upgrade_plan(old)
-    assert new["format_version"] == 2 and new["paths"][0]["cycle"] == {"repeat": 3, "loop_points": 2}
+    assert new["format_version"] == 3 and new["paths"][0]["cycle"] == {"repeat": 3, "loop_points": 2}
     assert validate_plan(new) == [] and "loop_points" not in old["paths"][0]["cycle"]  # a copy
 
 

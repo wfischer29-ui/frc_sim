@@ -17,7 +17,7 @@ from sim.geometry import find_collisions, gray_areas
 from sim.match_rules import load_match_rules
 from sim.metrics import compute_metrics, context_for
 from sim.parts import load_parts, load_robot_limits
-from sim.path import PLAN_FORMAT, expand_cycle, loop_points, sample_path, validate_plan
+from sim.path import action_problems, PLAN_FORMAT, expand_cycle, loop_points, sample_path, stop_for_actions, validate_plan
 from sim.profile import simulate_path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -160,9 +160,12 @@ def analyze_path(body: dict = Body(...), season: str = "2026") -> dict:
             problems = validate_plan({"format_version": PLAN_FORMAT, "name": "x", "paths": [path]})
             if problems:
                 raise HTTPException(status_code=400, detail="; ".join(problems))
-        driven = expand_cycle(path)  # a loop's laps (and its exit) as one ordinary path
+        bad = [text for w in path["waypoints"] for a in w.get("actions") or [] for text in action_problems(a)]
+        if bad:
+            raise HTTPException(status_code=400, detail="; ".join(bad))
+        driven = expand_cycle(stop_for_actions(path))  # a loop's laps (and its exit) as one ordinary path
         sampled = sample_path(driven, corner_cut=corner_cut)
-    except (KeyError, TypeError, IndexError) as err:
+    except (KeyError, TypeError, IndexError, AttributeError) as err:
         raise HTTPException(status_code=400, detail=f"Bad path: {err}") from err
     segment_lap = driven.get("segment_lap")
     if segment_lap:

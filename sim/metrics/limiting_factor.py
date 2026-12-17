@@ -6,7 +6,7 @@ METRIC = {"id": "limiting_factor", "label": "Most time spent", "kind": "number",
 NAMES = {
     "accel": "speeding up", "brake": "braking", "speed mode": "speed mode", "top speed": "top speed",
     "curve": "curves", "spinning": "spinning", "bump": "bumps", "defense zone": "defense zones",
-    "turning": "turning", "sharp corner": "sharp corners",
+    "turning": "turning", "action": "actions", "defense": "held up by defense", "sharp corner": "sharp corners",
 }
 
 

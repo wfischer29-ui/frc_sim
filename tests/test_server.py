@@ -65,14 +65,15 @@ def test_match_rules_endpoint():
 def test_plans_round_trip(tmp_path, monkeypatch):
     from sim import plans
     monkeypatch.setattr(plans, "PLANS_DIR", tmp_path)
-    plan = {"format_version": 2, "name": "Test plan", "paths": [], "zones": []}
+    plan = {"format_version": 3, "name": "Test plan", "paths": [], "zones": []}
     assert client.put("/api/plans/Test plan", json=plan).status_code == 200
     assert client.get("/api/plans").json()[0]["name"] == "Test plan"
     assert client.get("/api/plans/Test plan").json() == plan
-    # A version 1 plan (saved before loops could continue) loads as version 2.
-    old = {**plan, "format_version": 1}
-    assert client.put("/api/plans/Test plan", json=old).status_code == 200
-    assert client.get("/api/plans/Test plan").json() == plan
+    # Older plans (1: before loops could continue, 2: before actions) load as version 3.
+    for version in (1, 2):
+        old = {**plan, "format_version": version}
+        assert client.put("/api/plans/Test plan", json=old).status_code == 200
+        assert client.get("/api/plans/Test plan").json() == plan
     assert client.put("/api/plans/Other", json=plan).status_code == 400  # name mismatch
     assert client.get("/api/plans/..%2Fsecrets").status_code in (400, 404)
     assert client.delete("/api/plans/Test plan").json() == {"deleted": True}
@@ -83,7 +84,7 @@ def test_an_old_tab_cannot_overwrite_a_newer_plan(tmp_path, monkeypatch):
     from sim import plans
     monkeypatch.setattr(plans, "PLANS_DIR", tmp_path)
     url = "/api/plans/Shared"
-    plan = {"format_version": 2, "name": "Shared", "paths": [], "zones": []}
+    plan = {"format_version": 3, "name": "Shared", "paths": [], "zones": []}
     new = {"If-None-Match": "*"}
     first = client.put(url, json=plan, headers=new).headers["etag"]
     assert client.put(url, json=plan, headers=new).status_code == 412  # the name is taken

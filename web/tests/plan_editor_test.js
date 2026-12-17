@@ -253,7 +253,7 @@ try {
   editor.setPlan({ format_version: 1, name: 'Old', paths: [{ id: 'p', waypoints: [{ id: 'a', x: 1, y: 1, stop: true }, { id: 'b', x: 3, y: 1, stop: true }],
     segments: [{ type: 'straight', speed_mode: 'max', control: null }, { type: 'straight', speed_mode: 'max', control: null }],
     heading_points: [], cycle: { repeat: 2 } }], zones: [] });
-  check('a version 1 plan opens as version 2', plan().format_version === 2 && path().cycle.loop_points === 2);
+  check('a version 1 plan opens as version 3', plan().format_version === 3 && path().cycle.loop_points === 2);
   editor.setPlan(JSON.parse(JSON.stringify({ ...saved[Object.keys(saved)[0]], paths: [JSON.parse(loopWithExit)] })));
 
   // ---------- Joining paths: drag one path's start onto another path's end ----------

@@ -37,7 +37,7 @@ export const TOOLS = {
   cycle: 'Cycle: click a path to close it into a loop and set how many laps. Click a loop again to change the laps (0 opens it). To drive on after the laps, click the gold ring with Point to point or Curved.',
 };
 const MAX_LAPS = 20; // sim/path.py MAX_LAPS
-const PLAN_FORMAT = 2; // sim/path.py PLAN_FORMAT
+const PLAN_FORMAT = 3; // sim/path.py PLAN_FORMAT
 const DEFAULT_LAPS = 3;
 
 let nextId = 1;
