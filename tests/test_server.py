@@ -57,6 +57,11 @@ def test_limits_endpoint_rejects_bad_input():
     assert client.post("/api/robot/limits", json={"module": "nope"}).status_code == 400
 
 
+def test_match_rules_endpoint():
+    assert client.get("/api/seasons/2026/match-rules").json()["auto"]["length_s"] == 20
+    assert client.get("/api/seasons/1999/match-rules").status_code == 404
+
+
 def test_plans_round_trip(tmp_path, monkeypatch):
     from sim import plans
     monkeypatch.setattr(plans, "PLANS_DIR", tmp_path)

@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from sim import plans
 from sim.drivetrain import check_rules, compute_limits, resolve_robot
 from sim.geometry import find_collisions, gray_areas
+from sim.match_rules import load_match_rules
 from sim.metrics import compute_metrics, context_for
 from sim.parts import load_parts, load_robot_limits
 from sim.path import PLAN_FORMAT, expand_cycle, loop_points, sample_path, validate_plan
@@ -78,6 +79,15 @@ def get_robot_limits(season: str) -> dict:
     if limits is None:
         raise HTTPException(status_code=404, detail=f"No robot limits for season {season}")
     return limits
+
+
+@app.get("/api/seasons/{season}/match-rules")
+def get_match_rules(season: str) -> dict:
+    """Auto length, starting area, auto points... (404 = not filled in yet: the user types them)."""
+    rules = load_match_rules(season) if season.isdigit() else None
+    if rules is None:
+        raise HTTPException(status_code=404, detail=f"No match rules for season {season}")
+    return rules
 
 
 @app.post("/api/robot/limits")

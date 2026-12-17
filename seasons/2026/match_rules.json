@@ -1,0 +1,121 @@
+{
+ "format_version": 1,
+ "season": 2026,
+ "source": "rules/past/2026GameManual.pdf (TU22)",
+ "symmetry": "rotate_180",
+ "auto": {
+  "length_s": 20,
+  "page": 44
+ },
+ "start": {
+  "mode": "overlap",
+  "area": "ROBOT STARTING LINE",
+  "blue_polygon": [
+   [
+    3.978,
+    0
+   ],
+   [
+    4.029,
+    0
+   ],
+   [
+    4.029,
+    8.0693
+   ],
+   [
+    3.978,
+    8.0693
+   ]
+  ],
+  "not_touching": "bump",
+  "not_touching_name": "BUMP",
+  "text": "BUMPERS must start overlapping your ROBOT STARTING LINE, not touching a BUMP",
+  "rule": "G303-D, E",
+  "page": 63,
+  "geometry_source": "docs/FIELD_2026_GEOMETRY.md (drawing sheet 3: 156.61 to 158.61 in)"
+ },
+ "crossing": {
+  "line": "CENTER LINE",
+  "blue_x": 8.2959,
+  "mode": "fully",
+  "verdict": "foul",
+  "penalty": "MAJOR FOUL",
+  "text": "may not completely cross the CENTER LINE in AUTO (one more MAJOR FOUL per contact with an opponent)",
+  "rule": "G403",
+  "page": 64,
+  "edge": "far edge of the 2 in tape (our reading of G403's blue box, as in 2024 Q&A Q43)",
+  "note": "Crossing alone became a foul in Team Update 22 (the season's last, for the FIRST Championship). Earlier events only penalized contact."
+ },
+ "leave": null,
+ "preload_max": {
+  "value": 8,
+  "rule": "G303-I",
+  "page": 63
+ },
+ "actions": {
+  "score": [
+   {
+    "id": "fuel",
+    "label": "FUEL in the HUB",
+    "points": 1,
+    "per": "piece",
+    "page": 47,
+    "from": {
+     "area": "ALLIANCE ZONE",
+     "mode": "overlap",
+     "blue_polygon": [
+      [
+       0,
+       0
+      ],
+      [
+       4.029,
+       0
+      ],
+      [
+       4.029,
+       8.0693
+      ],
+      [
+       0,
+       8.0693
+      ]
+     ],
+     "text": "may only launch FUEL into your HUB with BUMPERS at least partly in your ALLIANCE ZONE",
+     "penalty": "MAJOR FOUL",
+     "rule": "G407",
+     "page": 65
+    }
+   }
+  ],
+  "climb": [
+   {
+    "id": "tower_l1",
+    "label": "TOWER LEVEL 1",
+    "points": 15,
+    "per": "robot",
+    "page": 47,
+    "note": "2 robots per alliance in AUTO; LEVEL 1 is the only level that counts in AUTO (p46)"
+   }
+  ]
+ },
+ "climb_judged": {
+  "when": "end",
+  "text": "judged when AUTO ends: the ROBOT must still be up",
+  "rule": "6.5-C",
+  "page": 45
+ },
+ "reminders": [
+  {
+   "text": "Crossing the CENTER LINE in AUTO on purpose and hitting or blocking an opponent can be a YELLOW or RED CARD.",
+   "rule": "G211-H",
+   "page": 60
+  },
+  {
+   "text": "You may be asked to move if your starting spot blocks a FIELD gate.",
+   "rule": "G303",
+   "page": 64
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+{
+ "format_version": 1,
+ "season": 2025,
+ "source": "rules/past/2025GameManual.pdf",
+ "symmetry": "rotate_180",
+ "auto": {
+  "length_s": 15,
+  "page": 46
+ },
+ "start": {
+  "mode": "overlap",
+  "area": "ROBOT STARTING LINE",
+  "blue_polygon": [
+   [
+    7.556,
+    0
+   ],
+   [
+    7.606,
+    0
+   ],
+   [
+    7.606,
+    8.0518
+   ],
+   [
+    7.556,
+    8.0518
+   ]
+  ],
+  "text": "BUMPERS must start overlapping your ROBOT STARTING LINE",
+  "rule": "G303-D",
+  "page": 64,
+  "geometry_source": "p22: 7 ft 4 in from the REEF; CAD tape is centered at x = 7.58 m; 2 in tape"
+ },
+ "crossing": {
+  "line": "BARGE ZONE",
+  "blue_x": 9.358,
+  "mode": "fully",
+  "verdict": "note",
+  "penalty": "MAJOR FOUL and VERBAL WARNING (YELLOW CARD if repeated)",
+  "text": "once fully across the BARGE ZONE in AUTO, may not touch an opponent ROBOT",
+  "rule": "G403",
+  "page": 65,
+  "edge": "far edge of the BARGE ZONE, tape included (p22)"
+ },
+ "leave": {
+  "points": 3,
+  "judged": "end",
+  "label": "LEAVE",
+  "text": "BUMPERS no longer overlap the ROBOT STARTING LINE at the end of AUTO",
+  "rule": "6.5.2",
+  "page": 48,
+  "points_page": 50
+ },
+ "preload_max": {
+  "value": 1,
+  "rule": "G303-H",
+  "page": 64
+ },
+ "actions": {
+  "score": [
+   {
+    "id": "coral_l1",
+    "label": "CORAL in L1 (trough)",
+    "points": 3,
+    "per": "piece",
+    "page": 50
+   },
+   {
+    "id": "coral_l2",
+    "label": "CORAL on L2",
+    "points": 4,
+    "per": "piece",
+    "page": 50
+   },
+   {
+    "id": "coral_l3",
+    "label": "CORAL on L3",
+    "points": 6,
+    "per": "piece",
+    "page": 50
+   },
+   {
+    "id": "coral_l4",
+    "label": "CORAL on L4",
+    "points": 7,
+    "per": "piece",
+    "page": 50
+   },
+   {
+    "id": "processor",
+    "label": "ALGAE in PROCESSOR",
+    "points": 6,
+    "per": "piece",
+    "page": 50
+   },
+   {
+    "id": "net",
+    "label": "ALGAE in NET",
+    "points": 4,
+    "per": "piece",
+    "page": 50
+   }
+  ],
+  "climb": []
+ },
+ "reminders": [
+  {
+   "text": "Don't touch an opponent's CAGE in AUTO (MAJOR FOUL).",
+   "rule": "G405",
+   "page": 65
+  }
+ ]
+}

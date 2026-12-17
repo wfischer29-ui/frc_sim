@@ -1,0 +1,113 @@
+{
+ "format_version": 1,
+ "season": 2024,
+ "source": "rules/past/2024GameManual.pdf",
+ "symmetry": "mirror_x",
+ "auto": {
+  "length_s": 15,
+  "page": 45
+ },
+ "start": {
+  "mode": "inside",
+  "area": "ROBOT STARTING ZONE",
+  "blue_polygon": [
+   [
+    0,
+    1.66
+   ],
+   [
+    1.934,
+    0.546
+   ],
+   [
+    1.934,
+    7.76
+   ],
+   [
+    0,
+    7.76
+   ]
+  ],
+  "text": "BUMPERS must start fully inside your ROBOT STARTING ZONE",
+  "rule": "G303-D",
+  "page": 63,
+  "geometry_source": "p24: 6 ft 4 1/8 in wide, 23 ft 8 1/8 in long, black tape included, AMP ZONE and SOURCE ZONE tape excluded; the slanted SOURCE ZONE edge is from the CAD tape (about 2 cm accuracy)"
+ },
+ "crossing": {
+  "line": "CENTER LINE",
+  "blue_x": 8.2963,
+  "mode": "fully",
+  "verdict": "note",
+  "penalty": "TECH FOUL",
+  "text": "once fully across the CENTER LINE in AUTO, may not touch an opponent ROBOT or a NOTE staged in their WING",
+  "rule": "G405",
+  "page": 64,
+  "edge": "far edge of the 2 in tape: BUMPERS over any part of the tape have not completely crossed (official 2024 Q&A Q43)"
+ },
+ "leave": {
+  "points": 2,
+  "judged": "any_time",
+  "label": "LEAVE",
+  "text": "BUMPERS completely cleared the ROBOT STARTING ZONE at any point in AUTO",
+  "rule": "6.5.2",
+  "page": 46,
+  "points_page": 49
+ },
+ "preload_max": {
+  "value": 1,
+  "rule": "G303-H",
+  "page": 63
+ },
+ "actions": {
+  "score": [
+   {
+    "id": "amp",
+    "label": "AMP",
+    "points": 2,
+    "per": "piece",
+    "page": 49
+   },
+   {
+    "id": "speaker",
+    "label": "SPEAKER",
+    "points": 5,
+    "per": "piece",
+    "page": 49,
+    "from": {
+     "area": "WING",
+     "mode": "overlap",
+     "blue_polygon": [
+      [
+       0,
+       0
+      ],
+      [
+       5.87,
+       0
+      ],
+      [
+       5.87,
+       8.2105
+      ],
+      [
+       0,
+       8.2105
+      ]
+     ],
+     "text": "a NOTE may not travel into your WING in AUTO while your BUMPERS are completely outside it",
+     "penalty": "TECH FOUL",
+     "rule": "G404",
+     "page": 64
+    }
+   }
+  ],
+  "climb": []
+ },
+ "reminders": [
+  {
+   "text": "Control only 1 NOTE at a time in AUTO (TECH FOUL per extra NOTE; herding counts).",
+   "rule": "G403",
+   "page": 64
+  }
+ ]
+}

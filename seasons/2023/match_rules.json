@@ -1,0 +1,125 @@
+{
+ "format_version": 1,
+ "season": 2023,
+ "source": "rules/past/2023FRCGameManual.pdf",
+ "symmetry": "mirror_x",
+ "auto": {
+  "length_s": 15,
+  "page": 44
+ },
+ "start": {
+  "mode": "inside",
+  "area": "COMMUNITY",
+  "blue_polygon": [
+   [
+    0,
+    0
+   ],
+   [
+    4.909,
+    0
+   ],
+   [
+    4.909,
+    4.04
+   ],
+   [
+    3.362,
+    4.04
+   ],
+   [
+    3.362,
+    5.486
+   ],
+   [
+    0,
+    5.486
+   ]
+  ],
+  "not_touching": "bump",
+  "not_touching_name": "CHARGE STATION",
+  "text": "your ROBOT must start fully inside your COMMUNITY, not touching the CHARGE STATION",
+  "rule": "H309-D, E",
+  "page": 71,
+  "geometry_source": "p21: 18 ft wide, 11 ft 3/8 in to 16 ft 1 1/4 in deep, tape included; the step at y = 4.04 m is from the CAD tape (about 2 cm accuracy)"
+ },
+ "crossing": {
+  "line": "CENTER LINE",
+  "blue_x": 8.2455,
+  "mode": "any",
+  "verdict": "foul",
+  "penalty": "FOUL each time",
+  "text": "no part of the ROBOT may reach the CENTER LINE in AUTO (TECH FOUL if it touches an opponent or moves their staged GAME PIECES; touching their CHARGE STATION gives them DOCKED and ENGAGED)",
+  "rule": "G302, G303",
+  "page": 60,
+  "edge": "near edge of the 2 in tape: even reaching the line counts (official 2023 Q&A Q95)"
+ },
+ "leave": {
+  "points": 3,
+  "judged": "any_time",
+  "label": "MOBILITY",
+  "text": "BUMPERS completely left the COMMUNITY at any point in AUTO",
+  "page": 47,
+  "points_page": 47
+ },
+ "preload_max": {
+  "value": 1,
+  "rule": "H309-G",
+  "page": 71
+ },
+ "actions": {
+  "score": [
+   {
+    "id": "bottom_row",
+    "label": "Bottom ROW",
+    "points": 3,
+    "per": "piece",
+    "page": 47
+   },
+   {
+    "id": "middle_row",
+    "label": "Middle ROW",
+    "points": 4,
+    "per": "piece",
+    "page": 47
+   },
+   {
+    "id": "top_row",
+    "label": "Top ROW",
+    "points": 6,
+    "per": "piece",
+    "page": 47
+   }
+  ],
+  "climb": [
+   {
+    "id": "docked",
+    "label": "DOCKED, not ENGAGED",
+    "points": 8,
+    "per": "robot",
+    "page": 47,
+    "note": "1 robot per alliance in AUTO"
+   },
+   {
+    "id": "engaged",
+    "label": "DOCKED and ENGAGED",
+    "points": 12,
+    "per": "robot",
+    "page": 47,
+    "note": "1 robot per alliance in AUTO"
+   }
+  ]
+ },
+ "climb_judged": {
+  "when": "end",
+  "text": "judged 3 s after AUTO ends",
+  "page": 45
+ },
+ "reminders": [
+  {
+   "text": "A LINK adds 5 points, counted in TELEOP, even if AUTO pieces complete it.",
+   "rule": "Table 6-2",
+   "page": 47
+  }
+ ]
+}
